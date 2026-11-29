@@ -41,6 +41,20 @@ class ConversationIndexWorker:
         self._stopping = False
         self._task = asyncio.create_task(self._loop(), name="conversation-index-worker")
         logger.info("会话索引 Worker 启动（interval=%.1fs batch=%d）", self.interval, self.batch)
+        await self._ensure_backfill()
+
+    async def _ensure_backfill(self) -> None:
+        """启动时检查存量历史回填任务（同一索引代际只入队一次）。"""
+        if not bool(getattr(settings, "CONVERSATION_MEMORY_BACKFILL_ENABLED", True)):
+            return
+        try:
+            async with AsyncSessionLocal() as db:
+                status = await repository.enqueue_backfill_scan(db)
+                await db.commit()
+            if status == "queued":
+                logger.info("已入队存量会话索引回填任务（后台低优先级执行）")
+        except Exception:  # noqa: BLE001 回填检查失败不影响 Worker 主循环
+            logger.warning("存量会话索引回填任务入队失败（忽略）", exc_info=True)
 
     async def stop(self) -> None:
         self._stopping = True
@@ -123,17 +137,39 @@ class ConversationIndexWorker:
                 await repository.revoke_shares_for_session(db, int(job.session_id))
                 return await indexer.delete_session_index(db, int(job.session_id))
             return 0
+        if job.job_type == "backfill_scan":
+            result = await repository.scan_sessions(
+                db, user_id=job.user_id, force=False,
+                batch_size=int(getattr(settings, "CONVERSATION_MEMORY_BACKFILL_BATCH", 100) or 100),
+            )
+            logger.info(
+                "存量会话索引扫描完成 scanned=%s queued=%s",
+                result.get("scanned"), result.get("queued"),
+            )
+            return indexer.IndexStats()
         if job.job_type == "reindex_user":
             if job.user_id is None:
                 return indexer.IndexStats(errors=["reindex_user 缺少 user_id"])
-            return await indexer.reindex_user(db, int(job.user_id))
-        # 默认 index：按消息增量
+            result = await repository.scan_sessions(
+                db, user_id=int(job.user_id), force=True,
+                batch_size=int(getattr(settings, "CONVERSATION_MEMORY_BACKFILL_BATCH", 100) or 100),
+            )
+            logger.info(
+                "用户会话索引重建已入队 user=%s scanned=%s queued=%s",
+                job.user_id, result.get("scanned"), result.get("queued"),
+            )
+            return indexer.IndexStats()
+        if job.job_type == "index_session":
+            if job.session_id is None:
+                return indexer.IndexStats(errors=["index_session 缺少 session_id"])
+            return await indexer.rebuild_session(db, int(job.session_id))
+        # 默认 index：按消息增量（一次可包含多条）
         if job.session_id is None:
             return indexer.IndexStats(errors=["index 任务缺少 session_id"])
         ids = [str(mid) for mid in (job.message_ids or []) if mid]
         if not ids:
             return indexer.IndexStats()
-        return await indexer.index_message(db, int(job.session_id), ids[0])
+        return await indexer.index_messages(db, int(job.session_id), ids)
 
 
 _WORKER: Optional[ConversationIndexWorker] = None

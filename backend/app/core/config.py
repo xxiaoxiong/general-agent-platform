@@ -369,8 +369,12 @@ class Settings(BaseSettings):
     CONVERSATION_MEMORY_MIN_DENSE_SCORE: float = 0.5
     CONVERSATION_MEMORY_DENSE_STRONG_SCORE: float = 0.62
     CONVERSATION_MEMORY_DENSE_MARGIN: float = 0.04
+    # 仅有单个 Dense 候选时没有相对优势可佐证，要求更高的绝对相关性
+    CONVERSATION_MEMORY_SINGLE_DENSE_SCORE: float = 0.55
     # BM25 候选扫描上限（按消息时间倒序）；防止单用户历史无限膨胀拖慢检索
     CONVERSATION_MEMORY_MAX_SCAN_ENTRIES: int = 4000
+    # 会话记忆的词法覆盖率下限（比知识库更严：短会话里常见 bigram 更容易噪声命中）
+    CONVERSATION_MEMORY_MIN_LEXICAL_COVERAGE: float = 0.35
     CONVERSATION_MEMORY_LOOKBACK_DAYS: int = 730
     # 索引 Worker：独立于 RunWorker 轮询，避免 Embedding 阻塞 Run 领取
     CONVERSATION_MEMORY_INDEX_ENABLED: bool = True
@@ -381,7 +385,22 @@ class Settings(BaseSettings):
     CONVERSATION_MEMORY_SEGMENT_TURNS: int = 3
     CONVERSATION_MEMORY_SEGMENT_MAX_CHARS: int = 3000
     CONVERSATION_MEMORY_QDRANT_COLLECTION_PREFIX: str = "gap_memory"
-    CONVERSATION_MEMORY_INDEX_VERSION: str = "cvm1"
+    CONVERSATION_MEMORY_INDEX_VERSION: str = "cvm4"
+    # 会话级目录（主题回顾 / 时间线）：从 turn 索引聚合，不新增表
+    CONVERSATION_MEMORY_CATALOG_ENABLED: bool = True
+    CONVERSATION_MEMORY_CATALOG_MAX_SESSIONS: int = 12
+    CONVERSATION_MEMORY_CATALOG_SCAN_ENTRIES: int = 600
+    # 同一会话在片段结果中的最大条数（避免单会话占满 Top-K）
+    CONVERSATION_MEMORY_MAX_PER_SESSION: int = 2
+    # 主动检索工具单条片段字符上限（完整原文用 get_conversation_source 二次读取）
+    CONVERSATION_MEMORY_TOOL_SNIPPET_CHARS: int = 600
+    # 会话记忆独立 Reranker 开关（知识库开关不受影响；不可用时自动降级并短时禁用）
+    CONVERSATION_MEMORY_RERANK_ENABLED: bool = True
+    # 乱码/编码损坏内容门禁：入库与检索双保险，避免无意义向量污染召回
+    CONVERSATION_MEMORY_GARBLED_GUARD_ENABLED: bool = True
+    # 存量历史自动回填：启动时扫描未索引会话并逐会话入队（低优先级，不阻塞新消息）
+    CONVERSATION_MEMORY_BACKFILL_ENABLED: bool = True
+    CONVERSATION_MEMORY_BACKFILL_BATCH: int = 100
 
     OTEL_ENABLED: bool = False                  # OpenTelemetry 导出（P1-02）
     OTEL_EXPORTER_OTLP_ENDPOINT: str = ""       # 如 http://localhost:4317
@@ -441,6 +460,32 @@ class Settings(BaseSettings):
             )
         if float(self.CONVERSATION_MEMORY_INDEX_INTERVAL) <= 0:
             raise RuntimeError("配置非法：CONVERSATION_MEMORY_INDEX_INTERVAL 必须大于 0。")
+        if not 1 <= int(self.CONVERSATION_MEMORY_CATALOG_MAX_SESSIONS) <= 50:
+            raise RuntimeError(
+                "配置非法：CONVERSATION_MEMORY_CATALOG_MAX_SESSIONS 必须在 1~50 之间。"
+            )
+        if not 1 <= int(self.CONVERSATION_MEMORY_MAX_PER_SESSION) <= 5:
+            raise RuntimeError(
+                "配置非法：CONVERSATION_MEMORY_MAX_PER_SESSION 必须在 1~5 之间。"
+            )
+        if int(self.CONVERSATION_MEMORY_TOOL_SNIPPET_CHARS) < 200:
+            raise RuntimeError(
+                "配置非法：CONVERSATION_MEMORY_TOOL_SNIPPET_CHARS 不得小于 200。"
+            )
+        if not 100 <= int(self.CONVERSATION_MEMORY_CATALOG_SCAN_ENTRIES) <= 5000:
+            raise RuntimeError(
+                "配置非法：CONVERSATION_MEMORY_CATALOG_SCAN_ENTRIES 必须在 100~5000 之间。"
+            )
+        if int(self.CONVERSATION_MEMORY_BACKFILL_BATCH) <= 0:
+            raise RuntimeError("配置非法：CONVERSATION_MEMORY_BACKFILL_BATCH 必须大于 0。")
+        if not 0.0 <= float(self.CONVERSATION_MEMORY_SINGLE_DENSE_SCORE) <= 1.0:
+            raise RuntimeError(
+                "配置非法：CONVERSATION_MEMORY_SINGLE_DENSE_SCORE 必须在 0~1 之间。"
+            )
+        if not 0.0 <= float(self.CONVERSATION_MEMORY_MIN_LEXICAL_COVERAGE) <= 1.0:
+            raise RuntimeError(
+                "配置非法：CONVERSATION_MEMORY_MIN_LEXICAL_COVERAGE 必须在 0~1 之间。"
+            )
         if not 1 <= int(self.AGENT_TEAM_MAX_MEMBERS) <= 12:
             raise RuntimeError("配置非法：AGENT_TEAM_MAX_MEMBERS 必须在 1~12 之间。")
         if not 2 <= int(self.AGENT_TEAM_MAX_TASKS) <= 6:

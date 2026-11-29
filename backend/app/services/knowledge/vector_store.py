@@ -148,6 +148,25 @@ class QdrantVectorStore:
                 return
             raise
 
+    async def set_payload(self, collection: str, payload: Dict[str, Any], flt: qm.Filter) -> None:
+        """按 Filter 增量更新 Payload（共享/排除等 ACL 元数据同步）。
+
+        Collection 或 Point 不存在视为已同步（索引尚未写入向量）。
+        """
+        client = _client()
+        try:
+            await client.set_payload(
+                collection_name=collection,
+                payload=dict(payload),
+                points=qm.FilterSelector(filter=flt),
+                wait=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            message = str(exc).lower()
+            if "not found" in message or "doesn't exist" in message or "does not exist" in message:
+                return
+            raise RuntimeError(f"Qdrant Payload 更新失败：{exc}") from exc
+
     async def search(
         self, collection: str, vector: List[float], *, limit: int, flt: qm.Filter,
     ) -> List[Tuple[str, float, Dict[str, Any]]]:

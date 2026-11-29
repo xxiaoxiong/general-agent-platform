@@ -60,6 +60,18 @@ async def _index_counts(db: AsyncSession, user_id: int) -> Dict[str, Any]:
             ConversationIndexEntry.index_version == version,
         )
     ) or 0)
+    total_sessions = int(await db.scalar(
+        select(func.count()).select_from(AgentSession).where(
+            AgentSession.user_id == int(user_id),
+        )
+    ) or 0)
+    indexed_sessions = int(await db.scalar(
+        select(func.count(func.distinct(ConversationIndexEntry.session_id))).where(
+            ConversationIndexEntry.user_id == int(user_id),
+            ConversationIndexEntry.is_deleted.is_(False),
+            ConversationIndexEntry.index_version == version,
+        )
+    ) or 0)
     pending = int(await db.scalar(
         select(func.count()).select_from(ConversationIndexJob).where(
             ConversationIndexJob.user_id == int(user_id),
@@ -80,6 +92,11 @@ async def _index_counts(db: AsyncSession, user_id: int) -> Dict[str, Any]:
     )).scalar_one_or_none()
     return {
         "indexed_entries": entries,
+        "total_sessions": total_sessions,
+        "indexed_sessions": indexed_sessions,
+        "session_coverage": round(
+            indexed_sessions / total_sessions, 4
+        ) if total_sessions else 1.0,
         "pending_jobs": pending,
         "failed_jobs": failed,
         "last_job": ({

@@ -41,6 +41,8 @@ def _prepare_env(workdir: Path) -> None:
     os.environ["AGENT_WORK_ORCHESTRATOR_MODE"] = "off"
     os.environ["CONVERSATION_MEMORY_ENABLED"] = "true"
     os.environ["CONVERSATION_MEMORY_PLANNER_MODE"] = "off"
+    # 评测保持确定性：不依赖 Reranker 模型下载；生产可在部署环境开启对比
+    os.environ["CONVERSATION_MEMORY_RERANK_ENABLED"] = "false"
     os.environ["EVOLUTION_ENABLED"] = "false"
     os.environ["EVALUATION_WORKER_ENABLED"] = "false"
     os.environ["LANGFUSE_PUBLIC_KEY"] = ""
@@ -409,6 +411,14 @@ def render_report(report: Dict[str, Any]) -> str:
     )
     lines.append(
         "- 无答案正确率受 Embedding 语义泛化影响；相似但不相关查询可能出现少量误召回。"
+    )
+    lines.append(
+        "- 本次评测关闭 Reranker（CONVERSATION_MEMORY_RERANK_ENABLED=false）以保证确定性；"
+        "生产环境开启后需单独对比延迟与 Precision。"
+    )
+    lines.append(
+        "- 评测集为合成语料，未覆盖存量未索引、当前会话自我指涉、编码损坏与"
+        "“聊过哪些主题”目录场景；这些由单元/集成测试覆盖。"
     )
     lines.append("")
     return "\n".join(lines)

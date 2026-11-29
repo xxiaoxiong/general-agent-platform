@@ -32,8 +32,18 @@ SYSTEM_PROMPT = (
     "4. 不要因为出现某个词就机械判断，必须结合语义；也不要每轮都检索；\n"
     "5. queries 应为 1~3 条自然语言检索语句，覆盖用户真正需要的背景（决策、约束、方案）；\n"
     "6. 不要编造历史内容；你只负责提出检索意图。\n\n"
+    "query_type 选择（决定检索策略）：\n"
+    "- fact_lookup：定位具体事实、决策、数值或原话；\n"
+    "- topic_recall：回顾聊过哪些主题/内容，需要会话级目录而不是零散片段；\n"
+    "- timeline：按时间回顾最近/某段时间做过什么；\n"
+    "- preference：沿用用户既有偏好、风格或约定；\n"
+    "- continuation：继续上次未完成的任务。\n"
+    "recent_days：0 表示不限时间；用户说“最近/上周/这个月”时给出对应的天数。\n\n"
     "只输出严格 JSON，不要代码块、解释或额外字段：\n"
-    '{"need_history": true|false, "scope_hint": "current_project"|"user_history"|"all", '
+    '{"need_history": true|false, '
+    '"query_type": "fact_lookup"|"topic_recall"|"timeline"|"preference"|"continuation", '
+    '"scope_hint": "current_project"|"user_history"|"all", '
+    '"recent_days": 0, '
     '"queries": ["..."], "reason": "不超过 120 字的客观理由"}'
 )
 
@@ -42,7 +52,11 @@ class RetrievalPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     need_history: bool = False
+    query_type: Literal[
+        "fact_lookup", "topic_recall", "timeline", "preference", "continuation",
+    ] = "fact_lookup"
     scope_hint: Literal["current_project", "user_history", "all"] = "user_history"
+    recent_days: int = Field(0, ge=0, le=3650)
     queries: List[str] = Field(default_factory=list, max_length=3)
     reason: str = Field(default="", max_length=300)
 
@@ -104,6 +118,7 @@ def parse_plan(raw: str) -> RetrievalPlan:
         raise RetrievalPlanParseError("need_history=true 但 queries 为空")
     if not plan.need_history:
         plan.queries = []
+        plan.recent_days = 0
     plan.reason = str(plan.reason or "").strip()[:300]
     return plan
 

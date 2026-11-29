@@ -32,7 +32,7 @@ from app.services.conversation_memory.repository import (
 from app.services.conversation_memory.retrieval import (
     ConversationMemoryService, HistoryItem, HistoryRetrievalResult,
 )
-from app.services.conversation_memory.tools import execute_history_search
+from app.services.conversation_memory.tools import execute_catalog_search, execute_history_search
 from app.services.agent_runtime.event_protocol import to_v2_event
 from app.services.agent_runtime.tools.policy import get_tool_risk
 
@@ -546,3 +546,443 @@ def test_history_sources_event_storage_not_truncated():
     ))
     assert len(payload["sources"]) == 5
     assert payload["sources"][0]["source_id"] == "history_src_1"
+
+
+# ── 生产质量修复：排除当前会话 / 会话目录 / 乱码门禁 / 融合与回填 ────────────
+
+@pytest.mark.asyncio
+async def test_consecutive_user_messages_preserved(monkeypatch):
+    """连续用户消息（提交任务后中断、再发“继续”）不能丢失首条任务描述。"""
+    provider = _provider(f"fake_multi_user_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "multi_user")
+        agent = await _make_agent(db)
+        session = await _seed(
+            db, user=user, agent=agent, title="三步任务",
+            messages=[
+                _message(
+                    "u1", "user", "分三步完成：先制定计划，再实现，最后验证。",
+                    "2026-11-26T10:00:00",
+                ),
+                _message("u2", "user", "继续", "2026-11-26T10:05:00"),
+                _message("a2", "assistant", "已按三步计划完成并验证。", "2026-11-26T10:05:05"),
+            ],
+        )
+        stats = await index_session(db, session)
+        await db.commit()
+        rows = (await db.execute(
+            select(ConversationIndexEntry).where(
+                ConversationIndexEntry.session_id == session.id,
+                ConversationIndexEntry.entry_type == "turn",
+            )
+        )).scalars().all()
+        assert stats.created == 1
+        assert len(rows) == 1
+        assert "分三步完成" in rows[0].content
+        assert set(rows[0].message_ids) == {"u1", "u2", "a2"}
+
+
+@pytest.mark.asyncio
+async def test_search_and_catalog_exclude_current_session(monkeypatch):
+    provider = _provider(f"fake_exclude_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+
+    async def fake_embed_query(text: str) -> List[float]:
+        return (await provider.embed([text]))[0]
+
+    monkeypatch.setattr(retrieval, "embed_query", fake_embed_query)
+    monkeypatch.setattr(retrieval, "get_embedding_provider", lambda: provider)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "exclude")
+        agent = await _make_agent(db)
+        current = await _seed(
+            db, user=user, agent=agent, title="当前会话",
+            messages=[
+                _message("cu1", "user", "部署窗口是什么？", "2026-11-26T10:00:00"),
+                _message("ca1", "assistant", "当前会话还没有确定部署窗口。", "2026-11-26T10:00:05"),
+            ],
+        )
+        history = await _seed(
+            db, user=user, agent=agent, title="历史部署决策",
+            messages=[
+                _message("hu1", "user", "部署窗口是什么？", "2026-11-25T10:00:00"),
+                _message("ha1", "assistant", "部署窗口是每周三 22:00。", "2026-11-25T10:00:05"),
+            ],
+        )
+        await index_session(db, current)
+        await index_session(db, history)
+        await db.commit()
+        service = ConversationMemoryService(db)
+        result = await service.search(
+            user_id=user.id, query="部署窗口是什么", exclude_session_id=current.id,
+        )
+        assert result.items
+        assert all(item.session_id == history.id for item in result.items)
+        catalog = await service.catalog(user_id=user.id, exclude_session_id=current.id)
+        assert [item.session_id for item in catalog] == [history.id]
+        assert catalog[0].last_question.startswith("部署窗口")
+
+
+@pytest.mark.asyncio
+async def test_catalog_orders_by_recent_activity(monkeypatch):
+    provider = _provider(f"fake_catalog_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "catalog")
+        agent = await _make_agent(db)
+        older = await _seed(
+            db, user=user, agent=agent, title="较早的会话",
+            messages=[
+                _message("ou1", "user", "先讨论缓存策略", "2026-11-20T10:00:00"),
+                _message("oa1", "assistant", "缓存策略先按 TTL 处理。", "2026-11-20T10:00:05"),
+            ],
+        )
+        newer = await _seed(
+            db, user=user, agent=agent, title="最近的会话",
+            messages=[
+                _message("nu1", "user", "继续部署窗口", "2026-11-25T10:00:00"),
+                _message("na1", "assistant", "部署窗口是每周三 22:00。", "2026-11-25T10:00:05"),
+            ],
+        )
+        await index_session(db, older)
+        await index_session(db, newer)
+        await db.commit()
+        catalog = await ConversationMemoryService(db).catalog(user_id=user.id, limit=5)
+        assert [item.session_id for item in catalog] == [newer.id, older.id]
+        assert catalog[0].title == "最近的会话"
+        assert catalog[0].turn_count == 1
+
+
+@pytest.mark.asyncio
+async def test_garbled_turn_skipped_from_index_and_search(monkeypatch):
+    provider = _provider(f"fake_garbled_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+    garbled = (
+        "??????????:1) Python 3.12 ?? 3.11 ???????;"
+        "2) ????????????????????(??? 400 ?)?"
+    )
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "garbled")
+        agent = await _make_agent(db)
+        session = await _seed(
+            db, user=user, agent=agent, title="编码损坏会话",
+            messages=[
+                _message("gu1", "user", "正常的部署问题", "2026-11-26T10:00:00"),
+                _message("ga1", "assistant", "部署方案使用 Docker Compose。", "2026-11-26T10:00:05"),
+                _message("gu2", "user", "再记一条：项目代号海燕", "2026-11-26T11:00:00"),
+                _message("ga2", "assistant", garbled, "2026-11-26T11:00:05"),
+            ],
+        )
+        stats = await index_session(db, session)
+        await db.commit()
+        rows = (await db.execute(
+            select(ConversationIndexEntry).where(ConversationIndexEntry.session_id == session.id)
+        )).scalars().all()
+        assert stats.created == 1
+        assert rows and all("Python 3.12" not in row.content for row in rows)
+        assert any("部署方案" in row.content for row in rows)
+
+
+def test_planner_parse_query_type_and_recent_days():
+    import json
+
+    from app.services.conversation_memory.planner import RetrievalPlanParseError
+
+    plan = parse_plan(json.dumps({
+        "need_history": True, "query_type": "topic_recall", "recent_days": 7,
+        "scope_hint": "user_history", "queries": ["最近聊过哪些主题"], "reason": "主题回顾",
+    }, ensure_ascii=False))
+    assert plan.query_type == "topic_recall"
+    assert plan.recent_days == 7
+    no_history = parse_plan(json.dumps({
+        "need_history": False, "query_type": "topic_recall", "recent_days": 30,
+        "queries": ["不应保留"],
+    }))
+    assert no_history.recent_days == 0 and no_history.queries == []
+    with pytest.raises(RetrievalPlanParseError):
+        parse_plan(json.dumps({
+            "need_history": True, "query_type": "topic_recall", "recent_days": 99999,
+            "queries": ["x"],
+        }))
+
+
+def test_merge_results_uses_query_level_rrf():
+    from app.services.conversation_memory.service import _merge_results
+
+    def _item(entry_id: int, session_id: int, title: str) -> HistoryItem:
+        return HistoryItem(
+            entry_id=entry_id, session_id=session_id, user_id=1, project_id=None,
+            entry_type="turn", role="turn", message_ids=[f"m{entry_id}"],
+            content=f"内容{entry_id}", created_at=None, score=0.0,
+            conversation_title=title,
+        )
+
+    shared = _item(1, 10, "共同命中")
+    only_a = _item(2, 11, "仅查询 A")
+    only_b = _item(3, 12, "仅查询 B")
+    merged = _merge_results([
+        HistoryRetrievalResult(
+            retrieval_id="r1", query="q1", scope="all", items=[only_a, shared],
+        ),
+        HistoryRetrievalResult(
+            retrieval_id="r2", query="q2", scope="all", items=[only_b, shared],
+        ),
+    ])
+    assert merged.items[0].entry_id == 1
+    assert merged.items[0].score > merged.items[1].score
+
+
+def test_catalog_context_budget_and_sources():
+    from app.services.conversation_memory.context_builder import build_catalog_context
+    from app.services.conversation_memory.retrieval import CatalogSession
+
+    sessions = [
+        CatalogSession(
+            session_id=1, title="架构评审", first_at=None, last_at=None,
+            turn_count=3, last_question="架构确定了吗？",
+        ),
+        CatalogSession(
+            session_id=2, title="部署窗口", first_at=None, last_at=None,
+            turn_count=1, last_question="部署窗口是每周三吗？",
+        ),
+    ]
+    text, sources, stats = build_catalog_context(sessions)
+    assert "历史会话目录" in text
+    assert [source["conversation_id"] for source in sources] == [1, 2]
+    assert stats["catalog"] is True
+
+
+@pytest.mark.asyncio
+async def test_scan_sessions_enqueues_missing_and_claim_priority(monkeypatch):
+    provider = _provider(f"fake_scan_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+    from app.services.conversation_memory.repository import claim_next_job, scan_sessions
+
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "scan")
+        agent = await _make_agent(db)
+        indexed = await _seed(
+            db, user=user, agent=agent, title="已索引",
+            messages=[
+                _message("su1", "user", "已索引内容", "2026-11-20T10:00:00"),
+                _message("sa1", "assistant", "这是已索引的回答。", "2026-11-20T10:00:05"),
+            ],
+        )
+        missing_a = await _seed(
+            db, user=user, agent=agent, title="缺失 A",
+            messages=[
+                _message("mu1", "user", "缺失内容 A", "2026-11-21T10:00:00"),
+                _message("ma1", "assistant", "缺失回答 A。", "2026-11-21T10:00:05"),
+            ],
+        )
+        missing_b = await _seed(
+            db, user=user, agent=agent, title="缺失 B",
+            messages=[
+                _message("bu1", "user", "缺失内容 B", "2026-11-22T10:00:00"),
+                _message("ba1", "assistant", "缺失回答 B。", "2026-11-22T10:00:05"),
+            ],
+        )
+        await index_session(db, indexed)
+        await db.commit()
+
+        result = await scan_sessions(db, user_id=user.id, force=False)
+        await db.commit()
+        assert result["scanned"] == 3
+        assert result["queued"] == 2
+        jobs = (await db.execute(
+            select(ConversationIndexJob).where(
+                ConversationIndexJob.job_type == "index_session",
+            )
+        )).scalars().all()
+        assert {int(job.session_id) for job in jobs} == {missing_a.id, missing_b.id}
+
+        # 优先级：删除 > 单消息增量 > 整会话重建 > 扫描
+        for job_type, key in (
+            ("backfill_scan", f"prio-b-{uuid.uuid4().hex[:6]}"),
+            ("index_session", f"prio-s-{uuid.uuid4().hex[:6]}"),
+            ("index", f"prio-i-{uuid.uuid4().hex[:6]}"),
+            ("delete_conversation", f"prio-d-{uuid.uuid4().hex[:6]}"),
+        ):
+            db.add(ConversationIndexJob(
+                job_key=key, job_type=job_type, session_id=900000,
+                user_id=None, message_ids=[], status="pending", attempts=0,
+            ))
+        await db.commit()
+        order = []
+        for _ in range(4):
+            job = await claim_next_job(db)
+            await db.commit()
+            assert job is not None
+            order.append(job.job_type)
+        # 已存在的 index_session 任务也会参与排序，取前 4 个关键类型
+        assert order[0] == "delete_conversation"
+        assert order[1] == "index"
+        assert order[2] in {"index_session"}
+        assert order[3] in {"index_session", "backfill_scan"}
+
+
+@pytest.mark.asyncio
+async def test_catalog_tool_and_risk_registered():
+    from app.services.agent_runtime.tools.policy import get_tool_risk
+
+    assert get_tool_risk("list_conversation_history").risk.value == "read"
+    ctx = SimpleNamespace(
+        scope=SimpleNamespace(user_id=0), agent_config={}, project_id=None,
+    )
+    denied = await execute_catalog_search(ctx, {"limit": 5})
+    assert denied.status == "failed"
+
+
+@pytest.mark.asyncio
+async def test_share_syncs_qdrant_payload(monkeypatch):
+    provider = _provider(f"fake_payload_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+
+    class _FakeStore:
+        def __init__(self) -> None:
+            self.calls: List[tuple] = []
+
+        async def set_payload(self, collection, payload, flt):
+            self.calls.append((collection, dict(payload)))
+
+    fake = _FakeStore()
+    from app.services.knowledge import vector_store as vector_store_module
+
+    monkeypatch.setattr(vector_store_module, "get_vector_store", lambda: fake)
+    async with AsyncSessionLocal() as db:
+        owner = await _make_user(db, "payload_owner")
+        agent = await _make_agent(db)
+        project = Project(name=f"payload-{uuid.uuid4().hex[:6]}", owner_id=owner.id)
+        db.add(project)
+        await db.flush()
+        session = await _seed(
+            db, user=owner, agent=agent, title="共享会话", project_id=project.id,
+            messages=[
+                _message("pu1", "user", "项目架构方案", "2026-11-20T10:00:00"),
+                _message("pa1", "assistant", "项目架构使用 DeepAgents。", "2026-11-20T10:00:05"),
+            ],
+        )
+        await index_session(db, session)
+        await db.commit()
+        await share_to_project(
+            db, user_id=owner.id, conversation_id=session.id, project_id=project.id,
+        )
+        await db.commit()
+    assert fake.calls
+    assert any(payload.get("visibility_scope") == "project" for _collection, payload in fake.calls)
+
+
+@pytest.mark.asyncio
+async def test_assistant_content_falls_back_to_steps(monkeypatch):
+    """流式最终文本在 steps.final_chunk、content 为空时不能丢整轮历史。"""
+    provider = _provider(f"fake_steps_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "steps")
+        agent = await _make_agent(db)
+        session = await _seed(
+            db, user=user, agent=agent, title="流式交付",
+            messages=[
+                _message("u1", "user", "构建一个项目", "2026-11-20T10:00:00"),
+                {
+                    "role": "assistant", "content": "", "message_id": "a1",
+                    "created_at": "2026-11-20T10:00:05",
+                    "steps": [
+                        {"seq": 0, "type": "final_start"},
+                        {"seq": 1, "type": "final_chunk", "content": "项目已"},
+                        {"seq": 2, "type": "final_chunk", "content": "完成交付。"},
+                    ],
+                },
+            ],
+        )
+        stats = await index_session(db, session)
+        await db.commit()
+        rows = (await db.execute(
+            select(ConversationIndexEntry).where(
+                ConversationIndexEntry.session_id == session.id,
+            )
+        )).scalars().all()
+        assert stats.created == 1
+        assert rows and "项目已完成交付" in rows[0].content
+
+
+@pytest.mark.asyncio
+async def test_orphan_user_message_and_missing_assistant_id(monkeypatch):
+    """中断会话的孤立用户请求、无 message_id 的 Assistant 都必须可索引。"""
+    provider = _provider(f"fake_orphan_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "orphan")
+        agent = await _make_agent(db)
+        orphan = await _seed(
+            db, user=user, agent=agent, title="只有用户请求",
+            messages=[
+                _message(
+                    "ou1", "user", "请生成一份 Word 报告《企业 Agent 平台技术趋势》。",
+                    "2026-11-26T10:00:00",
+                ),
+            ],
+        )
+        legacy = await _seed(
+            db, user=user, agent=agent, title="旧版无 message_id",
+            messages=[
+                _message("lu1", "user", "请在工作区创建一个小型 Python 工具包。",
+                         "2026-11-17T10:00:00"),
+                {
+                    "role": "assistant", "steps": [
+                        {"seq": 0, "type": "final_start"},
+                        {"seq": 1, "type": "final_chunk", "content": "工具包已创建完成。"},
+                    ],
+                },
+            ],
+        )
+        await index_session(db, orphan)
+        await index_session(db, legacy)
+        await db.commit()
+        orphan_rows = (await db.execute(
+            select(ConversationIndexEntry).where(
+                ConversationIndexEntry.session_id == orphan.id,
+            )
+        )).scalars().all()
+        legacy_rows = (await db.execute(
+            select(ConversationIndexEntry).where(
+                ConversationIndexEntry.session_id == legacy.id,
+            )
+        )).scalars().all()
+        assert orphan_rows and "Word 报告" in orphan_rows[0].content
+        assert legacy_rows and "工具包已创建完成" in legacy_rows[0].content
+        # 合成 ID 不参与原始消息存在性校验
+        assert any(str(mid).startswith("syn:") for mid in legacy_rows[0].message_ids)
+        assert ConversationMemoryService._messages_exist(
+            {"messages": [{"message_id": "lu1"}]}, legacy_rows[0].message_ids,
+        )
+
+
+@pytest.mark.asyncio
+async def test_catalog_skips_garbled_title(monkeypatch):
+    """标题编码损坏的会话不进入目录（正文仍可片段检索）。"""
+    provider = _provider(f"fake_title_{uuid.uuid4().hex[:6]}")
+    monkeypatch.setattr(indexer, "get_embedding_provider", lambda: provider)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "title")
+        agent = await _make_agent(db)
+        garbled = await _seed(
+            db, user=user, agent=agent, title="??????????:1) Python 3.12 ?? 3.11",
+            messages=[
+                _message("gu1", "user", "核对 Python 版本差异", "2026-11-27T10:00:00"),
+                _message("ga1", "assistant", "Python 3.12 有性能提升。", "2026-11-27T10:00:05"),
+            ],
+        )
+        normal = await _seed(
+            db, user=user, agent=agent, title="正常主题",
+            messages=[
+                _message("nu1", "user", "部署窗口是什么", "2026-11-26T10:00:00"),
+                _message("na1", "assistant", "部署窗口是每周三。", "2026-11-26T10:00:05"),
+            ],
+        )
+        await index_session(db, garbled)
+        await index_session(db, normal)
+        await db.commit()
+        catalog = await ConversationMemoryService(db).catalog(user_id=user.id, limit=10)
+        assert [item.session_id for item in catalog] == [normal.id]

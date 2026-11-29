@@ -4,10 +4,13 @@
 """
 from __future__ import annotations
 
+import logging
+import uuid
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence
 
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import and_, case, delete, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -17,6 +20,8 @@ from app.models.conversation_memory import (
     ConversationMemorySetting, ConversationMemoryShare,
 )
 from app.models.sandbox import ProjectMember, Project
+
+logger = logging.getLogger("ai_plat.conversation_memory")
 
 DEFAULT_SETTINGS = {
     "history_enabled": True,
@@ -130,8 +135,6 @@ async def enqueue_reindex_job(db: AsyncSession, *, user_id: int) -> str:
     )
     if active:
         return "existing"
-    import uuid
-
     db.add(ConversationIndexJob(
         job_key=f"reindex:{int(user_id)}:{uuid.uuid4().hex[:12]}",
         job_type="reindex_user", session_id=None, user_id=int(user_id),
@@ -140,9 +143,142 @@ async def enqueue_reindex_job(db: AsyncSession, *, user_id: int) -> str:
     return "queued"
 
 
+async def enqueue_backfill_scan(db: AsyncSession, *, user_id: Optional[int] = None) -> str:
+    """存量回填扫描（系统级）：固定 job_key，同一索引代际只扫描一次。
+
+    扫描本身只做窄列查询与逐会话入队，不执行 Embedding，可在 lease 内完成。
+    """
+    from .indexer import current_index_version
+
+    key = f"backfill:{current_index_version()}:{int(user_id) if user_id else 'all'}"
+    exists = await db.scalar(
+        select(ConversationIndexJob.id).where(ConversationIndexJob.job_key == key)
+    )
+    if exists:
+        return "existing"
+    try:
+        async with db.begin_nested():
+            db.add(ConversationIndexJob(
+                job_key=key, job_type="backfill_scan", session_id=None,
+                user_id=int(user_id) if user_id else None,
+                message_ids=[], status="pending", attempts=0,
+            ))
+            await db.flush()
+    except IntegrityError:
+        # 多进程同时启动：另一方已入队，视为成功（唯一键保证只扫描一次）
+        return "existing"
+    return "queued"
+
+
+async def enqueue_session_index_job(
+    db: AsyncSession, *, session_id: int, user_id: Optional[int] = None,
+    fingerprint: str = "", force: bool = False,
+) -> str:
+    """整会话全量重建任务（低优先级）；同一会话已有在途任务时复用。
+
+    ``force=True`` 用于用户主动重建：即使相同指纹的任务已完成，也重新入队。
+    """
+    from .indexer import current_index_version
+
+    active = await db.scalar(
+        select(ConversationIndexJob.id).where(
+            ConversationIndexJob.session_id == int(session_id),
+            ConversationIndexJob.job_type == "index_session",
+            ConversationIndexJob.status.in_(("pending", "processing")),
+        ).limit(1)
+    )
+    if active:
+        return "existing"
+    key = f"full:{current_index_version()}:{int(session_id)}:{fingerprint or 'na'}"
+    if not force:
+        exists = await db.scalar(
+            select(ConversationIndexJob.id).where(ConversationIndexJob.job_key == key)
+        )
+        if exists:
+            return "existing"
+    elif fingerprint:
+        # 主动重建也保留幂等键，避免同一事务内重复插入
+        key = f"full:{current_index_version()}:{int(session_id)}:{fingerprint}:{uuid.uuid4().hex[:8]}"
+    else:
+        key = f"full:{current_index_version()}:{int(session_id)}:{uuid.uuid4().hex[:12]}"
+    try:
+        async with db.begin_nested():
+            db.add(ConversationIndexJob(
+                job_key=key, job_type="index_session", session_id=int(session_id),
+                user_id=int(user_id) if user_id else None,
+                message_ids=[], status="pending", attempts=0,
+            ))
+            await db.flush()
+    except IntegrityError:
+        return "existing"
+    return "queued"
+
+
+async def scan_sessions(
+    db: AsyncSession, *, user_id: Optional[int] = None, force: bool = False,
+    batch_size: int = 100,
+) -> Dict[str, int]:
+    """扫描会话并逐会话入队重建任务。
+
+    - ``force=False``：只补未索引 / 索引版本过期的会话（启动回填、缺失修复）；
+    - ``force=True``：全部重建（用户主动“重建记忆索引”）。
+    """
+    from .indexer import current_index_version
+
+    version = current_index_version()
+    scanned = 0
+    queued = 0
+    offset = 0
+    while True:
+        query = select(
+            AgentSession.id, AgentSession.user_id, AgentSession.updated_at,
+        ).order_by(AgentSession.id)
+        if user_id is not None:
+            query = query.where(AgentSession.user_id == int(user_id))
+        rows = (await db.execute(query.offset(offset).limit(max(1, batch_size)))).all()
+        if not rows:
+            break
+        session_ids = [int(row[0]) for row in rows]
+        indexed: set = set()
+        if not force:
+            indexed = {
+                int(value) for value in (await db.execute(
+                    select(ConversationIndexEntry.session_id).where(
+                        ConversationIndexEntry.session_id.in_(session_ids),
+                        ConversationIndexEntry.is_deleted.is_(False),
+                        ConversationIndexEntry.index_version == version,
+                    ).distinct()
+                )).scalars().all()
+            }
+        for session_id, owner_id, updated_at in rows:
+            scanned += 1
+            if int(session_id) in indexed:
+                continue
+            fingerprint = updated_at.isoformat() if updated_at else "na"
+            status = await enqueue_session_index_job(
+                db, session_id=int(session_id),
+                user_id=int(owner_id) if owner_id else None,
+                fingerprint=fingerprint, force=force,
+            )
+            if status == "queued":
+                queued += 1
+        offset += len(rows)
+    return {"scanned": scanned, "queued": queued}
+
+
 async def claim_next_job(db: AsyncSession, *, lease_seconds: int = 120) -> Optional[ConversationIndexJob]:
-    """CAS 领取一个待处理 Job（含 lease 过期回收）。"""
+    """CAS 领取一个待处理 Job（含 lease 过期回收）。
+
+    优先级：删除（安全收敛）> 单消息增量（对话实时性）> 整会话重建 > 扫描/回填，
+    避免存量回填阻塞新消息索引。
+    """
     now = datetime.utcnow()
+    priority = case(
+        (ConversationIndexJob.job_type == "delete_conversation", 0),
+        (ConversationIndexJob.job_type == "index", 1),
+        (ConversationIndexJob.job_type == "index_session", 2),
+        else_=3,
+    )
     row = (await db.execute(
         select(ConversationIndexJob)
         .where(or_(
@@ -153,7 +289,7 @@ async def claim_next_job(db: AsyncSession, *, lease_seconds: int = 120) -> Optio
                 ConversationIndexJob.lease_expires_at < now,
             ),
         ))
-        .order_by(ConversationIndexJob.id)
+        .order_by(priority, ConversationIndexJob.id)
         .limit(1)
     )).scalar_one_or_none()
     if row is None:
@@ -218,6 +354,46 @@ async def retry_or_fail_job(
 
 # ── 设置 / 排除 / 分享 ──────────────────────────────────────────────────────
 
+async def _sync_qdrant_payload(
+    db: AsyncSession, *, session_id: int, values: Dict[str, Any],
+) -> None:
+    """把 ACL / 可见性元数据同步到 Qdrant Payload（best-effort）。
+
+    检索侧仍有 SQL 与共享关系回查兜底，因此同步失败不影响正确性；但不同步会
+    导致共享历史的 Dense 分支查不到（Payload 仍是 user scope）。失败只记日志，
+    由后台重建任务最终修复。
+    """
+    from qdrant_client.http import models as qm
+
+    from app.services.knowledge.vector_store import get_vector_store
+    from .indexer import memory_collection_name
+
+    rows = (await db.execute(
+        select(
+            ConversationIndexEntry.embedding_model,
+            ConversationIndexEntry.embedding_dimension,
+        ).where(
+            ConversationIndexEntry.session_id == int(session_id),
+            ConversationIndexEntry.embedding_dimension > 0,
+        ).distinct()
+    )).all()
+    if not rows:
+        return
+    flt = qm.Filter(must=[qm.FieldCondition(
+        key="session_id", match=qm.MatchValue(value=int(session_id)),
+    )])
+    store = get_vector_store()
+    for model, dimension in rows:
+        collection = memory_collection_name(str(model or ""), int(dimension or 0))
+        try:
+            await store.set_payload(collection, values, flt)
+        except Exception:  # noqa: BLE001 同步失败由 SQL 回查兜底，不阻断业务事务
+            logger.warning(
+                "会话索引 Qdrant Payload 同步失败（session=%s，将由重建任务修复）",
+                session_id, exc_info=True,
+            )
+
+
 async def set_exclusion(
     db: AsyncSession, *, user_id: int, conversation_id: int, excluded: bool,
     reason: Optional[str] = None,
@@ -255,6 +431,9 @@ async def set_exclusion(
         .where(ConversationIndexEntry.session_id == int(conversation_id))
         .values(is_excluded=bool(excluded), updated_at=datetime.utcnow()),
         execution_options={"synchronize_session": False},
+    )
+    await _sync_qdrant_payload(
+        db, session_id=int(conversation_id), values={"is_excluded": bool(excluded)},
     )
     return True
 
@@ -315,6 +494,10 @@ async def share_to_project(
         ),
         execution_options={"synchronize_session": False},
     )
+    await _sync_qdrant_payload(
+        db, session_id=int(conversation_id),
+        values={"visibility_scope": "project", "project_id": int(project_id)},
+    )
     return row
 
 
@@ -338,6 +521,9 @@ async def revoke_share(
         .where(ConversationIndexEntry.session_id == int(conversation_id))
         .values(visibility_scope="user", updated_at=datetime.utcnow()),
         execution_options={"synchronize_session": False},
+    )
+    await _sync_qdrant_payload(
+        db, session_id=int(conversation_id), values={"visibility_scope": "user"},
     )
     return True
 

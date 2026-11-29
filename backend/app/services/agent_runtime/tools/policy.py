@@ -90,6 +90,7 @@ def _bootstrap_builtin_profiles() -> None:
         ToolRiskProfile("knowledge_search", ToolRisk.READ, **read_only),
         # 历史会话检索（Conversation Memory）：只读、ACL 由服务端重算
         ToolRiskProfile("search_conversation_history", ToolRisk.READ, **read_only),
+        ToolRiskProfile("list_conversation_history", ToolRisk.READ, **read_only),
         ToolRiskProfile("get_conversation_source", ToolRisk.READ, **read_only),
         # Deep Research：计划/证据/主张写入属于平台内状态，不触达外部副作用；
         # 来源读取是只读网络访问，仍需 SSRF 校验

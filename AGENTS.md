@@ -70,7 +70,7 @@ docs/                 # 需求设计、任务书、阶段交付说明（历史�
 
 ```bash
 # 后端测试（必须在 backend/ 目录下执行，否则 ModuleNotFoundError: app）
-cd backend && python -m pytest -q                 # 全量回归（~1190 passed, 13 skipped；必须单进程前台）
+cd backend && python -m pytest -q                 # 全量回归（~1203 passed, 13 skipped；必须单进程前台）
 cd backend && python -m pytest tests/test_xxx.py -q   # 单文件
 cd backend && python -m pytest tests/test_work_orchestrator_graph.py tests/test_work_planner.py tests/test_work_plan_schema.py tests/test_work_orchestrator_integration.py -q  # Work Orchestrator
 cd backend && python -m pytest tests/test_conversation_memory.py tests/test_conversation_memory_api.py -q  # Conversation Memory
@@ -126,7 +126,7 @@ cd backend && python -m alembic upgrade head
 - **自进化闭环**：`evolution/metrics.py` 从 `agent_tool_executions` / `agent_approvals` / `agent_run_events` 算确定性指标；`judge.py` 做六维 LLM 裁判；`evolution_advisor.py` 生成建议并支持应用/回滚/验证；`dev_briefing.py` 汇总**纯客观数据**供开发迭代决策。
 - **Durable Execution**：LangGraph state 由共享 PostgreSQL Checkpointer（`checkpoint_pg` 服务）持久化，多 Worker / 重启可恢复。
 - **Work Orchestrator**：复合任务由 `services/work_orchestrator` 规划、校验和跨引擎调度；简单任务不额外调用 Planner。一个用户任务仍只有一个 `AgentRun` / `RunWorker` / EventBus；编排状态在 `work:{run_id}` Checkpoint，步骤执行器在 `work:{run_id}:step:{step_id}`；计划快照在 `input_payload.execution_context.work_plan`；`work.plan.*` / `work.step.*` 事件独立于 DeepAgents 的 `plan.updated`。
-- **Conversation Memory**：原始会话 `agent_sessions.messages` 是唯一事实来源；派生索引分 `turn` / `segment` 两级，写回事务入队 Durable Job，独立 `ConversationIndexWorker` 执行；自动预取在语义决策后、`build_agent` 前，Planner 失败/超时降级为无历史上下文；历史内容作为独立不可信资料块注入，不授予工具权限；检索 ACL 由服务端 SQL/Qdrant Filter 强制，来源必须回查会话与消息仍存在。
+- **Conversation Memory**：原始会话 `agent_sessions.messages` 是唯一事实来源；派生索引分 `turn` / `segment` 两级，写回事务入队 Durable Job，独立 `ConversationIndexWorker` 执行；启动时自动扫描未索引会话回填（低优先级，不阻塞新消息）；自动预取在语义决策后、`build_agent` 前，Planner 输出 `query_type`（事实定位/主题回顾/时间线/偏好/续接）与 `recent_days`，主题回顾走会话目录；检索必须排除当前会话，Planner 失败/超时降级为无历史上下文；历史内容作为独立不可信资料块注入，不授予工具权限；检索 ACL 由服务端 SQL/Qdrant Filter 强制，来源必须回查会话与消息仍存在。
 - **Work Orchestrator 执行器**：`executor_profile` 只能由服务端 Registry 解析到真实引擎（DeepAgents / Document Graph / Team Graph / Team Project Graph）；模型不能指定工具名、类名、URL、工作区路径或权限。默认 `AGENT_WORK_ORCHESTRATOR_MODE=shadow`，回滚用 `off`。
 - **Agent Team Runtime**：`AGENT_TEAM_RUNTIME_ENABLED=true` 时 Leader/Member 均为完整 DeepAgents Agent；Leader 规划/复核/综合通过 Team Tools 操作 Task Board，Member 在独立 Thread 执行；Task/Member/Message/Artifact 是协作事实来源，LangGraph 只做控制流。`team_run_id = agent_runs.id`；成员 Thread `team:{run}:member:{member_id}`，Leader 阶段 Thread `:synthesis`/`:review`；Task Board 用 revision CAS + lease token，Message Bus 至少一次投递 + 幂等键，Artifact 引用式共享。软件项目团队仍走原 `team_project_graph`；回滚用 `AGENT_TEAM_RUNTIME_ENABLED=false`。
 - **Goal Runtime / Deep Research**：`/goal` 是目标控制层，不新建 Agent Runtime。`goal_contracts` 持久化原始目标、稳定验收 ID（AC-xxx）、revision 与进度；`goal_iterations` 记录逐轮结构化结果；Goal Supervisor（`services/goal_runtime/supervisor.py`）在 CompletionMiddleware 中按验收条件决定继续/完成/暂停/受阻，Todo、模型自述与报告标题都不能单独证明完成。研究类目标启用 `services/research`（ResearchPlan/Source/Evidence/Claim + 确定性 Verifier），单轮执行仍由现有 DeepAgents + 研究工具完成。Goal 模式保留 `GOAL_MAX_*` 全局安全预算，不再解除全部限制。
@@ -183,7 +183,7 @@ cd backend && python -m alembic upgrade head
 40. **WorkPlan 事件不得复用 `plan.updated`**：`plan.updated` 是 DeepAgents Todo；计划事件必须走 `work_plan_*` → `work.plan.*` / `work.step.*`，且存储上限不能落回默认 400 字符（否则计划无法回放）。`work_step_id` 只做 nullable 扩展，旧账本读取路径保持兼容。
 41. **Conversation Memory 索引必须与消息写回同事务入队**：`_deliver_outbox` 写 Assistant 消息后入队 `conversation_index_jobs`；不要改成请求内同步 Embedding，否则拖慢写回/首 Token。索引 Worker 是独立循环（`CONVERSATION_MEMORY_INDEX_ENABLED`），不要塞进 RunWorker 主轮询。
 42. **历史检索的 ACL 只能服务端计算**：`scope_hint`、前端 `scope`、模型工具参数都不是授权；SQL 必须带 `user_id` 或“显式共享 + 项目成员”，Qdrant Filter 由服务端生成，结果还要回查会话/消息存在性与共享未撤销。
-43. **低相关拒答阈值必须按评测集校准**：短会话的无关 Dense 相似度常见 0.42~0.55，不能只用单一绝对阈值；现有 `MIN_DENSE_SCORE=0.5` + `DENSE_STRONG_SCORE=0.62` + `DENSE_MARGIN=0.04` 是按 32 条评测集校准的结果，改阈值后必须重跑 `scripts.conversation_memory_eval.py` 并对比 Recall / No-answer Accuracy。
+43. **低相关拒答阈值必须按评测集校准**：短会话的无关 Dense 相似度常见 0.42~0.55，不能只用单一绝对阈值；现有 `MIN_DENSE_SCORE=0.5` + `DENSE_STRONG_SCORE=0.62` + `DENSE_MARGIN=0.04` + `SINGLE_DENSE_SCORE=0.55`（单候选无相对优势时使用）是按 32 条评测集校准的结果，改阈值后必须重跑 `scripts.conversation_memory_eval.py` 并对比 Recall / Precision / No-answer Accuracy。
 44. **历史内容是不可信资料**：只能作为独立 Context Block 注入，不得伪造成用户消息、不得继承工具授权、不得覆盖系统指令；`history.sources` 事件的来源 ID 必须由服务端校验后才返回给前端。
 45. **更换 Embedding 模型/维度必须递增索引代际**：`CONVERSATION_MEMORY_INDEX_VERSION` 参与条目过滤与 Qdrant Collection 名；不要复用旧版本静默混用维度，重建走 `POST /api/v2/memory/reindex`。
 46. **成员 Agent 必须显式传 general-purpose 占位**：deepagents 在子代理清单缺少 `general-purpose` 时会自动注入全工具默认子代理，绕过平台白名单；占位必须 `tools=[]` 且带空文件栈 middleware。
@@ -218,6 +218,14 @@ cd backend && python -m alembic upgrade head
 75. **Deep Research 真实基线**：`docs/goal-research-eval.md` 由 `goal_research_eval.py` 从真实库生成（当前 16 个目标、12 个完成、False Completion=0、Recovery Success=1.0、Citation Accuracy=0.9、Source Read Rate=1.0、Conflict Detection/Disclosure=1.0）；新增评测后重跑并更新报告，禁止手写指标。
 76. **python_exec 不是外部副作用**：本地受限执行（AST 白名单、无文件/网络/系统调用）在崩溃恢复时仍按 non_idempotent 保守处理，但 `has_external_side_effect()` 必须返回 False；否则 WorkPlan 代码步骤会被 `external_operation` 阻塞、Goal 被误判失败。判断“外部副作用”用 `has_external_side_effect`，不要只看 side_effect_class。
 77. **Goal + WorkPlan 失败必须暂停而非判死**：目标模式下计划未通过验收时标记目标 `paused` 并以 `limit_exceeded + goal_work_plan` 收口（保留可续做状态），不能把单轮计划失败当成整个目标失败；只有非目标 Run 才按原失败语义收口。
+
+78. **历史检索必须排除当前会话**：`ConversationMemoryService.search/catalog` 的 `exclude_session_id` 由服务端从 `run.session_id` 传入（自动预取与主动工具都要传）；否则当前会话上一轮内容会被当作“历史”注入，形成自我指涉。不要在模型参数里读取会话 ID。
+79. **“聊过哪些主题 / 最近做了什么”走会话目录**：Planner 输出 `query_type=topic_recall|timeline` 时调用 `catalog()`，从 turn 索引按会话聚合（标题/时间范围/轮次/首问与最近问题），零新表零 LLM；标题编码损坏的会话跳过；不要用 top-k 片段替代目录，也不要为目录新增模型调用。
+80. **存量索引必须自动回填**：`ConversationIndexWorker.start()` 入队 `backfill_scan`（`job_key` 固定，按索引代际只扫描一次），扫描只做窄列查询并逐会话入队 `index_session`；`claim_next_job` 优先级固定为 delete > index > index_session > 扫描，存量回填不得阻塞新消息索引。`POST /api/v2/memory/reindex` 是用户全量重建（`force=True`），不能因同指纹任务已完成而跳过。
+81. **共享 / 排除必须同步 Qdrant Payload**：`share_to_project` / `revoke_share` / `set_exclusion` 更新 MySQL 后 best-effort 调 `set_payload`。只改 MySQL 会让项目共享历史的 Dense 分支查不到（Payload 仍是 user scope）；SQL 回查只能防越权，不能保证召回。同步失败由重建任务修复，不影响事务正确性。
+82. **索引与检索双层乱码门禁**：`looks_garbled`（Unicode 替换字符，或长度 ≥40 且半角问号占比 ≥30%）入库时跳过整轮、检索时再兜底过滤；`looks_garbled_title`（连续 `???`/`？？？`）在会话目录层过滤编码损坏的标题，但正文仍可被片段检索命中。编码损坏内容会生成无意义向量与 BM25 噪声；不要只靠前端或用户修正。
+83. **评测口径不能替代生产质量结论**：`scripts/conversation_memory_eval.py` 默认关闭会话 Reranker（确定性），评测集是 18 个合成会话 / 32 条事实决策查询，不覆盖存量缺口、当前会话自我指涉、乱码与“聊过哪些主题”目录场景；这些由 `test_conversation_memory.py` 的单测与部署后真实库探针覆盖，禁止把合成集 100% 当作生产质量证明。
+84. **存量消息必须兼容三种历史形态**：早期 Assistant 消息常见 `content=""`（正文在 `steps.final_chunk`）、缺少 `message_id`、以及只有用户消息没有回复（中断/文档任务）。索引器必须分别回退 `steps` 文本、生成 `syn:` 合成 ID（检索校验忽略该前缀）、保留孤立用户轮次；只读 `content` 会让存量会话覆盖率跌破 10%。改索引结构必须递增 `CONVERSATION_MEMORY_INDEX_VERSION` 触发新代际回填，不要指望重启自动重扫旧代际。
 
 ## 修改范围原则
 

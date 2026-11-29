@@ -455,6 +455,7 @@ class StreamMixin:
                     provider=provider,
                     model_config=model_config,
                     agent_config=agent_config,
+                    session_id=int(run.session_id) if run.session_id else None,
                 )
                 if prepared.enabled:
                     history_context = prepared.context

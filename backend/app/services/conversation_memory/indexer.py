@@ -29,6 +29,46 @@ logger = logging.getLogger("ai_plat.conversation_memory")
 
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _SPACE_RE = re.compile(r"[ \t]+")
+_GARBLED_MIN_CHARS = 40
+_GARBLED_QUESTION_RATIO = 0.3
+
+
+def looks_garbled(text: Any) -> bool:
+    """乱码 / 编码损坏检测（通用统计，不依赖具体词表）。
+
+    - Unicode 替换字符（``\ufffd``）直接判定为乱码；
+    - 达到最小长度且半角问号占比过高（中文被转成 ``?`` 的典型特征）。
+
+    正常中文、英文与代码文本的问号占比远低于阈值；短文本不参与比例判定，
+    避免误伤 URL 查询串或正常问句。
+    """
+    value = str(text or "")
+    if not value:
+        return False
+    if "\ufffd" in value:
+        return True
+    if len(value) < _GARBLED_MIN_CHARS:
+        return False
+    return (value.count("?") / len(value)) >= _GARBLED_QUESTION_RATIO
+
+
+def garbled_guard_enabled() -> bool:
+    return bool(getattr(settings, "CONVERSATION_MEMORY_GARBLED_GUARD_ENABLED", True))
+
+
+def looks_garbled_title(text: Any) -> bool:
+    """会话标题的乱码检测（短文本规则）。
+
+    标题通常较短，比例规则会豁免；连续问号（``???`` / ``？？？``）是中文被
+    转成问号的典型特征。只用于目录展示过滤，不影响正文索引（正文可能仍有
+    正常的助手回答）。
+    """
+    value = str(text or "")
+    if not value:
+        return False
+    if "\ufffd" in value:
+        return True
+    return "???" in value or "？？？" in value
 
 
 def current_index_version() -> str:
@@ -60,6 +100,37 @@ def sanitize_text(value: Any) -> str:
     return text.strip()
 
 
+_FINAL_STEP_TYPES = {"final_chunk", "final", "final_text"}
+
+
+def _steps_text(message: Dict[str, Any]) -> str:
+    """从消息 steps 提取最终回复正文（流式最终文本可能不在 content 字段）。
+
+    历史会话中 assistant 消息常见 ``content=""``，正文在 ``steps`` 的
+    ``final_chunk`` 增量里；只读 content 会让大量存量会话整轮丢失。
+    """
+    steps = message.get("steps")
+    if not isinstance(steps, list):
+        return ""
+    chunks: List[str] = []
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        step_type = str(step.get("type") or "")
+        text = step.get("content")
+        if text is None:
+            continue
+        if step_type in _FINAL_STEP_TYPES:
+            chunks.append(str(text))
+    if chunks:
+        return "".join(chunks)
+    # 失败/暂停等终态：没有最终正文时保留错误说明，避免整轮成为空白
+    for step in reversed(steps):
+        if isinstance(step, dict) and step.get("type") == "error" and step.get("content"):
+            return str(step["content"])
+    return ""
+
+
 def _message_content(message: Dict[str, Any]) -> str:
     content = message.get("content")
     if isinstance(content, list):
@@ -70,7 +141,10 @@ def _message_content(message: Dict[str, Any]) -> str:
             else:
                 parts.append(str(item))
         content = "".join(parts)
-    return sanitize_text(content)
+    text = sanitize_text(content)
+    if text:
+        return text
+    return sanitize_text(_steps_text(message))
 
 
 def _message_created_at(message: Dict[str, Any]) -> Optional[datetime]:
@@ -111,30 +185,75 @@ class Turn:
     user_message: Optional[Dict[str, Any]]
     assistant_message: Dict[str, Any]
     content: str
+    user_message_ids: List[str] = field(default_factory=list)
 
 
-def _build_turns(messages: Sequence[Dict[str, Any]]) -> List[Turn]:
-    """按时间顺序构建轮次：每条 Assistant 回答配对其最近的前一条用户消息。"""
+def _build_turns(messages: Sequence[Dict[str, Any]], session_id: int = 0) -> List[Turn]:
+    """按时间顺序构建轮次：每条 Assistant 回答配对其前置的用户请求。
+
+    连续用户消息（任务提交后中断、用户补充要求或再次发送“继续”）必须合并，
+    不能只保留最后一条——否则中断续做会话的第一个任务描述会从索引中丢失，
+    目录只剩“继续”这类无信息量的主题。
+
+    兼容两类存量数据：
+    - Assistant 消息没有 ``message_id``：生成稳定的会话内合成 ID（``syn:`` 前缀）；
+    - 只有用户消息、没有 Assistant 回复（中断/文档任务）：保留为孤立用户轮次，
+      否则用户“让 Agent 做过什么”会完全不可检索。
+    """
     turns: List[Turn] = []
     pending_user: Optional[Dict[str, Any]] = None
-    for message in messages:
+    pending_user_ids: List[str] = []
+    for position, message in enumerate(messages):
         if not isinstance(message, dict) or not _is_indexable(message):
             continue
         role = message.get("role")
         if role == "user":
-            pending_user = message
+            text = _message_content(message)
+            if not text:
+                continue
+            message_id = _message_id(message)
+            if pending_user is None:
+                pending_user = message
+                pending_user_ids = [message_id] if message_id else []
+            else:
+                merged = dict(pending_user)
+                merged["content"] = f"{_message_content(pending_user)}\n{text}"
+                pending_user = merged
+                if message_id:
+                    pending_user_ids.append(message_id)
             continue
+        if not _message_id(message):
+            # 存量 Assistant 消息可能没有 message_id：用会话内位置生成稳定 ID
+            message = dict(message)
+            message["message_id"] = f"syn:{session_id}:{position}"
         content = _message_content(message)
         if not content:
-            pending_user = None
+            # 空回复（文档任务/中断）不清空用户请求，留给末尾生成孤立用户轮次
             continue
         user_text = _message_content(pending_user) if pending_user else ""
         if user_text:
             turn_text = f"用户：{user_text}\n助手：{content}"
         else:
             turn_text = f"助手：{content}"
-        turns.append(Turn(user_message=pending_user, assistant_message=message, content=turn_text))
+        # 编码损坏的轮次不入索引：其向量与词法均无检索价值，还会污染召回
+        if garbled_guard_enabled() and looks_garbled(turn_text):
+            logger.info("跳过疑似乱码的会话轮次（内容长度 %d）", len(turn_text))
+            pending_user = None
+            pending_user_ids = []
+            continue
+        turns.append(Turn(
+            user_message=pending_user, assistant_message=message, content=turn_text,
+            user_message_ids=list(pending_user_ids),
+        ))
         pending_user = None
+        pending_user_ids = []
+    if pending_user is not None:
+        user_text = _message_content(pending_user)
+        if user_text and not (garbled_guard_enabled() and looks_garbled(user_text)):
+            turns.append(Turn(
+                user_message=pending_user, assistant_message={},
+                content=f"用户：{user_text}", user_message_ids=list(pending_user_ids),
+            ))
     return turns
 
 
@@ -144,35 +263,47 @@ def _truncate(text: str, max_chars: int) -> str:
     return text
 
 
-def _build_units(messages: Sequence[Dict[str, Any]], target_message_ids: Optional[set]) -> List[IndexedUnit]:
-    turns = _build_turns(messages)
+def _build_units(
+    messages: Sequence[Dict[str, Any]], target_message_ids: Optional[set],
+    session_id: int = 0,
+) -> List[IndexedUnit]:
+    turns = _build_turns(messages, session_id)
     max_turn_chars = int(getattr(settings, "CONVERSATION_MEMORY_TURN_MAX_CHARS", 4000) or 4000)
     segment_turns = max(1, int(getattr(settings, "CONVERSATION_MEMORY_SEGMENT_TURNS", 3) or 3))
     segment_chars = int(getattr(settings, "CONVERSATION_MEMORY_SEGMENT_MAX_CHARS", 3000) or 3000)
     units: List[IndexedUnit] = []
     for index, turn in enumerate(turns):
         assistant_id = _message_id(turn.assistant_message)
-        if not assistant_id:
-            continue
-        if target_message_ids is not None and assistant_id not in target_message_ids:
-            # 支持用户消息 ID：命中的用户消息会激活其后的助手回答
-            user_id = _message_id(turn.user_message) if turn.user_message else ""
-            if not user_id or user_id not in target_message_ids:
+        user_ids = list(turn.user_message_ids)
+        if target_message_ids is not None:
+            matched = assistant_id in target_message_ids if assistant_id else False
+            if not matched and not (set(user_ids) & target_message_ids):
                 continue
-        message_ids = [
-            mid for mid in (
-                _message_id(turn.user_message) if turn.user_message else "",
-                assistant_id,
-            ) if mid
-        ]
+        if not assistant_id and not user_ids:
+            continue
         turn_content = _truncate(turn.content, max_turn_chars)
+        if garbled_guard_enabled() and looks_garbled(turn_content):
+            continue
+        if assistant_id:
+            entry_key = f"turn:{assistant_id}"
+            message_ids = [*user_ids, assistant_id]
+            role = "turn"
+            created_at = _message_created_at(turn.assistant_message) or (
+                _message_created_at(turn.user_message) if turn.user_message else None
+            )
+        else:
+            # 孤立用户请求（中断/文档任务，无 Assistant 回复）
+            entry_key = f"user:{user_ids[0]}"
+            message_ids = user_ids
+            role = "user"
+            created_at = _message_created_at(turn.user_message) if turn.user_message else None
         units.append(IndexedUnit(
-            entry_key=f"turn:{assistant_id}",
+            entry_key=entry_key,
             entry_type="turn",
-            role="turn",
+            role=role,
             message_ids=message_ids,
             content=turn_content,
-            message_created_at=_message_created_at(turn.assistant_message),
+            message_created_at=created_at,
             token_count=count_tokens(turn_content),
         ))
         # 主题片段：最近 N 轮（含当前轮），同一轮次集合生成稳定指纹
@@ -180,9 +311,10 @@ def _build_units(messages: Sequence[Dict[str, Any]], target_message_ids: Optiona
         window = turns[start:index + 1]
         segment_message_ids: List[str] = []
         for item in window:
-            if item.user_message:
-                segment_message_ids.append(_message_id(item.user_message))
-            segment_message_ids.append(_message_id(item.assistant_message))
+            segment_message_ids.extend(item.user_message_ids)
+            assistant_mid = _message_id(item.assistant_message)
+            if assistant_mid:
+                segment_message_ids.append(assistant_mid)
         segment_message_ids = [mid for mid in segment_message_ids if mid]
         if len(window) < 2:
             continue
@@ -191,13 +323,18 @@ def _build_units(messages: Sequence[Dict[str, Any]], target_message_ids: Optiona
             f"[轮次 {position + 1}]\n{item.content}" for position, item in enumerate(window)
         )
         segment_content = _truncate(segment_content, segment_chars)
+        if garbled_guard_enabled() and looks_garbled(segment_content):
+            continue
+        last_created = _message_created_at(window[-1].assistant_message) or (
+            _message_created_at(window[-1].user_message) if window[-1].user_message else None
+        )
         units.append(IndexedUnit(
             entry_key=f"seg:{fingerprint}",
             entry_type="segment",
             role="segment",
             message_ids=segment_message_ids,
             content=segment_content,
-            message_created_at=_message_created_at(window[-1].assistant_message),
+            message_created_at=last_created,
             token_count=count_tokens(segment_content),
         ))
     return units
@@ -364,7 +501,7 @@ async def index_session(
     stats = IndexStats()
     messages = [m for m in (session.messages or []) if isinstance(m, dict)]
     targets = {str(mid) for mid in (message_ids or []) if mid} or None
-    units = _build_units(messages, targets)
+    units = _build_units(messages, targets, int(session.id))
     stats.units = len(units)
     version = current_index_version()
     pending: List[ConversationIndexEntry] = []
@@ -407,10 +544,28 @@ async def index_session(
 
 
 async def index_message(db: AsyncSession, session_id: int, message_id: str) -> IndexStats:
+    return await index_messages(db, session_id, [message_id])
+
+
+async def index_messages(
+    db: AsyncSession, session_id: int, message_ids: Sequence[str],
+) -> IndexStats:
+    """增量索引一组消息（同一次写回的多条消息一次处理）。"""
     session = await _load_session(db, session_id)
     if session is None:
         return IndexStats(errors=["会话不存在"])
-    return await index_session(db, session, message_ids=[message_id])
+    targets = [str(mid) for mid in (message_ids or []) if mid]
+    if not targets:
+        return IndexStats()
+    return await index_session(db, session, message_ids=targets)
+
+
+async def rebuild_session(db: AsyncSession, session_id: int) -> IndexStats:
+    """整会话全量重建（含 segment 与乱码清理）；用于存量回填与一致性修复。"""
+    session = await _load_session(db, session_id)
+    if session is None:
+        return IndexStats(errors=["会话不存在"])
+    return await index_session(db, session, prune=True)
 
 
 async def reindex_user(db: AsyncSession, user_id: int, *, batch_size: int = 20) -> IndexStats:
