@@ -53,6 +53,8 @@ export interface ProjectBlock {
 export interface VerificationBlock {
   kind: 'verification'
   state: 'reworking' | 'passed' | 'incomplete'
+  /** 统一验收状态：passed / partial / failed / unverified */
+  status?: string
   rounds: number
   checks: { id: string; passed: boolean; detail: string }[]
   artifacts: { name: string; size: number; url: string }[]
@@ -320,6 +322,7 @@ function setVerification(msg: RunStreamMessage, data: Record<string, any>, state
       && PROJECT_DOWNLOAD_PATH.test(file.download_url))
     .map(file => ({ name: file.name, size: file.size, url: file.download_url })) : []
   const next: VerificationBlock = { kind: 'verification', state, checks, artifacts,
+    status: typeof data.status === 'string' ? data.status : (state === 'passed' ? 'passed' : 'failed'),
     rounds: Number.isSafeInteger(data.fix_rounds) && data.fix_rounds >= 0 ? data.fix_rounds : 0,
     stopReason: typeof data.stop_reason === 'string' ? data.stop_reason : '' }
   const previous = msg.blocks.find(block => block.kind === 'verification')
@@ -454,6 +457,8 @@ export function applyRunEvent(msg: RunStreamMessage, ev: RunEventEnvelope): void
 
     case 'work.step.started':
     case 'work.step.completed':
+    case 'work.step.partial':
+    case 'work.step.unverified':
     case 'work.step.failed':
     case 'work.step.verification': {
       let block = blocks.find((item): item is WorkPlanBlock => item.kind === 'work_plan')

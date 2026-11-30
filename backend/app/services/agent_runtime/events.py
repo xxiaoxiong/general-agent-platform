@@ -65,6 +65,8 @@ WORK_PLAN_CREATED = "work_plan_created"
 WORK_PLAN_UPDATED = "work_plan_updated"
 WORK_STEP_STARTED = "work_step_started"
 WORK_STEP_COMPLETED = "work_step_completed"
+WORK_STEP_PARTIAL = "work_step_partial"
+WORK_STEP_UNVERIFIED = "work_step_unverified"
 WORK_STEP_FAILED = "work_step_failed"
 WORK_STEP_VERIFICATION = "work_step_verification"
 WORK_PLAN_COMPLETED = "work_plan_completed"
@@ -356,6 +358,21 @@ class LegacyEventAdapter:
 
         if t == WORK_STEP_COMPLETED:
             return [{"type": "thought", "content": f"✓ 完成：{ev.data.get('title') or ev.data.get('step_id')}"}]
+
+        if t == WORK_STEP_PARTIAL:
+            missing = (ev.data.get("missing_items") or [])[:1]
+            return [{
+                "type": "thought",
+                "content": f"◐ 部分交付：{ev.data.get('title') or ev.data.get('step_id')}"
+                           + (f"（{str(missing[0])[:160]}）" if missing else ""),
+            }]
+
+        if t == WORK_STEP_UNVERIFIED:
+            return [{
+                "type": "thought",
+                "content": f"? 无法核验：{ev.data.get('title') or ev.data.get('step_id')}"
+                           "（缺少可核验证据，不能确认完成）",
+            }]
 
         if t == WORK_STEP_FAILED:
             reason = str(ev.data.get("message") or ev.data.get("error_code") or "")

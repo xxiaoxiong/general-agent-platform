@@ -62,7 +62,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
-  CheckCircle2, Circle, CircleSlash, GitBranch, ListChecks, LoaderCircle,
+  CheckCircle2, Circle, CircleDot, CircleSlash, GitBranch, ListChecks, LoaderCircle,
   ShieldCheck, ShieldQuestionMark, ShieldX, TriangleExclamationPoint, XCircle,
 } from '@lucide/vue'
 import {
@@ -97,6 +97,8 @@ function verificationText(verification: WorkVerificationView): string {
 function stepIcon(status: string) {
   if (status === 'running') return LoaderCircle
   if (status === 'completed') return CheckCircle2
+  if (status === 'partial') return CircleDot
+  if (status === 'unverified') return ShieldQuestionMark
   if (status === 'failed') return XCircle
   if (status === 'skipped') return CircleSlash
   if (status === 'waiting_approval' || status === 'needs_reconciliation') return ShieldQuestionMark
@@ -114,6 +116,8 @@ function stepIcon(status: string) {
 .work-title h3 { font-size: 14px; font-weight: 700; line-height: 1.4; }
 .work-title p { display: flex; align-items: center; gap: 5px; color: var(--ui-secondary); font-size: 12px; }
 .work-title p[data-state='completed'] { color: var(--ui-success); }
+.work-title p[data-state='partial'] { color: var(--ui-warning, var(--ui-info)); }
+.work-title p[data-state='unverified'] { color: var(--ui-info); }
 .work-title p[data-state='failed'], .work-title p[data-state='degraded'] { color: var(--ui-danger); }
 .work-title p[data-state='paused'] { color: var(--ui-warning, var(--ui-info)); }
 .work-spinner, .spin { animation: work-spin 1s linear infinite; }
@@ -140,6 +144,8 @@ function stepIcon(status: string) {
 .work-status { margin-inline-start: auto; padding: 1px 6px; border-radius: 4px; background: var(--ui-subtle); color: var(--ui-muted); font-size: 11px; }
 .work-status[data-state='running'] { background: var(--ui-info-soft); color: var(--ui-info); }
 .work-status[data-state='completed'] { background: var(--ui-success-soft); color: var(--ui-success); }
+.work-status[data-state='partial'] { background: var(--ui-warning-soft, var(--ui-subtle)); color: var(--ui-warning, var(--ui-info)); }
+.work-status[data-state='unverified'] { background: var(--ui-info-soft); color: var(--ui-info); }
 .work-status[data-state='failed'] { background: var(--ui-danger-soft); color: var(--ui-danger); }
 .work-status[data-state='waiting_approval'] { background: var(--ui-info-soft); color: var(--ui-info); }
 .work-deps { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 3px; color: var(--ui-muted); font-size: 11px; }

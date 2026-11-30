@@ -57,6 +57,16 @@ class TestTaskContract:
         assert simple.task_type in (TASK_OTHER, TASK_QA)
         assert not simple.is_complex
 
+    def test_no_placeholders_is_enforced_when_user_forbids_them(self):
+        contract = build_task_contract(
+            "写一份不少于 1500 字的方案，不要输出 TODO 或待补充内容。")
+        assert "no_placeholders" in contract.completion_checks
+        body = "完整方案。" + "内容" * 800
+        assert verify_task(contract, body, []).status == STATUS_PASSED
+        bad = verify_task(contract, "正文 TODO 待补充。" + "内容" * 800, [])
+        assert "no_placeholders" in {item.id for item in bad.failed_checks}
+        assert bad.status != STATUS_PASSED
+
     def test_web_evidence_omitted_when_web_disallowed(self):
         # 用户明确禁网：不强加检索证据义务
         c = build_task_contract("研究行业趋势，不要联网")

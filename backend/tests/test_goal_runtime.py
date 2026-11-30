@@ -209,6 +209,46 @@ async def test_goal_supervisor_continues_then_blocks_and_completes(runtime_setup
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_goal_supervisor_persists_budget_and_stall_state(runtime_setup):
+    """Goal State 必须持久化预算消耗、停滞计数与最近阻塞项（任务书 §5.2）。"""
+    from app.services.goal_runtime.contracts import ensure_goal_contract, load_goal_contract
+    from app.services.goal_runtime.supervisor import supervise_goal
+
+    run_id, session_id = _make_run(runtime_setup, title="生成报告并保存")
+    from app.services.assistant.task_contract import build_task_contract
+
+    contract = await ensure_goal_contract(
+        run_id=run_id,
+        user_id=runtime_setup["user_id"],
+        agent_id=runtime_setup["agent_id"],
+        session_id=session_id,
+        objective="生成报告并保存",
+        task_contract=build_task_contract("生成报告并保存到 /workspace/report.md"),
+        decision={},
+    )
+    checks = {
+        "answer_present": {"id": "answer_present", "passed": True, "detail": ""},
+        "artifact_produced": {"id": "artifact_produced", "passed": False, "detail": "缺少文件"},
+    }
+    decision = await supervise_goal(
+        goal_id=contract["goal_id"], run_id=run_id, text="未完成。\n\n## 目标核对\n| 报告 | 未完成 |",
+        checks=checks, failed_ids=["artifact_produced"], previous_review={},
+        budget={
+            "model_calls": 3, "tool_calls": 5, "tokens_generated": 900,
+            "input_tokens": 1200, "elapsed_seconds": 12.5,
+            "limits": {"max_model_calls": 300},
+        },
+    )
+    assert decision is not None and decision.action == "continue"
+    saved = await load_goal_contract(goal_id=contract["goal_id"], user_id=runtime_setup["user_id"])
+    progress = saved["progress"]
+    assert progress["budget"]["model_calls"] == 3
+    assert progress["budget"]["input_tokens"] == 1200
+    assert progress["stall_count"] == decision.stall_count
+    assert progress["last_failures"]
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_research_evidence_chain_and_completion_checks(runtime_setup):
     from app.services.goal_runtime.contracts import ensure_goal_contract
     from app.services.research.service import activate_research_plan

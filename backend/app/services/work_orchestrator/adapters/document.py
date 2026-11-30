@@ -21,7 +21,8 @@ from ..schemas import (
     WorkCheck, WorkPlanRecord, WorkStep, WorkStepOutcome, WorkVerificationResult,
 )
 from .base import (
-    StepRuntimeEnv, collect_step_artifacts, prior_outputs_text, summarize_outcome,
+    StepRuntimeEnv, collect_step_artifacts, failed_verification, prior_outputs_text,
+    step_status_for, summarize_outcome,
 )
 
 logger = logging.getLogger(__name__)
@@ -119,18 +120,26 @@ class DocumentAdapter:
                     id="external_operation", passed=False,
                     detail="文档步骤执行了外部副作用，需要人工核对",
                 ))
-            failed = [item for item in checks if not item.passed]
-            status = "passed" if not failed else "partial"
-            if not artifact_refs:
+            blocking_failed = [item for item in checks if not item.passed and item.severity == "blocking"]
+            status = "passed" if not blocking_failed else "partial"
+            if not artifact_refs or not final_text.strip():
+                status = "failed"
+            if external:
                 status = "failed"
             verification = WorkVerificationResult(
                 status=status, checks=checks,
                 evidence_refs=[f"tool:{item.tool_name}" for item in evidence][:16],
                 artifact_refs=artifact_refs,
+                missing_items=[item.detail or item.id for item in blocking_failed][:16],
                 repairable=status == "failed" and not external,
                 stop_reason="external_operation" if external else "",
             )
-            step_status = "completed" if status in ("passed", "partial") else "failed"
+            step_status = step_status_for(status)
+            error_code = {
+                "completed": "",
+                "partial": "document_verification_partial",
+                "unverified": "document_verification_unavailable",
+            }.get(step_status, "document_verification_failed")
             return WorkStepOutcome(
                 step_id=step.id, status=step_status,
                 summary=summarize_outcome(step, verification, artifact_refs),
@@ -138,8 +147,8 @@ class DocumentAdapter:
                 artifact_refs=artifact_refs,
                 evidence_refs=verification.evidence_refs,
                 verification=verification,
-                error_code="" if step_status == "completed" else "document_verification_failed",
-                retryable=status == "failed" and not external,
+                error_code=error_code,
+                retryable=verification.repairable and step_status in {"failed", "partial"},
                 checkpoint_ref=thread,
             )
         except asyncio.CancelledError:
@@ -152,6 +161,10 @@ class DocumentAdapter:
             logger.info("文档步骤 %s 失败: %s", step.id, exc.message)
             return WorkStepOutcome(
                 step_id=step.id, status="failed", summary=exc.message[:600],
+                verification=failed_verification(
+                    "document_error", exc.message,
+                    repairable=int(getattr(exc, "status_code", 500) or 500) >= 500,
+                ),
                 error_code=getattr(exc, "code", "") or "document_error",
                 retryable=int(getattr(exc, "status_code", 500) or 500) >= 500,
                 checkpoint_ref=thread,
@@ -160,6 +173,9 @@ class DocumentAdapter:
             return WorkStepOutcome(
                 step_id=step.id, status="failed",
                 summary=f"文档步骤被预算或安全策略终止：{str(exc)[:300]}",
+                verification=failed_verification(
+                    "step_execution_blocked", f"文档步骤被预算或安全策略终止：{str(exc)[:300]}",
+                ),
                 error_code="budget_exceeded" if isinstance(exc, BudgetExceededError) else "policy_rejected",
                 retryable=False, checkpoint_ref=thread,
             )
@@ -168,6 +184,11 @@ class DocumentAdapter:
             return WorkStepOutcome(
                 step_id=step.id, status="failed",
                 summary=f"文档步骤执行失败：{type(exc).__name__}: {str(exc)[:300]}",
+                verification=failed_verification(
+                    "document_step_error",
+                    f"文档步骤执行失败：{type(exc).__name__}: {str(exc)[:300]}",
+                    repairable=True,
+                ),
                 error_code="document_step_error", retryable=True, checkpoint_ref=thread,
             )
         finally:

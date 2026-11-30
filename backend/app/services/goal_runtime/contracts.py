@@ -26,6 +26,7 @@ REQUIRED_STATUS_DONE = "passed"
 _CHECK_CRITERIA: Dict[str, tuple[str, str]] = {
     "answer_present": ("交付完整的最终结论与正文", "semantic"),
     "citations_present": ("引用真实可核验的来源", "evidence"),
+    "claim_evidence": ("关键结论能追溯到真实来源并得到正文支持", "evidence"),
     "web_evidence": ("完成真实网络检索并留下检索证据", "evidence"),
     "artifact_produced": ("产出的交付文件已真实写入工作区", "artifact"),
     "db_evidence": ("通过数据库查询取得可核对证据", "evidence"),

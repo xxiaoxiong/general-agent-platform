@@ -90,6 +90,7 @@ class DocumentGraphContext:
     def _check_budget(self) -> None:
         reason = self.runtime.budget.exhausted_reason(
             self.runtime.steps, self.runtime.tool_calls, self.runtime.model_calls,
+            tokens=self.runtime.tokens_generated + self.runtime.input_tokens,
         )
         if reason:
             raise BudgetExceededError(reason)

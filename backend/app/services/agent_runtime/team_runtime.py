@@ -105,7 +105,10 @@ class TeamRun:
 
     def _check_budget(self, *, models: int = 0, tools: int = 0) -> None:
         ctx = self.runtime
-        reason = ctx.budget.exhausted_reason(ctx.steps + models, ctx.tool_calls + tools, ctx.model_calls + models)
+        reason = ctx.budget.exhausted_reason(
+            ctx.steps + models, ctx.tool_calls + tools, ctx.model_calls + models,
+            tokens=ctx.tokens_generated + ctx.input_tokens,
+        )
         if reason:
             raise BudgetExceededError(reason)
         if models and ctx.model_calls + models > self.model_call_limit:

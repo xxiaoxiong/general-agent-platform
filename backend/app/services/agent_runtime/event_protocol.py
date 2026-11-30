@@ -62,6 +62,8 @@ V2_EVENT_NAMES: Dict[str, str] = {
     "work_plan_updated": "work.plan.updated",
     "work_step_started": "work.step.started",
     "work_step_completed": "work.step.completed",
+    "work_step_partial": "work.step.partial",
+    "work_step_unverified": "work.step.unverified",
     "work_step_failed": "work.step.failed",
     "work_step_verification": "work.step.verification",
     "work_plan_completed": "work.plan.completed",

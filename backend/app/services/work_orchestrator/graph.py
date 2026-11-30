@@ -108,7 +108,7 @@ class WorkOrchestrator:
 
     async def select_step(self, state: OrchestratorState) -> dict[str, Any]:
         record = _record(state)
-        if record.status in {"completed", "failed", "cancelled"}:
+        if record.status in {"completed", "failed", "cancelled", "partial", "unverified"}:
             return {"current_step_id": None, "paused": False}
         # 1) 恢复：优先继续 waiting_approval / running 的步骤
         recovering = next(
@@ -218,6 +218,7 @@ class WorkOrchestrator:
         step_state.evidence_refs = list(outcome.evidence_refs)
         step_state.verification = outcome.verification
         step_state.error_code = outcome.error_code
+        max_replans = int(getattr(settings, "AGENT_WORK_MAX_REPLANS", 1))
         if outcome.status == "completed":
             step_state.status = "completed"
             await self._publish("work_step_verification", {
@@ -233,6 +234,45 @@ class WorkOrchestrator:
                 "artifact_refs": [item.model_dump(mode="json") for item in outcome.artifact_refs],
                 "verification_status": outcome.verification.status,
             })
+        elif outcome.status in {"partial", "unverified"}:
+            # 有可用成果但仍有必要验收未通过（或无法核验）：不得显示为已完成。
+            step_state.status = outcome.status
+            await self._publish("work_step_verification", {
+                "plan_id": record.plan.plan_id, "revision": record.plan.revision,
+                "step_id": step.id, "title": step.title,
+                **outcome.verification.model_dump(mode="json"),
+            })
+            repairable = (
+                outcome.retryable
+                and outcome.verification.stop_reason != "external_operation"
+            )
+            if repairable and record.repairs < max_replans:
+                record.repairs += 1
+                step_state.status = "pending"
+                record.diagnostics = [
+                    *record.diagnostics[-5:],
+                    f"步骤 {step.id} 第 {record.repairs} 次有限修复（验收 {outcome.verification.status}）",
+                ]
+                await self._publish(
+                    "work_plan_updated", self._plan_payload(record, status="running"),
+                )
+            else:
+                event_type = (
+                    "work_step_partial" if outcome.status == "partial"
+                    else "work_step_unverified"
+                )
+                await self._publish(event_type, {
+                    "plan_id": record.plan.plan_id, "revision": record.plan.revision,
+                    "step_id": step.id, "title": step.title,
+                    "executor_profile": step.executor_profile,
+                    "status": outcome.status, "summary": outcome.summary,
+                    "error_code": outcome.error_code,
+                    "missing_items": list(outcome.verification.missing_items),
+                })
+                self._skip_dependents(
+                    record, step.id,
+                    reason=f"前置步骤 {step.id} 未完全通过验收（{outcome.verification.status}）",
+                )
         else:
             step_state.status = (
                 "needs_reconciliation"
@@ -251,7 +291,6 @@ class WorkOrchestrator:
                 "status": step_state.status, "message": outcome.summary,
                 "error_code": outcome.error_code, "retryable": outcome.retryable,
             })
-            max_replans = int(getattr(settings, "AGENT_WORK_MAX_REPLANS", 1))
             repairable = (
                 outcome.retryable
                 and outcome.verification.stop_reason != "external_operation"
@@ -281,7 +320,11 @@ class WorkOrchestrator:
         }
         result = final_verify(record, outcomes)
         record.final_verification = result
-        record.status = "completed" if result.status == "passed" else "failed"
+        record.status = {
+            "passed": "completed",
+            "partial": "partial",
+            "unverified": "unverified",
+        }.get(result.status, "failed")
         record.completed_at = datetime.utcnow()
         record.current_step_id = None
         await self._persist(record)
@@ -330,18 +373,21 @@ class WorkOrchestrator:
         return graph.compile(checkpointer=self.env.checkpointer)
 
     @staticmethod
-    def _skip_dependents(record: WorkPlanRecord, failed_step_id: str) -> None:
+    def _skip_dependents(
+        record: WorkPlanRecord, failed_step_id: str,
+        *, reason: str = "",
+    ) -> None:
         changed = True
         blocked = {failed_step_id}
         while changed:
             changed = False
             for step in record.plan.steps:
                 state = record.steps.get(step.id) or WorkStepState()
-                if state.status in {"completed", "failed", "skipped"}:
+                if state.status in {"completed", "failed", "skipped", "partial", "unverified"}:
                     continue
                 if any(dep in blocked for dep in step.depends_on):
                     state.status = "skipped"
-                    state.summary = f"前置步骤 {failed_step_id} 失败，已跳过"
+                    state.summary = reason or f"前置步骤 {failed_step_id} 失败，已跳过"
                     record.steps[step.id] = state
                     blocked.add(step.id)
                     changed = True
@@ -395,7 +441,7 @@ class WorkOrchestrator:
             result = await self.graph.ainvoke(None, self.config, durability="sync")
         else:
             current = snapshot_record or record
-            if current.status in {"completed", "failed"}:
+            if current.status in {"completed", "failed", "partial", "unverified"}:
                 self._last_result = snapshot.values
                 return current
             if current.status == "paused" and resume is None and paused_step is None:

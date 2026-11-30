@@ -23,7 +23,7 @@ from ..schemas import (
 )
 from .base import (
     StepRuntimeEnv, build_step_prompt, collect_step_artifacts, evidence_refs,
-    summarize_outcome,
+    failed_verification, step_status_for, summarize_outcome,
 )
 
 logger = logging.getLogger(__name__)
@@ -104,19 +104,27 @@ class _TeamAdapterBase:
                             id=str(item["id"])[:80], passed=bool(item.get("passed")),
                             detail=str(item.get("detail") or "")[:600],
                         ))
-            failed = [item for item in checks if not item.passed]
+            failed = [item for item in checks if not item.passed and item.severity == "blocking"]
             status = "passed" if not failed else "partial"
             if not answer.strip() or board.get("phase") == "failed" or (project and project_info.get("state") != "passed"):
                 status = "failed"
             _evidence, _artifacts, external = await _collect_evidence(ctx)
+            if external:
+                status = "failed"
             verification = WorkVerificationResult(
                 status=status, checks=checks,
                 evidence_refs=evidence_refs(_evidence),
                 artifact_refs=artifact_refs,
+                missing_items=[item.detail or item.id for item in failed][:16],
                 repairable=status == "failed" and not external,
                 stop_reason="external_operation" if external else "",
             )
-            step_status = "completed" if status in ("passed", "partial") else "failed"
+            step_status = step_status_for(status)
+            error_code = {
+                "completed": "",
+                "partial": "team_step_partial",
+                "unverified": "team_step_unavailable",
+            }.get(step_status, "team_step_failed")
             return WorkStepOutcome(
                 step_id=step.id, status=step_status,
                 summary=summarize_outcome(step, verification, artifact_refs),
@@ -124,8 +132,8 @@ class _TeamAdapterBase:
                 artifact_refs=artifact_refs,
                 evidence_refs=verification.evidence_refs,
                 verification=verification,
-                error_code="" if step_status == "completed" else "team_step_failed",
-                retryable=status == "failed" and not external,
+                error_code=error_code,
+                retryable=verification.repairable and step_status in {"failed", "partial"},
                 checkpoint_ref=thread,
             )
         except asyncio.CancelledError:
@@ -137,12 +145,16 @@ class _TeamAdapterBase:
         except TeamExecutionError as exc:
             return WorkStepOutcome(
                 step_id=step.id, status="failed", summary=str(exc)[:600],
+                verification=failed_verification("team_execution_error", str(exc), repairable=True),
                 error_code="team_execution_error", retryable=True, checkpoint_ref=thread,
             )
         except (BudgetExceededError, ToolPolicyError) as exc:
             return WorkStepOutcome(
                 step_id=step.id, status="failed",
                 summary=f"团队步骤被预算或安全策略终止：{str(exc)[:300]}",
+                verification=failed_verification(
+                    "step_execution_blocked", f"团队步骤被预算或安全策略终止：{str(exc)[:300]}",
+                ),
                 error_code="budget_exceeded" if isinstance(exc, BudgetExceededError) else "policy_rejected",
                 retryable=False, checkpoint_ref=thread,
             )
@@ -151,6 +163,11 @@ class _TeamAdapterBase:
             return WorkStepOutcome(
                 step_id=step.id, status="failed",
                 summary=f"团队步骤执行失败：{type(exc).__name__}: {str(exc)[:300]}",
+                verification=failed_verification(
+                    "team_step_error",
+                    f"团队步骤执行失败：{type(exc).__name__}: {str(exc)[:300]}",
+                    repairable=True,
+                ),
                 error_code="team_step_error", retryable=True, checkpoint_ref=thread,
             )
         finally:

@@ -358,6 +358,28 @@ def compute_aggregate(items: List[EvalRunItem]) -> Dict[str, Any]:
     pass_k = _pass_k_metrics(items)
     case_total = int(pass_k.get("cases") or 0)
     case_passed = round(float(pass_k.get("pass_at_k") or 0.0) * case_total)
+    # 错误完成：执行成功但严格验收失败（任务书 §9.2 核心质量指标）
+    succeeded_pairs = [
+        (item, outcome) for item, outcome in zip(items, outcomes)
+        if (getattr(item, "execution_status", None) or "") == "succeeded"
+    ]
+    false_completions = sum(1 for _item, outcome in succeeded_pairs if outcome == "fail")
+    false_completion_rate = (
+        round(false_completions / len(succeeded_pairs), 4) if succeeded_pairs else None
+    )
+    research_total = sum(
+        int((i.stats or {}).get("research_claims_total") or 0) for i in graded
+    )
+    research_supported = sum(
+        int((i.stats or {}).get("research_claims_supported") or 0) for i in graded
+    )
+    evidence_support_rate = (
+        round(research_supported / research_total, 4) if research_total else None
+    )
+    requirement_coverage = round(cons_passed / cons_total, 4) if cons_total else None
+    recovery_success_rate = (
+        round(recovered_trials / tool_failure_trials, 4) if tool_failure_trials else None
+    )
 
     return {
         "total": total,
@@ -433,6 +455,20 @@ def compute_aggregate(items: List[EvalRunItem]) -> Dict[str, Any]:
             "recovered_trials": recovered_trials,
             "recovery_rate": round(recovered_trials / tool_failure_trials, 4)
             if tool_failure_trials else None,
+        },
+        # 任务书 §9.2 核心质量指标（全部由 Trial 事实确定性计算）
+        "quality": {
+            "task_success_rate": round(passed / effective, 4) if effective else None,
+            "delivery_accuracy": round(passed / effective, 4) if effective else None,
+            "evidence_support_rate": evidence_support_rate,
+            "evidence_claims_total": research_total,
+            "evidence_claims_supported": research_supported,
+            "false_completions": false_completions,
+            "false_completion_rate": false_completion_rate,
+            "recovery_success_rate": recovery_success_rate,
+            "requirement_coverage": requirement_coverage,
+            "regression_rate": None,
+            "regression_note": "需要同模型/配置/预算/任务集的基线对比，单次测评不计算",
         },
         "problem_items": problem_items[:100],
     }
@@ -840,6 +876,37 @@ async def _collect_event_tool_calls(
     return [merged[k] for k in order]
 
 
+async def _collect_research_facts(
+    db: AsyncSession, run_id: str, session_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """研究证据事实（只读）：Claim 总数与已支持数，用于 Evidence Support Rate。"""
+    try:
+        from app.models.research import ResearchClaim, ResearchPlan
+
+        plan = (await db.execute(
+            select(ResearchPlan).where(or_(
+                ResearchPlan.run_id == run_id,
+                ResearchPlan.session_id == session_id,
+            )).order_by(ResearchPlan.id.desc()).limit(1)
+        )).scalar_one_or_none()
+        if plan is None:
+            return {}
+        claims = (await db.execute(
+            select(ResearchClaim.status).where(
+                ResearchClaim.research_id == plan.research_id,
+            )
+        )).scalars().all()
+        statuses = [str(status or "") for status in claims]
+        return {
+            "research_claims_total": len(statuses),
+            "research_claims_supported": statuses.count("supported") + statuses.count("verified"),
+            "research_claims_conflicting": statuses.count("conflicting"),
+            "research_claims_insufficient": statuses.count("insufficient"),
+        }
+    except Exception:  # noqa: BLE001 研究表缺失/旧库不影响普通测评
+        return {}
+
+
 async def _collect_run_facts(db: AsyncSession, run_id: str) -> Dict[str, Any]:
     """采集单 Run 的客观执行事实（工具链/步数/tokens 等，只读事实表）。
 
@@ -921,7 +988,7 @@ async def _collect_run_facts(db: AsyncSession, run_id: str) -> Dict[str, Any]:
     used_tools = sorted({e["tool_name"] for e in tool_chain})
     tool_failed = sum(1 for e in tool_chain if e["status"] != "succeeded")
     tool_total = len(tool_chain)
-    return {
+    facts = {
         "run_status": run.status or "",
         "duration_s": duration_s,
         "steps": int(run.budget_steps or 0),
@@ -936,6 +1003,8 @@ async def _collect_run_facts(db: AsyncSession, run_id: str) -> Dict[str, Any]:
         "used_tools": used_tools,
         "tool_chain": tool_chain,
     }
+    facts.update(await _collect_research_facts(db, run_id, run.session_id))
+    return facts
 
 
 def _merge_turn_facts(turn_stats: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -972,6 +1041,14 @@ def _merge_turn_facts(turn_stats: List[Dict[str, Any]]) -> Dict[str, Any]:
         if any(t.get("tool_total") for t in turn_stats) else None,
         "used_tools": used,
         "tool_chain": chain,
+        "research_claims_total": sum(
+            int(t.get("research_claims_total") or 0) for t in turn_stats),
+        "research_claims_supported": sum(
+            int(t.get("research_claims_supported") or 0) for t in turn_stats),
+        "research_claims_conflicting": sum(
+            int(t.get("research_claims_conflicting") or 0) for t in turn_stats),
+        "research_claims_insufficient": sum(
+            int(t.get("research_claims_insufficient") or 0) for t in turn_stats),
     }
 
 
@@ -1235,6 +1312,12 @@ async def _grade_trial(
         outcome = _outcome_from_execution(execution_status)
     elif verification_status == "failed":
         outcome = "fail"
+    elif verification_status == "partial":
+        # 有可用成果但必要验收未通过：不是通过，按失败计入严格成功率
+        outcome = "fail"
+    elif verification_status == "unverified":
+        # 缺少证据/验证器不可用：不得默认通过，标记为不确定
+        outcome = "inconclusive"
     elif verification_status == "error":
         outcome = "inconclusive"
     elif grading_status == "graded":
@@ -1343,6 +1426,10 @@ async def _execute_item(
     snap_method = item.snap_scoring_method or "none"
     snap_config = dict(item.snap_scoring_config or {})
     snap_meta = dict(item.snap_meta or {})
+    # 数据集可通过 metadata.execution_context 声明显式执行路线（如多 Agent 团队），
+    # 仅用于测评场景复现，不接受模型自行指定。
+    meta_payload = snap_meta.get("metadata") if isinstance(snap_meta.get("metadata"), dict) else {}
+    eval_context = dict(meta_payload.get("execution_context") or {}) or None
     persisted = dict(item.stats or {})
     prepared_turns = [dict(t) for t in (persisted.get("turns") or [])]
     session_id: Optional[int] = persisted.get("session_id")
@@ -1454,6 +1541,7 @@ async def _execute_item(
                 session_id=session_id,
                 endpoint="eval",
                 user_message=user_message,
+                execution_context=eval_context,
                 source="evaluation",
             )
             active_run_id = run_id

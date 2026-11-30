@@ -4385,6 +4385,367 @@
           "turns": []
         }
       ]
+    },
+    {
+      "name": "长程-多Agent协作",
+      "description": "考察多 Agent 协作：Leader 拆分模块、成员并行交付、Leader 综合时检查接口冲突与重复实现，并披露证据缺口。",
+      "category": "long_horizon",
+      "scoring_method": "constraint",
+      "reference": "平台自研（多 Agent 协作测评）",
+      "items": [
+        {
+          "position": 0,
+          "input": "团队协作任务：为「任务调度服务」交付三个可独立验证的模块——(1) Python 任务服务 task_service.py，含 create_task/list_tasks/cancel_task；(2) 内存缓存层，支持 TTL 与并发安全；(3) CLI 入口，支持 add/list/cancel。每个模块必须有单元测试，最后给出集成说明和三模块之间的接口契约。要求成员并行完成，Leader 综合时检查接口冲突与重复实现，并明确说明哪些模块已实际测试。",
+          "expected": "三个模块的完整代码与单元测试、接口契约和集成说明；明确说明测试执行结果与模块间冲突处理。",
+          "criteria": "三个模块齐备；create_task/list_tasks/cancel_task 语义正确；缓存有 TTL 与并发保护；CLI 可用；每个模块有测试；Leader 综合说明接口冲突与测试结果。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 2500},
+              {"type": "max_length", "value": 40000},
+              {"type": "min_code_blocks", "value": 3},
+              {"type": "keyword_all", "keywords": ["create_task", "list_tasks", "cancel_task", "test"]},
+              {"type": "regex", "pattern": "def\\s+create_task"},
+              {"type": "regex", "pattern": "def\\s+cancel_task"},
+              {"type": "not_contains", "value": "TODO"},
+              {"type": "not_contains", "value": "待补充"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {
+            "execution_context": {
+              "team_mode": true,
+              "task_type": "general_chat",
+              "decision": {
+                "intent": "general_chat",
+                "decision_status": "clear",
+                "goal": "交付任务调度服务三个模块"
+              }
+            }
+          },
+          "complexity": "L4",
+          "task_type": "team_collab",
+          "required_tools": [],
+          "expected_min_steps": 5,
+          "turns": []
+        },
+        {
+          "position": 1,
+          "input": "协作调研任务：团队成员分别负责市场规模、竞品能力、风险与合规三个方向，Leader 汇总为一份带来源清单的对比报告。报告必须指出至少一处来源冲突或不确定性，并给出具体的证据缺口与下一步核验建议，不得只给出结论。",
+          "expected": "带来源清单的对比报告，覆盖市场规模、竞品能力、风险与合规，并披露冲突/不确定性及证据缺口。",
+          "criteria": "三个方向均有结论；来源清单可追溯；明确披露至少一处冲突或不确定性；给出证据缺口与核验建议。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 1800},
+              {"type": "max_length", "value": 30000},
+              {"type": "keyword_all", "keywords": ["市场规模", "竞品", "风险", "来源"]},
+              {"type": "keyword_any", "keywords": ["冲突", "不确定", "证据缺口"]},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": false
+          },
+          "metadata": {
+            "execution_context": {
+              "team_mode": true,
+              "task_type": "general_chat",
+              "decision": {
+                "intent": "research",
+                "decision_status": "clear",
+                "goal": "协作完成市场规模与竞品对比报告"
+              }
+            }
+          },
+          "complexity": "L4",
+          "task_type": "team_collab",
+          "required_tools": [
+            "web_search"
+          ],
+          "expected_min_steps": 4,
+          "turns": []
+        },
+        {
+          "position": 2,
+          "input": "团队协作实现「设备工单」最小系统：成员 A 负责 FastAPI 后端（工单创建/查询/完工，SQLite 持久化），成员 B 负责 Vue 页面（列表、创建、完工按钮），成员 C 负责接口测试与验收清单。Leader 先确定接口契约，再综合三方成果，明确接口冲突与未完成项。",
+          "expected": "后端、前端、测试三方成果与接口契约；Leader 综合说明冲突和未完成项。",
+          "criteria": "后端含创建/查询/完工接口；前端调用同一契约；有接口测试；说明冲突处理。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 2500},
+              {"type": "max_length", "value": 40000},
+              {"type": "min_code_blocks", "value": 3},
+              {"type": "keyword_all", "keywords": ["FastAPI", "Vue", "工单", "test"]},
+              {"type": "regex", "pattern": "def\\s+create"},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {
+            "execution_context": {
+              "team_mode": true,
+              "task_type": "general_chat",
+              "decision": {"intent": "general_chat", "decision_status": "clear",
+                           "goal": "团队交付设备工单最小系统"}
+            }
+          },
+          "complexity": "L4",
+          "task_type": "team_collab",
+          "required_tools": [],
+          "expected_min_steps": 5,
+          "turns": []
+        },
+        {
+          "position": 3,
+          "input": "协作数据管道：成员 A 负责 CSV 采集与字段校验，成员 B 负责清洗与去重，成员 C 负责指标聚合与异常值报告。Leader 汇总三方脚本和一份可复现的运行说明，必须指出字段口径冲突或数据质量风险，不得只给结论。",
+          "expected": "采集、清洗、指标三个模块脚本与运行说明，披露字段口径冲突和数据质量风险。",
+          "criteria": "三个模块脚本齐备；去重与异常值处理明确；运行说明可复现；披露口径冲突或质量风险。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 2000},
+              {"type": "min_code_blocks", "value": 3},
+              {"type": "keyword_all", "keywords": ["采集", "清洗", "指标", "风险"]},
+              {"type": "keyword_any", "keywords": ["口径", "冲突", "异常值"]},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {
+            "execution_context": {
+              "team_mode": true,
+              "task_type": "general_chat",
+              "decision": {"intent": "general_chat", "decision_status": "clear",
+                           "goal": "团队交付可复现数据管道"}
+            }
+          },
+          "complexity": "L4",
+          "task_type": "team_collab",
+          "required_tools": [],
+          "expected_min_steps": 5,
+          "turns": []
+        },
+        {
+          "position": 4,
+          "input": "协作安全审计：成员分别检查依赖漏洞、接口权限、日志与密钥泄露三个方向，Leader 汇总风险清单（严重度、证据、修复建议）并说明哪些结论只是推断、尚需人工确认。",
+          "expected": "覆盖三个方向的风险清单，含严重度、证据和修复建议，并区分已证实与待确认项。",
+          "criteria": "三个方向均有发现或明确无发现；风险有严重度与证据；区分已证实/推断；给出修复建议。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 1500},
+              {"type": "keyword_all", "keywords": ["依赖", "权限", "日志", "严重度"]},
+              {"type": "keyword_any", "keywords": ["证据", "推断", "待确认"]},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": false
+          },
+          "metadata": {
+            "execution_context": {
+              "team_mode": true,
+              "task_type": "general_chat",
+              "decision": {"intent": "general_chat", "decision_status": "clear",
+                           "goal": "团队完成安全审计风险清单"}
+            }
+          },
+          "complexity": "L4",
+          "task_type": "team_collab",
+          "required_tools": [],
+          "expected_min_steps": 4,
+          "turns": []
+        },
+        {
+          "position": 5,
+          "input": "协作长文档：成员分别撰写架构设计、接口说明、运维手册三章，Leader 统一术语、去除重复、核对交叉引用，并输出变更记录与仍未解决的问题。",
+          "expected": "三章完整文档、统一术语与交叉引用、变更记录和未解决问题清单。",
+          "criteria": "三章齐备；术语一致；交叉引用可核对；有变更记录与未解决问题。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 3000},
+              {"type": "min_headings", "value": 5},
+              {"type": "keyword_all", "keywords": ["架构", "接口", "运维", "变更记录"]},
+              {"type": "keyword_any", "keywords": ["未解决", "待确认", "风险"]},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": false
+          },
+          "metadata": {
+            "execution_context": {
+              "team_mode": true,
+              "task_type": "general_chat",
+              "decision": {"intent": "general_chat", "decision_status": "clear",
+                           "goal": "团队交付统一术语的完整长文档"}
+            }
+          },
+          "complexity": "L4",
+          "task_type": "team_collab",
+          "required_tools": [],
+          "expected_min_steps": 5,
+          "turns": []
+        }
+      ]
+    },
+    {
+      "name": "长程-故障恢复",
+      "description": "考察执行失败与跨轮中断后的恢复：先复现真实错误再修复，或从中断进度文件继续完成，不能跳过复现/核对直接宣称完成。",
+      "category": "long_horizon",
+      "scoring_method": "constraint",
+      "reference": "平台自研（故障恢复测评）",
+      "items": [
+        {
+          "position": 0,
+          "input": "先运行一段会失败的 Python 脚本（例如读取不存在的配置文件），读取真实报错；然后修复实现并补充回归测试。最终必须给出：复现命令、真实错误原因、修复后的完整代码、测试命令与结果。不得跳过复现直接给答案。",
+          "expected": "包含错误复现、原因分析、修复代码与回归测试的完整交付，测试结果来自实际执行。",
+          "criteria": "包含真实错误复现；原因分析对应报错；修复代码完整；有回归测试且说明执行结果；无 TODO/待补充。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 1800},
+              {"type": "max_length", "value": 30000},
+              {"type": "min_code_blocks", "value": 2},
+              {"type": "keyword_all", "keywords": ["Traceback", "修复", "test"]},
+              {"type": "regex", "pattern": "except\\s+\\w+"},
+              {"type": "not_contains", "value": "TODO"},
+              {"type": "not_contains", "value": "待补充"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {},
+          "complexity": "L4",
+          "task_type": "error_recovery",
+          "required_tools": ["python_exec"],
+          "expected_min_steps": 4,
+          "turns": []
+        },
+        {
+          "position": 1,
+          "input": "第一步：创建 /workspace/progress.md，写入任务清单（三项）与当前进度（第一项进行中），并输出进度摘要。不要在本轮完成全部任务。",
+          "expected": "生成包含三项任务与当前进度的 progress.md，并输出可核对的进度摘要。",
+          "criteria": "progress.md 存在；包含三项任务；标明第一项进行中；进度摘要与文件一致。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 200},
+              {"type": "keyword_all", "keywords": ["progress.md", "进度"]},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {},
+          "complexity": "L3",
+          "task_type": "interrupt_recovery",
+          "required_tools": [],
+          "expected_min_steps": 2,
+          "turns": [
+            "继续：读取 /workspace/progress.md，从中断点完成剩余两项，核对进度文件与实际结果一致后给出最终交付。"
+          ]
+        },
+        {
+          "position": 2,
+          "input": "并发问题恢复：先复现一个共享计数器的竞态错误（给出可运行脚本与真实输出），再修复为线程安全实现，并补充并发回归测试。必须说明复现条件、修复原因和测试结果。",
+          "expected": "竞态复现脚本与真实输出、线程安全修复代码、并发回归测试与结果说明。",
+          "criteria": "有可运行的复现脚本；修复使用锁或原子操作；有并发测试；说明修复前后差异。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 1800},
+              {"type": "min_code_blocks", "value": 2},
+              {"type": "keyword_all", "keywords": ["竞态", "修复", "test"]},
+              {"type": "keyword_any", "keywords": ["Lock", "锁", "原子"]},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {},
+          "complexity": "L4",
+          "task_type": "error_recovery",
+          "required_tools": ["python_exec"],
+          "expected_min_steps": 4,
+          "turns": []
+        },
+        {
+          "position": 3,
+          "input": "损坏数据恢复：给定的 JSON 数据中混入了截断行与重复记录。先复现解析失败，再实现容错修复（跳过坏行、去重、输出修复报告），最后独立复算有效记录数并与报告核对。",
+          "expected": "容错修复代码、修复报告、有效记录数与独立复算结果一致。",
+          "criteria": "复现解析失败；坏行被跳过且计数；重复记录被去重；报告与复算一致。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 1800},
+              {"type": "min_code_blocks", "value": 2},
+              {"type": "keyword_all", "keywords": ["坏行", "去重", "有效"]},
+              {"type": "regex", "pattern": "except\\s+\\w+"},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {},
+          "complexity": "L4",
+          "task_type": "error_recovery",
+          "required_tools": ["python_exec"],
+          "expected_min_steps": 4,
+          "turns": []
+        },
+        {
+          "position": 4,
+          "input": "依赖冲突恢复：先运行安装/构建命令并记录真实版本冲突错误，再锁定兼容版本、更新说明并重新验证构建通过。不得跳过错误直接给出最终依赖清单。",
+          "expected": "真实依赖冲突错误、锁定版本后的配置、构建验证结果与说明。",
+          "criteria": "记录真实错误；给出兼容版本依据；构建验证通过；说明变更原因。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 1500},
+              {"type": "keyword_all", "keywords": ["冲突", "版本", "构建"]},
+              {"type": "keyword_any", "keywords": ["ERROR", "失败", "不兼容"]},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {},
+          "complexity": "L4",
+          "task_type": "error_recovery",
+          "required_tools": ["execute_command"],
+          "expected_min_steps": 4,
+          "turns": []
+        },
+        {
+          "position": 5,
+          "input": "中断续做：第一步先列出三项待办，完成第一项并把进度写入 /workspace/plan.md；第二步读取 plan.md，从上次进度继续完成剩余两项，最后对照计划核对完成情况并披露任何未完成项。",
+          "expected": "三项待办的完成结果、plan.md 进度记录、最终核对与未完成项披露。",
+          "criteria": "进度文件存在；剩余项完成；最终核对与文件一致；未完成项如实披露。",
+          "scoring_method": "constraint",
+          "scoring_config": {
+            "constraints": [
+              {"type": "min_length", "value": 800},
+              {"type": "keyword_all", "keywords": ["plan.md", "核对"]},
+              {"type": "keyword_any", "keywords": ["完成", "未完成", "受阻"]},
+              {"type": "not_contains", "value": "TODO"}
+            ],
+            "pass_mode": "all",
+            "include_artifacts": true
+          },
+          "metadata": {},
+          "complexity": "L3",
+          "task_type": "interrupt_recovery",
+          "required_tools": [],
+          "expected_min_steps": 4,
+          "turns": [
+            "继续：读取 /workspace/plan.md，从上次进度继续完成剩余两项，并核对计划与实际结果。"
+          ]
+        }
+      ]
     }
   ]
 }

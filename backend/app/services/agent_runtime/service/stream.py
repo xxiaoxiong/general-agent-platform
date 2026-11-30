@@ -304,6 +304,8 @@ class StreamMixin:
         decision_ambiguous = False
         clarify_question = ""
         team_stats: dict[str, Any] = {}
+        team_board: dict[str, Any] = {}
+        team_project: dict[str, Any] = {}
         team_incomplete: str | None = None
         log_fields: Dict[str, Any] = {
             "request_id": run.run_id,
@@ -537,6 +539,9 @@ class StreamMixin:
                     max_steps=int(getattr(settings, "GOAL_MAX_STEPS", 400)),
                     max_tool_calls=int(getattr(settings, "GOAL_MAX_TOOL_CALLS", 400)),
                     max_model_calls=int(getattr(settings, "GOAL_MAX_MODEL_CALLS", 300)),
+                    max_tokens_budget=(
+                        int(getattr(settings, "GOAL_MAX_TOKENS", 0)) or None
+                    ),
                     run_timeout_seconds=float(getattr(settings, "GOAL_MAX_SECONDS", 21600.0)),
                 )
                 run_timeout = budget.run_timeout_seconds
@@ -551,6 +556,7 @@ class StreamMixin:
                         "max_tool_calls", settings.AGENT_MAX_TOOL_CALLS),
                     max_model_calls=_budget_cfg.get(
                         "max_model_calls", settings.AGENT_MAX_MODEL_CALLS),
+                    max_tokens_budget=_budget_cfg.get("max_tokens_budget"),
                     run_timeout_seconds=run_timeout,
                 )
             ctx = RuntimeContext(
@@ -970,6 +976,7 @@ class StreamMixin:
                                         checkpointer, messages or [], execution_context, synthesize=not is_document_run,
                                     )
                                     board = outcome["team"]
+                                    team_board = board
                                     team_stats = {
                                         "team_mode": True,
                                         "team_task_count": len(board["tasks"]),
@@ -990,6 +997,7 @@ class StreamMixin:
 
                                                 raise TeamExecutionError(failure)
                                         if project := outcome.get("project"):
+                                            team_project = project
                                             team_stats.update({
                                                 "project_files": project["file_count"],
                                                 "project_verification": project["state"],
@@ -1037,6 +1045,7 @@ class StreamMixin:
                     "model_calls": ctx.model_calls,
                     "model_node_runs": ctx.model_node_runs,
                     "tokens_generated": ctx.tokens_generated,
+                    "input_tokens": ctx.input_tokens,
                     "steps": ctx.steps,
                     "elapsed_seconds": round(ctx.elapsed(), 2),
                     **team_stats,
@@ -1075,6 +1084,13 @@ class StreamMixin:
                             failed_ids=failed_ids,
                             executor="team",
                             budget_reason="",
+                            budget={
+                                "model_calls": int(ctx.model_calls),
+                                "tool_calls": int(ctx.tool_calls),
+                                "tokens_generated": int(ctx.tokens_generated),
+                                "input_tokens": int(ctx.input_tokens),
+                                "elapsed_seconds": round(ctx.elapsed(), 2),
+                            },
                         )
                         if decision is not None:
                             run.summary["goal"] = decision.goal
@@ -1096,12 +1112,64 @@ class StreamMixin:
                     except Exception:  # noqa: BLE001 团队目标验收失败降级为原团队结果
                         logger.warning("run %s 团队目标验收失败（忽略）", run.run_id,
                                        exc_info=True)
+                if is_team_run and verification is None:
+                    # 团队 Run 也使用统一验收状态：只有任务板完成、有最终回答、
+                    # 工程验收通过才允许 Run completed；否则保留成果并失败收口。
+                    phase = str(team_board.get("phase") or "")
+                    project_state = str(team_project.get("state") or "")
+                    answer_present = bool((run.final_text or "").strip())
+                    if phase != "completed":
+                        team_incomplete = f"团队未全部完成（阶段 {phase or 'unknown'}）"
+                    elif project_state and project_state != "passed":
+                        team_incomplete = f"团队工程验收未通过（{project_state}）"
+                    elif not answer_present:
+                        team_incomplete = "团队未产出最终回答"
+                    else:
+                        verification = {
+                            "version": 2,
+                            "status": "passed",
+                            "checks": [
+                                {"id": "team_phase", "passed": True, "severity": "blocking",
+                                 "detail": "团队任务板已完成"},
+                                {"id": "answer_present", "passed": True,
+                                 "severity": "blocking", "detail": ""},
+                                *([{"id": "project_passed", "passed": True,
+                                    "severity": "blocking", "detail": ""}]
+                                   if project_state == "passed" else []),
+                            ],
+                            "artifacts": [],
+                            "missing_items": [],
+                            "stop_reason": "",
+                            "verifier_version": "team/v1",
+                        }
                 if team_incomplete:
                     await self._fail(run, team_incomplete, status=STATUS_FAILED, bus=bus, team_mode=True,
                                      result_summary=run.summary, draft=run.final_text)
                     return
                 if verification is not None:
                     run.summary["verification"] = verification
+                    try:
+                        from app.services.agent_runtime.delivery_report import attach_delivery_report
+
+                        attach_delivery_report(
+                            run.summary, ctx, verification,
+                            repairs=int(verification.get("fix_rounds") or 0),
+                            final_status=verification.get("status") or "unverified",
+                        )
+                    except Exception:  # noqa: BLE001 交付报告失败不改变验收结论
+                        logger.warning("run %s 交付报告生成失败", run.run_id, exc_info=True)
+                    if (ctx.goal_mode or (
+                            ctx.task_contract is not None and ctx.task_contract.is_complex)):
+                        try:
+                            from app.services.agent_runtime.completion import attach_working_context
+
+                            await attach_working_context(
+                                run.summary, run, ctx=ctx, verification=verification,
+                            )
+                        except Exception:  # noqa: BLE001 工作上下文失败不改变验收结论
+                            logger.warning(
+                                "run %s Working Context 持久化失败", run.run_id, exc_info=True,
+                            )
                     if verification["status"] != "passed":
                         stop_reason = verification.get("stop_reason")
                         limited = is_resumable_stop(
@@ -1411,6 +1479,7 @@ class StreamMixin:
             "model_calls": ctx.model_calls,
             "model_node_runs": ctx.model_node_runs,
             "tokens_generated": ctx.tokens_generated,
+            "input_tokens": ctx.input_tokens,
             "steps": ctx.steps,
             "elapsed_seconds": round(ctx.elapsed(), 2),
             "work_plan": outcome_summary(result),
@@ -1423,6 +1492,26 @@ class StreamMixin:
                 except Exception:  # noqa: BLE001 产物冻结失败不改变验收结论
                     logger.warning("run %s WorkPlan 产物冻结失败", run.run_id, exc_info=True)
             summary["verification"] = verification
+            try:
+                from app.services.agent_runtime.delivery_report import attach_delivery_report
+
+                attach_delivery_report(
+                    summary, ctx, verification,
+                    repairs=int((result.record.repairs if result.record else 0) or 0),
+                    final_status=verification.get("status") or "unverified",
+                )
+            except Exception:  # noqa: BLE001 交付报告失败不改变验收结论
+                logger.warning("run %s WorkPlan 交付报告生成失败", run.run_id, exc_info=True)
+            try:
+                from app.services.agent_runtime.completion import attach_working_context
+
+                await attach_working_context(
+                    summary, run, ctx=ctx, verification=verification,
+                )
+            except Exception:  # noqa: BLE001 工作上下文失败不改变验收结论
+                logger.warning(
+                    "run %s WorkPlan Working Context 持久化失败", run.run_id, exc_info=True,
+                )
             run.summary = summary
             if verification.get("status") != "passed":
                 stop_reason = str(verification.get("stop_reason") or "")
@@ -1789,7 +1878,26 @@ class StreamMixin:
                     )
         except Exception:
             logger.warning("run %s 中断后未能完成产物核对", run.run_id, exc_info=True)
-        return draft, {**summary, "verification": report}
+        summary["verification"] = report
+        try:
+            from app.services.agent_runtime.delivery_report import attach_delivery_report
+
+            attach_delivery_report(
+                summary, ctx, report,
+                repairs=int((ctx.completion_review or {}).get("fix_rounds") or 0),
+                final_status=report.get("status") or "partial",
+            )
+        except Exception:  # noqa: BLE001 交付报告失败不影响中断处理
+            logger.warning("run %s 中断交付报告生成失败", run.run_id, exc_info=True)
+        try:
+            from app.services.agent_runtime.completion import attach_working_context
+
+            await attach_working_context(
+                summary, run, ctx=ctx, verification=report,
+            )
+        except Exception:  # noqa: BLE001 工作上下文失败不影响中断处理
+            logger.warning("run %s 中断 Working Context 持久化失败", run.run_id, exc_info=True)
+        return draft, summary
 
     async def _publish_completion_artifacts(self, ctx, run, verification: dict) -> None:
         from app.api.workspace.artifacts import make_artifact_id

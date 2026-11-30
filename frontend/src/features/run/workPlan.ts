@@ -20,6 +20,8 @@ export const workStepStatusLabels: Record<string, string> = {
   running: '执行中',
   waiting_approval: '等待审批',
   completed: '已完成',
+  partial: '部分交付',
+  unverified: '无法核验',
   failed: '失败',
   skipped: '已跳过',
   needs_reconciliation: '待核对',
@@ -32,6 +34,8 @@ export const workPlanStatusLabels: Record<string, string> = {
   verifying: '验收中',
   paused: '已暂停',
   completed: '已完成',
+  partial: '部分交付',
+  unverified: '无法核验',
   failed: '失败',
   cancelled: '已取消',
   shadow: '影子计划',
@@ -160,7 +164,7 @@ export function readWorkPlan(data: Record<string, unknown>): WorkPlanView | unde
 
 const STATUS_RANK: Record<string, number> = {
   pending: 0, running: 1, waiting_approval: 2,
-  completed: 3, failed: 3, skipped: 3, needs_reconciliation: 3,
+  completed: 3, partial: 3, unverified: 3, failed: 3, skipped: 3, needs_reconciliation: 3,
 }
 
 export function mergeWorkPlan(previous: WorkPlanView | undefined, next: WorkPlanView): WorkPlanView {
@@ -215,6 +219,20 @@ export function applyWorkStepEvent(plan: WorkPlanView, event: string, data: Reco
       artifactCount: Array.isArray(data.artifact_refs) ? data.artifact_refs.length : next.artifactCount,
       title: text(data.title, 160) || next.title,
     }
+  } else if (event === 'work.step.partial') {
+    next = {
+      ...next,
+      status: 'partial',
+      summary: text(data.summary, 600) || next.summary,
+      title: text(data.title, 160) || next.title,
+    }
+  } else if (event === 'work.step.unverified') {
+    next = {
+      ...next,
+      status: 'unverified',
+      summary: text(data.summary, 600) || next.summary,
+      title: text(data.title, 160) || next.title,
+    }
   } else if (event === 'work.step.failed') {
     next = {
       ...next,
@@ -237,7 +255,7 @@ export function applyWorkStepEvent(plan: WorkPlanView, event: string, data: Reco
 }
 
 export function finishWorkPlan(plan: WorkPlanView, runStatus: string | undefined): WorkPlanView {
-  if (['completed', 'failed', 'cancelled'].includes(plan.status)) return plan
+  if (['completed', 'partial', 'unverified', 'failed', 'cancelled'].includes(plan.status)) return plan
   if (!['completed', 'failed', 'cancelled', 'limit_exceeded', 'suspended'].includes(runStatus || '')) return plan
   const status = runStatus === 'cancelled' ? 'cancelled'
     : runStatus === 'completed' ? (plan.status === 'verifying' ? 'verifying' : plan.status)
@@ -260,6 +278,8 @@ export function planLastActivity(plan: WorkPlanView): string {
   const waiting = plan.steps.find((step) => step.status === 'waiting_approval')
   if (waiting) return `等待审批：${waiting.title}`
   if (plan.status === 'completed') return `工作计划已完成（${plan.completedCount}/${plan.stepCount}）`
+  if (plan.status === 'partial') return `工作计划部分交付（${plan.completedCount}/${plan.stepCount}），存在未通过验收项`
+  if (plan.status === 'unverified') return '工作计划无法核验：缺少足够验收证据'
   if (plan.status === 'failed') return `工作计划未通过验收（${plan.completedCount}/${plan.stepCount}）`
   return workPlanStatusLabels[plan.status] ?? '工作计划执行中'
 }

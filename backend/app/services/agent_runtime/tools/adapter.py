@@ -452,7 +452,8 @@ class ToolAdapterFactory:
         ))
         self.ctx.tool_calls += 1
         reason = self.ctx.budget.exhausted_reason(
-            self.ctx.steps, self.ctx.tool_calls, self.ctx.model_calls
+            self.ctx.steps, self.ctx.tool_calls, self.ctx.model_calls,
+            tokens=self.ctx.tokens_generated + self.ctx.input_tokens,
         )
         if reason:
             await self.bus.publish(RuntimeEvent(

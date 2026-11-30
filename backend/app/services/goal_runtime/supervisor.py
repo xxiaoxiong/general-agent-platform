@@ -90,6 +90,7 @@ async def supervise_goal(
     plan: Optional[List[Dict[str, Any]]] = None,
     executor: str = "deep_agent",
     budget_reason: str = "",
+    budget: Optional[Dict[str, Any]] = None,
 ) -> Optional[GoalDecision]:
     """评估当前轮目标达成情况，写入契约/迭代表并返回下一步动作。
 
@@ -123,6 +124,16 @@ async def supervise_goal(
             stall_count = stall_count + 1 if signature and signature == previous_signature else 0
             max_iterations = max(1, int(getattr(settings, "GOAL_MAX_ITERATIONS", 12)))
             stall_limit = max(1, int(getattr(settings, "GOAL_STALL_LIMIT", 2)))
+
+            # 持久化目标状态：预算消耗、停滞计数、最近阻塞项（跨 Run 可追溯）
+            if budget:
+                progress["budget"] = dict(budget)
+            progress["stall_count"] = stall_count
+            progress["last_failures"] = [
+                str(item.get("failure_reason") or item.get("description") or "")[:300]
+                for item in blocking[:8]
+            ]
+            progress["last_progress_at"] = datetime.utcnow().isoformat()
 
             decision = GoalDecision(iteration=iteration_no, stall_count=stall_count)
             if not blocking and not process_blocking:

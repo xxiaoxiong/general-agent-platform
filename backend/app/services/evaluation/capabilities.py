@@ -28,6 +28,9 @@ _TASK_TYPE_CAPABILITY = {
     "project_build": "delivery",
     "long_document": "delivery",
     "deep_research": "multi_tool",
+    "team_collab": "delivery",
+    "error_recovery": "error_recovery",
+    "interrupt_recovery": "error_recovery",
 }
 
 

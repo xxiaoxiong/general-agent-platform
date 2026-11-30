@@ -15,6 +15,8 @@ from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.services.verification_protocol import VERIFIER_VERSION
+
 # ── 服务端执行器白名单（任务书 §6）──────────────────────────────────────────
 ExecutorProfile = Literal[
     "general_agent",
@@ -30,13 +32,14 @@ ExecutorProfile = Literal[
 
 StepStatus = Literal[
     "pending", "running", "waiting_approval", "completed",
-    "failed", "skipped", "needs_reconciliation",
+    "partial", "unverified", "failed", "skipped", "needs_reconciliation",
 ]
 PlanStatus = Literal[
     "planning", "ready", "running", "verifying", "paused",
-    "completed", "failed", "cancelled", "shadow", "degraded",
+    "completed", "partial", "unverified", "failed", "cancelled", "shadow", "degraded",
 ]
-VerificationStatus = Literal["passed", "partial", "failed"]
+VerificationStatus = Literal["passed", "partial", "failed", "unverified"]
+VerificationSeverity = Literal["blocking", "warning", "info"]
 
 MAX_STEPS = 6
 MAX_PLAN_BYTES = 60_000
@@ -164,12 +167,16 @@ class WorkPlan(BaseModel):
 
 
 class WorkCheck(BaseModel):
-    """单条验收检查（确定性证据，不接受模型自报完成）。"""
+    """单条验收检查（确定性证据，不接受模型自报完成）。
+
+    ``severity=blocking`` 的检查未通过会阻止成功；``warning`` 只披露不阻塞。
+    """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     id: str = Field(min_length=1, max_length=80)
     passed: bool
+    severity: VerificationSeverity = "blocking"
     detail: str = Field(default="", max_length=600)
 
 
@@ -186,16 +193,26 @@ class WorkArtifactRef(BaseModel):
 
 
 class WorkVerificationResult(BaseModel):
-    """统一验收结果协议（任务书 §9）。"""
+    """统一验收结果协议（任务书 §3.1）。
+
+    默认状态是 ``unverified`` 而不是 ``passed``：验证器缺失、异常或未执行时
+    不能默认通过。
+    """
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    status: VerificationStatus = "passed"
+    status: VerificationStatus = "unverified"
     checks: list[WorkCheck] = Field(default_factory=list, max_length=32)
     evidence_refs: list[str] = Field(default_factory=list, max_length=16)
     artifact_refs: list[WorkArtifactRef] = Field(default_factory=list, max_length=24)
+    missing_items: list[str] = Field(default_factory=list, max_length=16)
     repairable: bool = False
     stop_reason: str = Field(default="", max_length=120)
+    verifier_version: str = Field(default=VERIFIER_VERSION, max_length=40)
+
+    @property
+    def blocking_failures(self) -> list[WorkCheck]:
+        return [item for item in self.checks if not item.passed and item.severity == "blocking"]
 
 
 class WorkStepOutcome(BaseModel):

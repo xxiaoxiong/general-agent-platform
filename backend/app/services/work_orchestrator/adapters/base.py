@@ -17,6 +17,10 @@ from app.services.agent_runtime.context import RuntimeContext
 from app.services.agent_runtime.events import EventBus
 from app.services.agent_runtime.lifecycle import RunHandle
 from app.services.assistant.verification import ToolEvidence
+from app.services.verification_protocol import (
+    STATUS_FAILED, STATUS_PARTIAL, STATUS_PASSED,
+    STATUS_UNVERIFIED, VERIFIER_VERSION, missing_items_from_checks,
+)
 
 from ..schemas import (
     WorkArtifactRef, WorkCheck, WorkPlanRecord, WorkStep, WorkStepOutcome,
@@ -276,29 +280,87 @@ def verify_deep_step(
         decision_intent=profile_intent(step.executor_profile),
     )
     result = verify_task(contract, final_text, evidence, execution_checks=[])
-    checks = [WorkCheck(id=item.id, passed=item.passed, detail=item.detail) for item in result.checks]
+    checks = [
+        WorkCheck(
+            id=item.id, passed=item.passed, detail=item.detail,
+            severity=item.severity,
+        )
+        for item in result.checks
+    ]
     if external_handled:
         checks.append(WorkCheck(
             id="external_operation", passed=False,
             detail="本步骤执行了外部副作用，需要人工核对结果",
         ))
-    status = "failed" if external_handled else result.status
-    stop = "external_operation" if external_handled else ""
-    if status == "partial" and any(check.id == "artifact_produced" and not check.passed for check in checks):
-        status = "failed"
+    status = result.status
+    if external_handled:
+        status = STATUS_FAILED
+    elif status == STATUS_PARTIAL and any(
+        check.id == "artifact_produced" and not check.passed for check in checks
+    ):
+        # 声明了文件交付却没有产物：属于关键验收失败，不是可交付的部分成果
+        status = STATUS_FAILED
+    missing = missing_items_from_checks(checks)
+    if status == STATUS_UNVERIFIED and not missing:
+        missing = ["缺少足够证据判断步骤交付是否正确"]
     return WorkVerificationResult(
         status=status, checks=checks,
         evidence_refs=evidence_refs(evidence),
-        artifact_refs=[], repairable=status == "failed" and not external_handled,
-        stop_reason=stop,
+        artifact_refs=[], missing_items=missing,
+        repairable=status in (STATUS_FAILED, STATUS_PARTIAL) and not external_handled,
+        stop_reason="external_operation" if external_handled else "",
+        verifier_version=VERIFIER_VERSION,
     )
+
+
+def failed_verification(
+    check_id: str,
+    detail: str,
+    *,
+    repairable: bool = False,
+    stop_reason: str = "",
+) -> WorkVerificationResult:
+    """执行/验收失败的结构化结果（用于异常、预算、策略终止分支）。"""
+    text = str(detail or check_id)[:600]
+    return WorkVerificationResult(
+        status=STATUS_FAILED,
+        checks=[WorkCheck(id=check_id, passed=False, detail=text)],
+        missing_items=[text], repairable=repairable, stop_reason=stop_reason,
+        verifier_version=VERIFIER_VERSION,
+    )
+
+
+def unavailable_verification(reason: str) -> WorkVerificationResult:
+    """验证器异常/超时：缺少证据判断正确性，不能默认通过。"""
+    text = str(reason or "验证器不可用")[:600]
+    return WorkVerificationResult(
+        status=STATUS_UNVERIFIED,
+        checks=[WorkCheck(id="verifier_unavailable", passed=False, detail=text)],
+        missing_items=[text], repairable=True,
+        stop_reason="verification_unavailable", verifier_version=VERIFIER_VERSION,
+    )
+
+
+def step_status_for(verification_status: str) -> str:
+    """验收状态 → 步骤执行状态映射（partial/unverified 不得冒充 completed）。"""
+    return {
+        STATUS_PASSED: "completed",
+        STATUS_PARTIAL: "partial",
+        STATUS_UNVERIFIED: "unverified",
+    }.get(str(verification_status or ""), "failed")
 
 
 def summarize_outcome(step: WorkStep, verification: WorkVerificationResult, artifacts: list[WorkArtifactRef]) -> str:
     passed = sum(1 for item in verification.checks if item.passed)
-    parts = [f"{step.title}：{'完成' if verification.status != 'failed' else '未通过'}"]
+    label = {
+        "passed": "完成", "partial": "部分交付",
+        "unverified": "无法核验", "failed": "未通过",
+    }.get(verification.status, "未通过")
+    parts = [f"{step.title}：{label}"]
     if verification.checks:
         parts.append(f"{passed}/{len(verification.checks)} 项检查通过")
+    if verification.missing_items:
+        parts.append("缺口：" + "；".join(verification.missing_items[:2]))
     if artifacts:
         parts.append(f"{len(artifacts)} 个产物")
     return "，".join(parts)[:600]

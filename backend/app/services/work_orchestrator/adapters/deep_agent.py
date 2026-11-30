@@ -24,8 +24,9 @@ from ..schemas import (
     WorkArtifactRef, WorkPlanRecord, WorkStep, WorkStepOutcome,
 )
 from .base import (
-    StepRuntimeEnv, build_step_messages, collect_step_artifacts, load_step_text,
-    summarize_outcome, verify_deep_step,
+    StepRuntimeEnv, build_step_messages, collect_step_artifacts, failed_verification,
+    load_step_text, step_status_for, summarize_outcome, unavailable_verification,
+    verify_deep_step,
 )
 
 logger = logging.getLogger(__name__)
@@ -117,10 +118,16 @@ class DeepAgentAdapter:
                 )
             step_text = "".join(run.final_text_parts)
             evidence, artifacts, external = await _collect_evidence(ctx)
-            verification = verify_deep_step(
-                step=step, env=env, final_text=step_text,
-                evidence=evidence, external_handled=external,
-            )
+            try:
+                verification = verify_deep_step(
+                    step=step, env=env, final_text=step_text,
+                    evidence=evidence, external_handled=external,
+                )
+            except Exception as exc:  # noqa: BLE001 验证器异常不得默认通过
+                logger.warning("步骤 %s 验收计算失败：%s", step.id, exc, exc_info=True)
+                verification = unavailable_verification(
+                    f"步骤验收器异常：{type(exc).__name__}: {str(exc)[:300]}"
+                )
             artifact_refs = [
                 WorkArtifactRef(
                     path=str(item.get("path") or ""),
@@ -132,7 +139,12 @@ class DeepAgentAdapter:
             ]
             artifact_refs.extend(await collect_step_artifacts(run.run_id, step.id))
             verification.artifact_refs = artifact_refs
-            status = "completed" if verification.status in ("passed", "partial") else "failed"
+            status = step_status_for(verification.status)
+            error_code = {
+                "completed": "",
+                "partial": "step_verification_partial",
+                "unverified": "step_verification_unavailable",
+            }.get(status, "step_verification_failed")
             return WorkStepOutcome(
                 step_id=step.id,
                 status=status,
@@ -141,8 +153,8 @@ class DeepAgentAdapter:
                 artifact_refs=artifact_refs,
                 evidence_refs=verification.evidence_refs,
                 verification=verification,
-                error_code="" if status == "completed" else "step_verification_failed",
-                retryable=status == "failed" and verification.repairable,
+                error_code=error_code,
+                retryable=verification.repairable and status in {"failed", "partial"},
                 checkpoint_ref=thread,
             )
         except asyncio.CancelledError:
@@ -156,6 +168,9 @@ class DeepAgentAdapter:
             return WorkStepOutcome(
                 step_id=step.id, status="failed",
                 summary=f"步骤被预算或安全策略终止：{str(exc)[:300]}",
+                verification=failed_verification(
+                    "step_execution_blocked", f"步骤被预算或安全策略终止：{str(exc)[:300]}",
+                ),
                 error_code="budget_exceeded" if isinstance(exc, BudgetExceededError) else "policy_rejected",
                 retryable=False, checkpoint_ref=thread,
             )
@@ -164,6 +179,11 @@ class DeepAgentAdapter:
             return WorkStepOutcome(
                 step_id=step.id, status="failed",
                 summary=f"步骤执行失败：{type(exc).__name__}: {str(exc)[:300]}",
+                verification=failed_verification(
+                    "step_execution_error",
+                    f"步骤执行失败：{type(exc).__name__}: {str(exc)[:300]}",
+                    repairable=True,
+                ),
                 error_code="step_execution_error", retryable=True, checkpoint_ref=thread,
             )
         finally:

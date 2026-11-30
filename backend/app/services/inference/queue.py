@@ -9,6 +9,7 @@
 5. 背压机制 → 队列满时拒绝新请求
 """
 import asyncio
+import os
 import time
 from typing import Any, Optional, Callable, Awaitable
 from dataclasses import dataclass, field
@@ -62,6 +63,11 @@ class InferenceQueue:
         self._total_processed = 0
         self._total_rejected = 0
         self._total_timeout = 0
+        logger.info(
+            "推理并发限制为进程级 Semaphore：max_concurrent=%s pid=%s；"
+            "多 Worker 部署时全局并发上限≈Worker 数×该值，不是全局共享限额",
+            settings.INFERENCE_CONCURRENT_REQUESTS, os.getpid(),
+        )
 
     @classmethod
     def get_instance(cls) -> "InferenceQueue":
@@ -135,6 +141,9 @@ class InferenceQueue:
         return {
             "active_requests": self._active_count,
             "max_concurrent": settings.INFERENCE_CONCURRENT_REQUESTS,
+            # 进程级限制：多 Worker 时全局上限约为 Worker 数×max_concurrent
+            "concurrency_scope": "process",
+            "worker_pid": os.getpid(),
             "queue_size": self._queue.qsize(),
             "max_queue_size": settings.INFERENCE_REQUEST_QUEUE_SIZE,
             "total_processed": self._total_processed,

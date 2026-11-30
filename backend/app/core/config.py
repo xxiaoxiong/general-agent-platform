@@ -175,6 +175,7 @@ class Settings(BaseSettings):
     AGENT_EVENT_CLEANUP_INTERVAL: float = 3600.0  # 事件保留清理执行间隔（秒，仅清理终态超期 Run）
     # ── P4-01/02：Task Contract + Verification ────────────────────────────
     AGENT_VERIFICATION_ENABLED: bool = True     # 复杂任务完成条件验证（确定性，不调模型）
+    AGENT_CLAIM_EVIDENCE_ENABLED: bool = True   # 研究任务 Claim-Evidence 语义支持核验（灰度/回滚开关）
     AGENT_VERIFICATION_MAX_ROUNDS: int = 2      # 原运行中的补充轮数（0=只验证不补充）
     AGENT_PROJECT_VERIFIER_DIR: str = ""       # 离线工程验收共享队列（Compose 默认接入）
     # ── Goal Runtime / Deep Research（目标驱动持续执行闭环）───────────────
@@ -184,6 +185,7 @@ class Settings(BaseSettings):
     GOAL_MAX_MODEL_CALLS: int = 300             # 目标全局模型调用上限
     GOAL_MAX_TOOL_CALLS: int = 400              # 目标全局工具调用上限
     GOAL_MAX_STEPS: int = 400                   # 目标全局图步数上限
+    GOAL_MAX_TOKENS: int = 0                    # 目标全局输入+输出 Token 上限（0=不限制）
     GOAL_MAX_SECONDS: float = 21600.0           # 目标全局墙钟上限（秒）
     GOAL_STALL_LIMIT: int = 2                   # 连续无进展轮次后暂停
     GOAL_RESEARCH_ENABLED: bool = True          # 研究类目标启用 Deep Research Profile

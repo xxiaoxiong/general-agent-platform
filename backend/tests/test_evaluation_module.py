@@ -304,7 +304,8 @@ class TestCommunityDatasets:
                     "direct_qa", "multi_step_reasoning", "tool_use",
                     "instruction_following", "multi_turn", "adversarial",
                     "project_build", "long_document", "complex_math",
-                    "deep_research")
+                    "deep_research", "team_collab", "error_recovery",
+                    "interrupt_recovery")
                 assert isinstance(it.get("turns", []), list)
                 assert isinstance(it.get("required_tools", []), list)
                 # constraint 评分用例必须带客观约束清单
@@ -1014,6 +1015,43 @@ class TestComplexityAndCapability:
             ["python_exec", "write_file", "web_search"]  # 按事件序号
         internal = [e for e in facts["tool_chain"] if e.get("internal")]
         assert [e["tool_name"] for e in internal] == ["write_file"]
+
+    def test_aggregate_quality_metrics(self):
+        """False Completion / Evidence Support / Requirement Coverage / Recovery。"""
+        from app.services.evaluation.runner import compute_aggregate
+
+        def mk(pos, execution_status, outcome, stats, detail=None):
+            return EvalRunItem(
+                position=pos, snap_complexity="L3", snap_task_type="long_document",
+                execution_status=execution_status, outcome=outcome,
+                stats=stats, score_detail=detail,
+            )
+
+        items = [
+            # 执行成功但严格验收失败：错误完成
+            mk(0, "succeeded", "fail", {
+                "research_claims_total": 4, "research_claims_supported": 3,
+            }),
+            mk(1, "succeeded", "pass", {
+                "research_claims_total": 2, "research_claims_supported": 1,
+                "tool_total": 2, "tool_failed": 1,
+                "tool_chain": [{"tool_name": "web_search", "status": "failed"}],
+            }, {"method": "constraint", "total_constraints": 4,
+                "passed_constraints": 3}),
+            mk(2, "succeeded", "inconclusive", {}),
+        ]
+        agg = compute_aggregate(items)
+        quality = agg["quality"]
+        assert quality["false_completions"] == 1
+        assert quality["false_completion_rate"] == round(1 / 3, 4)
+        assert quality["evidence_claims_total"] == 6
+        assert quality["evidence_claims_supported"] == 4
+        assert quality["evidence_support_rate"] == round(4 / 6, 4)
+        assert quality["requirement_coverage"] == 0.75
+        # 工具失败但最终通过 = 恢复成功
+        assert quality["recovery_success_rate"] == 1.0
+        # 单次测评没有同条件基线，回归率必须明确缺失而不是编造
+        assert quality["regression_rate"] is None
 
     def test_aggregate_layers(self):
         from app.services.evaluation.runner import compute_aggregate

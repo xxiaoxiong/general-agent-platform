@@ -42,9 +42,12 @@ class ExecutionBudget:
     max_model_calls: int = 1000            # 模型调用次数，0=不限制
     run_timeout_seconds: float = 0.0       # 单次运行总时限（秒），0=不限制
     max_subagent_depth: int = 2            # 子代理派生深度上限
-    max_tokens_budget: Optional[int] = None  # 预留：token 预算
+    max_tokens_budget: Optional[int] = None  # 输入+输出 Token 总预算（None/0=不限制）
 
-    def exhausted_reason(self, steps: int, tool_calls: int, model_calls: int) -> Optional[str]:
+    def exhausted_reason(
+        self, steps: int, tool_calls: int, model_calls: int,
+        tokens: Optional[int] = None,
+    ) -> Optional[str]:
         # 0 / 负数 = 不限制（任务书可配置预算；默认预算仅为防真死循环兜底）
         if self.max_model_calls > 0 and model_calls > self.max_model_calls:
             return f"模型调用次数超过预算({self.max_model_calls})"
@@ -52,6 +55,11 @@ class ExecutionBudget:
             return f"执行步数超过预算({self.max_steps})"
         if self.max_tool_calls > 0 and tool_calls > self.max_tool_calls:
             return f"工具调用次数超过预算({self.max_tool_calls})"
+        if (
+            self.max_tokens_budget is not None and self.max_tokens_budget > 0
+            and tokens is not None and tokens > self.max_tokens_budget
+        ):
+            return f"Token 用量超过预算({self.max_tokens_budget})"
         return None
 
 
@@ -99,6 +107,7 @@ class RuntimeContext:
     model_calls: int = 0
     model_node_runs: int = 0
     tokens_generated: int = 0
+    input_tokens: int = 0
     steps: int = 0
 
     # ── Run 级预算（P1-05 §13）：跨崩溃/HITL 恢复不重置 ─────────────────
@@ -205,23 +214,35 @@ def messages_to_langchain(
     return out
 
 
-def _usage_output_tokens(response: Any) -> Optional[int]:
-    """从 LangChain 响应对象提取生成 token 数（usage 元数据，各家 SDK 适配）。"""
+def _usage_tokens(response: Any) -> tuple[Optional[int], Optional[int]]:
+    """从 LangChain 响应对象提取 (输入 Token, 输出 Token)，各家 SDK 适配。"""
     try:
         gens = getattr(response, "generations", None) or []
         if gens and gens[0]:
             msg = getattr(gens[0][0], "message", None)
             usage = getattr(msg, "usage_metadata", None) or {}
-            if usage.get("output_tokens") is not None:
-                return int(usage["output_tokens"])
+            prompt = usage.get("input_tokens")
+            completion = usage.get("output_tokens")
+            if prompt is not None or completion is not None:
+                return (
+                    int(prompt) if prompt is not None else None,
+                    int(completion) if completion is not None else None,
+                )
         llm_output = getattr(response, "llm_output", None) or {}
         usage = llm_output.get("usage") or llm_output.get("token_usage") or {}
-        for key in ("output_tokens", "completion_tokens"):
-            if usage.get(key) is not None:
-                return int(usage[key])
+        prompt = usage.get("input_tokens", usage.get("prompt_tokens"))
+        completion = usage.get("output_tokens", usage.get("completion_tokens"))
+        return (
+            int(prompt) if prompt is not None else None,
+            int(completion) if completion is not None else None,
+        )
     except Exception:
-        pass
-    return None
+        return None, None
+
+
+def _usage_output_tokens(response: Any) -> Optional[int]:
+    """兼容旧调用：只取输出 Token。"""
+    return _usage_tokens(response)[1]
 
 
 class ModelUsageCallback(BaseCallbackHandler):
@@ -264,9 +285,10 @@ class ModelUsageCallback(BaseCallbackHandler):
 
     def _finish(self, run_id: Any, response: Any) -> None:
         streamed = self._streamed.pop(run_id, 0)
-        used = _usage_output_tokens(response)
-        tokens = used if used is not None else streamed
+        prompt_tokens, completion_tokens = _usage_tokens(response)
+        tokens = completion_tokens if completion_tokens is not None else streamed
         self.ctx.tokens_generated += tokens
+        self.ctx.input_tokens += int(prompt_tokens or 0)
         # P1-05：模型调用/Token 指标（防御式，不影响计数路径）
         try:
             from app.observability import metrics

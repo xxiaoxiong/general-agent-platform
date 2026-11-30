@@ -15,6 +15,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Literal, Optional, Sequence
 
+from app.core.config import settings
+
 from .table_facts import TableFacts, derive_table_facts
 
 # 任务类型（§9 验证方式表）
@@ -87,6 +89,13 @@ _DEPTH = re.compile(r"深入|深度|全面|端到端|交叉验证|逐项|分阶�
 _NUMBERED_STEP = re.compile(r"(?m)^\s*(?:\d{1,2}[.、)）]|[一二三四五六七八九十]+、)\s*\S")
 _MINIMUM_SOURCES = re.compile(r"至少\s*([1-9]|[一二两三四五六七八九十])\s*(?:个|条|份|篇|项)?\s*(?:独立|可核验|可靠|权威)?\s*(?:来源|信源|文献)|\bat least\s+([1-9])\s+(?:independent\s+)?(?:sources|references)\b", re.I)
 _CHAR_COUNT = re.compile(r"(?:至少|不少于|不低于)\s*(\d{2,5})\s*(?:个汉字|字)(?![段节])")
+# 用户明确禁止占位内容时，验收必须真实检查，而不是只靠模型自觉
+_NO_PLACEHOLDER = re.compile(
+    r"不(?:要|得|允许|能)(?:输出|出现|保留|包含|写成|使用|有)?[^。；;\n]{0,12}"
+    r"(?:TODO|TBD|待补充|待完善|占位符?|空泛提纲)"
+    r"|禁止[^。；;\n]{0,12}(?:TODO|TBD|待补充|占位符?)"
+    r"|\bno (?:TODO|TBD|placeholders?)\b", re.I,
+)
 _STRICT_JSON = re.compile(r"(?:仅|只)(?:能)?(?:返回|输出).{0,8}\bJSON\b|\b(?:return|output) only (?:valid )?JSON\b", re.I)
 _PROJECT_IMPLEMENT = re.compile(
     r"构建(?:并交付)?|搭建|开发|实现|创建|生成|制作|修复|修改|重构|做(?:出|一套|一个|个)|写(?:一套|一个|个)"
@@ -260,6 +269,8 @@ def build_task_contract(
     project_checks: tuple[str, ...] = ()
     project_archive_path = project_openapi_path = None
     checks = ["answer_present"]
+    if _NO_PLACEHOLDER.search(request):
+        checks.append("no_placeholders")
     paths: dict[str, None] = {}
     formats: dict[str, None] = {}
     for clause in re.split(r"[。；;\n]", request) if not (advisory or text_only) else ():
@@ -302,6 +313,8 @@ def build_task_contract(
             chinese = {key: index for index, key in enumerate("零一二三四五六七八九十")}
             source_count = int(value) if value.isdigit() else chinese.get(value, 2)
         checks.append("citations_present")
+        if settings.AGENT_CLAIM_EVIDENCE_ENABLED:
+            checks.append("claim_evidence")
         # 网络调研任务必须有真实检索证据（工具账本），防止凭模型记忆编造调研结论。
         # 用户明确禁网（"不要联网"等）或本次 Run 禁用网络检索时不强加该义务；
         # 用户已上传本地资料且未要求在线检索时，来源义务由 citation 检查按已读文件核对。
@@ -316,6 +329,8 @@ def build_task_contract(
     if not (advisory or text_only):
         if decision_intent == "research":
             checks.append("citations_present")
+            if settings.AGENT_CLAIM_EVIDENCE_ENABLED:
+                checks.append("claim_evidence")
             source_count = max(source_count, 1)
             explicit_web = bool(_WEB_INTENT.search(request))
             if web_searchable and not _NO_WEB.search(request) and (explicit_web or not local_sources):

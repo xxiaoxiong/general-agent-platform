@@ -200,8 +200,8 @@ class TestCampaignV2:
             version = await latest_suite_version(s, suite.id)
         assert result["default_suite"]["suite_id"] == suite.id
         assert version is not None
-        assert version.snapshot["total_items"] == 168
-        assert len(version.snapshot["datasets"]) == 12
+        assert version.snapshot["total_items"] == 180
+        assert len(version.snapshot["datasets"]) == 14
 
     @pytest.mark.asyncio
     async def test_campaign_pins_version_and_trials(self, monkeypatch):

@@ -25,13 +25,16 @@ from typing import Any, Dict, List, Optional, Sequence
 from urllib.parse import urlsplit
 
 from .task_contract import TaskContract
-
-STATUS_PASSED = "passed"
-STATUS_PARTIAL = "partial"
-STATUS_FAILED = "failed"
+from app.services.verification_protocol import (
+    SEVERITY_BLOCKING, STATUS_FAILED, STATUS_PARTIAL,
+    STATUS_PASSED, STATUS_UNVERIFIED, VERIFIER_VERSION, missing_items_from_checks,
+    status_from_checks,
+)
 
 _URL_RE = re.compile(r"https?://[^\s)）\"'<>，。；]+", re.IGNORECASE)
 _NUMBER_RE = re.compile(r"\d[\d,]*\.?\d*%?")
+# 用户明确禁止的占位内容（只在契约包含 no_placeholders 时启用）
+_PLACEHOLDER_RE = re.compile(r"\bTODO\b|\bTBD\b|待补充|占位符?", re.I)
 
 _WRITE_TOOLS = {"write_file", "edit_file"}
 _DB_TOOLS = {"db_query", "db_count", "db_aggregate"}
@@ -75,6 +78,7 @@ class ToolEvidence:
     output: str = ""
     path: str = ""                       # 已确认存在并可提交的产物相对路径
     artifact_content: Any = None         # 用于内容验收，不能当作模型自报事实
+    input_args: Dict[str, Any] = field(default_factory=dict)  # 脱敏后的工具入参（URL 等）
 
 
 @dataclass
@@ -82,26 +86,47 @@ class CheckResult:
     id: str
     passed: bool
     detail: str
+    severity: str = SEVERITY_BLOCKING
+    evidence: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"id": self.id, "passed": self.passed, "detail": self.detail}
+        data = {
+            "id": self.id, "passed": self.passed,
+            "severity": self.severity, "detail": self.detail,
+        }
+        if self.evidence:
+            data["evidence"] = self.evidence
+        return data
 
 
 @dataclass
 class VerificationResult:
-    status: str = STATUS_PASSED
+    status: str = STATUS_UNVERIFIED
     task_type: str = "other"
     checks: List[CheckResult] = field(default_factory=list)
+    missing_items: List[str] = field(default_factory=list)
+    repairable: bool = False
+    stop_reason: str = ""
+    verifier_version: str = VERIFIER_VERSION
 
     @property
     def failed_checks(self) -> List[CheckResult]:
-        return [c for c in self.checks if not c.passed]
+        """只有阻塞性失败需要返工；warning 仅披露。"""
+        return [c for c in self.checks if not c.passed and c.severity == SEVERITY_BLOCKING]
+
+    @property
+    def advisory_checks(self) -> List[CheckResult]:
+        return [c for c in self.checks if not c.passed and c.severity != SEVERITY_BLOCKING]
 
     def to_event_data(self) -> Dict[str, Any]:
         return {
             "status": self.status,
             "task_type": self.task_type,
             "checks": [c.to_dict() for c in self.checks],
+            "missing_items": list(self.missing_items),
+            "repairable": self.repairable,
+            "stop_reason": self.stop_reason,
+            "verifier_version": self.verifier_version,
         }
 
     def feedback_text(self) -> str:
@@ -121,6 +146,17 @@ def _check_answer_present(final_text: str, _evidence: Sequence[ToolEvidence] = (
     if not text:
         return CheckResult("answer_present", False, "最终回答为空，任务未产出结论")
     return CheckResult("answer_present", True, "")
+
+
+def _check_no_placeholders(final_text: str,
+                           _evidence: Sequence[ToolEvidence] = ()) -> CheckResult:
+    match = _PLACEHOLDER_RE.search(final_text or "")
+    if match:
+        return CheckResult(
+            "no_placeholders", False,
+            f"正文包含用户明确禁止的占位内容：{match.group(0)}",
+        )
+    return CheckResult("no_placeholders", True, "")
 
 
 def _urls(text: str) -> set[tuple]:
@@ -298,8 +334,69 @@ def _check_side_effect_evidence(_final_text: str, evidence: Sequence[ToolEvidenc
     return CheckResult("side_effect_evidence", False, "业务任务未执行任何外部副作用操作")
 
 
+def _check_claim_evidence(final_text: str, evidence: Sequence[ToolEvidence], _contract: TaskContract) -> CheckResult:
+    """关键结论是否被实际读取的来源正文支持（确定性，零模型调用）。"""
+    from .evidence import verify_claims
+
+    report = verify_claims(final_text, evidence)
+    if not report["applicable"]:
+        # 只有搜索摘要/没有可核验正文：识别为证据不足并披露，但不把普通检索
+        # 任务全部判失败（引用存在性由 citations_present 负责）。
+        return CheckResult(
+            "claim_evidence", False,
+            "工具账本未提供可核验的完整来源正文，无法确认结论是否被来源支持",
+            severity="warning",
+            evidence=_claim_evidence_payload(report),
+        )
+    gaps = report.get("critical_gaps") or []
+    if gaps:
+        first = gaps[0]
+        detail = (
+            f"关键结论未被来源支持：{first['claim_id']} {first['reason']}"
+            f"（{first['text'][:120]}）"
+        )
+        return CheckResult(
+            "claim_evidence", False, detail,
+            evidence=_claim_evidence_payload(report),
+        )
+    counts = report.get("counts") or {}
+    return CheckResult(
+        "claim_evidence", True,
+        f"已核验 {counts.get('claims', 0)} 条关键主张："
+        f"支持 {counts.get('supported', 0)}，部分支持 {counts.get('partial', 0)}，"
+        f"无法核验 {counts.get('unverified', 0)}",
+        evidence=_claim_evidence_payload(report),
+    )
+
+
+def _claim_evidence_payload(report: Dict[str, Any]) -> Dict[str, Any]:
+    """可回放的证据报告（有界）：Claim / 来源 / 关系 / 片段定位。"""
+    links = []
+    for item in (report.get("links") or [])[:16]:
+        if not isinstance(item, dict):
+            continue
+        links.append({
+            key: str(item.get(key) or "")[:300]
+            for key in ("claim_id", "ref", "relation", "reason", "title",
+                        "published_at", "excerpt")
+            if item.get(key)
+        })
+    return {
+        "applicable": bool(report.get("applicable")),
+        "counts": dict(report.get("counts") or {}),
+        "links": links,
+        "critical_gaps": [
+            {key: str(item.get(key) or "")[:300]
+             for key in ("claim_id", "text", "reason", "source") if item.get(key)}
+            for item in (report.get("critical_gaps") or [])[:8]
+            if isinstance(item, dict)
+        ],
+    }
+
+
 _CHECKS = {
     "answer_present": _check_answer_present,
+    "no_placeholders": _check_no_placeholders,
     "computation_evidence": _check_computation_evidence,
     "db_evidence": _check_db_evidence,
     "exec_evidence": _check_exec_evidence,
@@ -317,15 +414,21 @@ def verify_task(
 ) -> VerificationResult:
     """执行验证（确定性，零模型调用）。
 
-    状态口径：
-    - passed：全部检查通过；
-    - partial：answer_present 通过但证据类检查有缺口（可交付，标记复核）；
-    - failed：回答缺失或关键证据缺失（不得按"已完成"交付）。
+    状态口径（统一协议见 ``verification_protocol``）：
+    - passed：全部阻塞性检查通过（warning 不阻塞）；
+    - partial：有回答但存在未通过的阻塞项，且未达到关键失败阈值；
+    - failed：回答缺失、研究检索硬门槛失败或阻塞项一半及以上失败；
+    - unverified：由验证器异常/不可用路径显式产生，本函数不会默认返回。
     """
     checks: List[CheckResult] = []
     for cid in contract.completion_checks:
         if cid == "citations_present":
             checks.append(_check_citations_present(final_text, evidence, contract))
+        elif cid == "claim_evidence":
+            from app.core.config import settings
+
+            if settings.AGENT_CLAIM_EVIDENCE_ENABLED:
+                checks.append(_check_claim_evidence(final_text, evidence, contract))
         elif cid == "web_evidence":
             checks.append(_check_web_evidence(final_text, evidence, contract))
         elif cid == "artifact_produced":
@@ -349,21 +452,32 @@ def verify_task(
 
     answer = next((c for c in checks if c.id == "answer_present"), None)
     web = next((c for c in checks if c.id == "web_evidence"), None)
-    failed = [c for c in checks if not c.passed]
 
     if answer is not None and not answer.passed:
         status = STATUS_FAILED
     elif web is not None and not web.passed:
         # 硬门槛：研究任务没有真实检索证据不得交付（防止凭记忆编造调研结论）
         status = STATUS_FAILED
-    elif not failed:
-        status = STATUS_PASSED
     else:
-        # web_evidence 是门槛项：通过后不计入通过率分母，避免稀释其余检查缺口的严重度
-        ratio = [c for c in checks if c.id != "web_evidence" or not c.passed]
-        if len(failed) * 2 >= len(ratio):
-            status = STATUS_FAILED
-        else:
-            status = STATUS_PARTIAL
+        # 只按阻塞性检查聚合；warning 失败仅披露，不把已完成任务降级。
+        # web_evidence 通过时不计入分母，避免稀释其余检查缺口的严重度。
+        status = status_from_checks(
+            checks, answer_present=True, exclude_passed_ids=("web_evidence",),
+        )
 
-    return VerificationResult(status=status, task_type=contract.task_type, checks=checks)
+    return VerificationResult(
+        status=status, task_type=contract.task_type, checks=checks,
+        missing_items=missing_items_from_checks(checks),
+        repairable=status in (STATUS_FAILED, STATUS_PARTIAL),
+        stop_reason="",
+    )
+
+
+def unavailable_verification(reason: str, *, task_type: str = "other") -> VerificationResult:
+    """验证器异常/超时/预算耗尽：返回 unverified，绝不默认通过。"""
+    check = CheckResult("verifier_unavailable", False, reason[:600])
+    return VerificationResult(
+        status=STATUS_UNVERIFIED, task_type=task_type, checks=[check],
+        missing_items=[reason[:600]], repairable=True,
+        stop_reason="verification_unavailable",
+    )
