@@ -255,6 +255,56 @@ def test_validator_does_not_block_clear_word_generation_for_missing_details():
     assert result.decision.decision_status == "clear"
 
 
+def test_validator_repair_vague_existing_document_routes_edit_without_word_mention():
+    """「表格和标题没有正确渲染，把文档调整好」即使模型没写 docx 也必须进入编辑。"""
+    context = _context(
+        message="文档中有很多表格和标题没有正确渲染出来，将文档调整好给到我",
+        artifacts=[{"document_id": 25, "title": "调研报告", "version_no": 1}],
+        preview_document={"document_id": 25, "title": "调研报告", "version_no": 1},
+    )
+    result = validate_decision(
+        _decision(intent="document_analyze", route="deep_agent", deliverable_format="none",
+                  continuity="modify_existing", target="preview", context_refs=["artifact_25"]),
+        context=context,
+    )
+    assert result.intent == "document_edit"
+    assert result.route == "document_graph"
+
+
+def test_validator_modify_existing_document_is_edit_not_generate():
+    """「把文档里的表格和标题修好」不能被当作 analyze→generate，否则会丢失文档绑定。"""
+    context = _context(
+        artifacts=[{"document_id": 25, "title": "调研报告", "version_no": 1}],
+        preview_document={"document_id": 25, "title": "调研报告", "version_no": 1},
+    )
+    analyzed = validate_decision(
+        _decision(intent="document_analyze", route="deep_agent", deliverable_format="docx",
+                  continuity="modify_existing", edit_scope="both", target="preview",
+                  context_refs=["artifact_25"]),
+        context=context,
+    )
+    assert analyzed.intent == "document_edit"
+    assert analyzed.route == "document_graph"
+
+    generated = validate_decision(
+        _decision(intent="document_generate", route="document_graph", deliverable_format="docx",
+                  continuity="modify_existing", edit_scope="both", target="latest_draft"),
+        context=context,
+    )
+    assert generated.intent == "document_edit"
+    assert generated.route == "document_graph"
+
+
+def test_validator_analyze_with_word_without_modify_signals_stays_generate():
+    context = _context(artifacts=[{"document_id": 25, "title": "调研报告", "version_no": 1}])
+    result = validate_decision(
+        _decision(intent="document_analyze", route="deep_agent", deliverable_format="docx",
+                  continuity="new_task", target="none"),
+        context=context, user_format="docx",
+    )
+    assert result.intent == "document_generate"
+
+
 def test_validator_analyze_with_existing_document_does_not_clarify():
     context = _context(artifacts=[{"document_id": 7, "title": "报告", "version_no": 1}])
     result = validate_decision(

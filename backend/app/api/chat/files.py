@@ -14,6 +14,7 @@ from itertools import count
 import mimetypes
 import os
 from pathlib import Path
+from urllib.parse import quote
 import re
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -355,7 +356,8 @@ async def download_conversation_file(
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status_code=404, detail="文件不存在") from exc
         return Response(content=raw, media_type=mime, headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{name}",
+            # 中文附件名必须按 RFC 5987 百分号编码，直接拼原文会让响应头 latin-1 编码失败
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
             "X-Content-Type-Options": "nosniff",
         })
     root = workspace_root(current_user.id, session.agent_id, session.id)

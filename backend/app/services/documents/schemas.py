@@ -303,11 +303,31 @@ def _cell_text(value: Any) -> Any:
     return value
 
 
+def _lines(value: str) -> list[str]:
+    return [item.strip() for item in re.split(r"\r?\n", value) if item.strip()]
+
+
 def _coerce_block_shape(value: Any) -> Any:
     """按等价语义归一单个内容块；无法承载内容时返回 None 由调用方丢弃。"""
+    if isinstance(value, list) and len(value) == 1:
+        # 模型有时把单块写成 [block]：块级字段只接受单块
+        return _coerce_block_shape(value[0])
+    if isinstance(value, str) and value.strip():
+        # 纯文本无法承载块结构时按段落保留内容，避免整轮修改因类型不符失败
+        return {"type": "paragraph", "text": value.strip()}
     if not isinstance(value, dict):
         return value
     data = dict(value)
+    # 模型常把列表项/表格写成字符串或对象数组：先还原成统一形态
+    if isinstance(data.get("items"), str):
+        data["items"] = _lines(data["items"])
+    if isinstance(data.get("rows"), str):
+        data["rows"] = [
+            [cell.strip() for cell in row.strip().strip("|").split("|")]
+            for row in _lines(data["rows"]) if row.strip().strip("|").strip()
+        ]
+    if isinstance(data.get("text"), list):
+        data["text"] = "\n".join(str(item) for item in data["text"] if str(item).strip())
     kind = _BLOCK_TYPES.get(str(data.get("type") or "").strip().casefold())
     if kind is None:
         # 未知块类型按承载内容推断：模型有时写 section/chapter 或自造类型
@@ -357,6 +377,13 @@ def _coerce_block_shape(value: Any) -> Any:
 
 
 def _coerce_blocks(value: Any) -> Any:
+    if isinstance(value, dict):
+        # 整节内容被写成单个块对象、{blocks:[...]} 包装或嵌套章节时，展开为块列表
+        if isinstance(value.get("blocks"), list):
+            return _coerce_blocks(value["blocks"])
+        return _coerce_blocks([value])
+    if isinstance(value, str) and value.strip():
+        return _coerce_blocks([{"type": "paragraph", "text": value.strip()}])
     if not isinstance(value, list):
         return value
     result = []
@@ -479,7 +506,22 @@ class ValidationReport(DocumentSchema):
         return self
 
 
+_OPERATION_ALIASES = {
+    "replace_section": "replace_section", "rewrite_section": "replace_section",
+    "rewrite": "replace_section", "replace_content": "replace_section",
+    "replace_block": "replace_block", "update_block": "replace_block",
+    "edit_block": "replace_block", "modify_block": "replace_block",
+    "insert_block": "insert_block", "add_block": "insert_block",
+    "append_block": "insert_block", "insert": "insert_block",
+    "remove_block": "remove_block", "delete_block": "remove_block",
+    "drop_block": "remove_block", "remove": "remove_block", "delete": "remove_block",
+}
+
+
 class PatchOperation(DocumentSchema):
+    # 模型常把整单的 summary 重复写进每个 operation：忽略未知字段，避免无意义重试
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True, allow_inf_nan=False)
+
     operation: Literal["replace_section", "replace_block", "insert_block", "remove_block"]
     section_id: Anchor
     block_id: Anchor | None = None
@@ -492,13 +534,27 @@ class PatchOperation(DocumentSchema):
     @model_validator(mode="before")
     @classmethod
     def coerce_model_shape(cls, value):
-        """纠正常见模型形状偏差：不改变内容语义，只丢弃互斥字段或单块列表。"""
+        """纠正常见模型形状偏差：不改变内容语义，只归一字段形态。"""
         if not isinstance(value, dict):
             return value
-        operation, blocks, block = value.get("operation"), value.get("blocks"), value.get("block")
+        value = dict(value)
+        raw = str(value.get("operation") or "").strip().casefold().replace("-", "_").replace(" ", "_")
+        if raw in _OPERATION_ALIASES or raw in {"replace", "update"}:
+            # 裸 replace/update 按是否带块定位判断是整节还是单块
+            value["operation"] = (_OPERATION_ALIASES.get(raw)
+                                  or ("replace_block" if value.get("block_id") else "replace_section"))
+        operation = value.get("operation")
+        blocks, block = value.get("blocks"), value.get("block")
         if operation == "replace_section" and isinstance(blocks, list) and blocks:
             # 整节重写以 blocks 为准：误带的 block/block_id 不参与语义
             return {**value, "block": None, "block_id": None}
+        if (operation == "replace_section" and not blocks and isinstance(block, dict)):
+            # 整节重写只给了单块：等价补成块列表
+            return {**value, "blocks": [block], "block": None, "block_id": None}
+        if (operation in {"replace_block", "insert_block"} and block is None
+                and isinstance(blocks, dict)):
+            # 块级操作把单块直接写在 blocks：等价改写为 block
+            return {**value, "block": blocks, "blocks": None}
         if (operation in {"replace_block", "insert_block"} and block is None
                 and isinstance(blocks, list) and len(blocks) == 1 and isinstance(blocks[0], dict)):
             # 块级操作误把单块放进 blocks：等价改写为 block

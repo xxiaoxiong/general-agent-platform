@@ -31,18 +31,20 @@ from .editor import DocumentPatchError, apply_patch, diff_drafts
 from .errors import DocumentError, StructuredDocumentError
 from .native_workflow import IMAGE_REQUEST, apply_plan, office_base_path, plan_office_edits
 from .office_edit import OfficeEditPlan, OfficeEditError, inspect_office_document
-from .parser import DocumentParseError, parse_conversation_draft, parse_docx
+from .parser import (
+    DocumentParseError, markdown_sections, normalize_markdown_draft, parse_conversation_draft, parse_docx,
+)
 from .renderer import render_docx, safe_docx_filename
 from .restyle import apply_style_plan, style_plan_from_request
 from .reviews import accepted_draft, decision_schema, office_review_changes, structured_changes
 from .schemas import (
     BlockList, ContentBlock, DocumentDraft, DocumentPatch, DocumentSchema, DraftSection, InputField, InputValue,
-    ProfileDefinition, SourceReference, Title, ValidationIssue, ValidationReport,
+    ProfileDefinition, ProfileSection, SourceReference, Title, ValidationIssue, ValidationReport,
     block_text, normalize_anchor, unique_anchor,
 )
 from .validator import validate_docx, validate_draft, validate_requested_length
 from .workflow_support import (
-    as_json, attach_steering, draft_excerpt, input_schema, model_json, model_messages,
+    as_json, attach_steering, draft_excerpt, input_schema, model_json, model_messages, model_text,
     read_attachments, request_input, source_data, valid_values,
 )
 
@@ -66,6 +68,23 @@ _PRINTED_CHAPTER = re.compile(r"^\s*(?:第\s*([一二三四五六七八九十两
 _PRINTED_SUBSECTION = re.compile(r"^\s*(\d+(?:\.\d+)+)\s*[、．.\s]*")
 _PICTURE = re.compile(r"第\s*([一二三四五六七八九十两\d]+)\s*[幅张](?:图片|插图|图)|\b(?:figure|image)\s+(\d+)", re.I)
 _FULL_EDIT = re.compile(r"全文|整[份篇]|所有章节|\b(?:entire|whole)\b", re.I)
+# 文档级修复诉求（表格/标题/排版/渲染）：没有点名具体章节时才把范围回退到整篇
+_DOC_WIDE = re.compile(
+    r"文档|全文|整[份篇]|整体|通篇|所有章节|表格|标题|排版|版式|格式|样式|渲染|显示|页眉|页脚|目录", re.I
+)
+# 只要求修复渲染/结构、没有点名内容改动的诉求：模型改写失败时可交付结构修复结果
+_STRUCTURE_REPAIR = re.compile(
+    r"(?:表格|标题|版式|排版|格式|样式|渲染|显示|页眉|页脚|目录)"
+    r".{0,24}(?:没有|未|不|错|乱|丢失|缺失|异常|正确|修复|调整|修正)"
+    r"|(?:修复|调整|修正|整理).{0,24}(?:表格|标题|版式|排版|格式|样式|渲染|显示)",
+    re.I,
+)
+_CONTENT_EDIT_ASK = re.compile(r"补充|新增|删除|改写|重写|扩写|缩写|数据|数值|内容|文字|章节内容", re.I)
+
+
+def _structure_repair_request(request: str) -> bool:
+    return bool(_STRUCTURE_REPAIR.search(request or "") and not _CONTENT_EDIT_ASK.search(request or ""))
+
 _ENTIRE_SECTION = re.compile(r"整(?:个|体|章|节)|全(?:章|节)|全部(?:正文|内容|重写|替换|重做)")
 _KEEP = re.compile(r"不要|别改|别动|保留原|保持不变|无需改|不用改|do not|unchanged", re.I)
 # 用户在请求中点名的文档标题（《…》）：导出既有稿件时优先作为文档标题，
@@ -105,6 +124,10 @@ class WorkflowState(TypedDict, total=False):
     cursor: int
     rework: int
     previous: dict
+    # 结构归一后的工作底稿：必须声明为图状态，否则 LangGraph 会静默丢弃节点返回值，
+    # edit_draft 只能拿到未归一的 previous（真实故障：表格/标题修复全部失效）。
+    base: dict
+    normalized: bool
     scope: list[str]
     rewrite_section_ids: list[str]
     patch_summary: str
@@ -289,6 +312,24 @@ def _example_missing_fields(state: WorkflowState) -> list[str]:
 
 def _references(state: WorkflowState) -> list[SourceReference]:
     return [SourceReference.model_validate(item["reference"]) for item in state["sources"]]
+
+
+def _section_title_key(value: str) -> str:
+    """章节标题匹配键：忽略编号、标点与空白，供 Markdown 兜底按标题定位。"""
+    text = re.sub(r"^#+\s*", "", str(value or "").strip())
+    text = re.sub(r"^[\d０-９一二三四五六七八九十]+[.、．)）\s]*", "", text)
+    return re.sub(r"[\s：:（）()【】\[\]“”\"'`*_~\-—]+", "", text).casefold()
+
+
+def _match_section(title: str, sections: list[DraftSection]) -> DraftSection | None:
+    key = _section_title_key(title)
+    if not key:
+        return None
+    for section in sections:
+        target = _section_title_key(section.title)
+        if target and (key == target or (len(key) >= 4 and (key in target or target in key))):
+            return section
+    return None
 
 
 def _content_loss_sections(before: DocumentDraft, after: DocumentDraft, scope: set[str],
@@ -775,7 +816,34 @@ class DocumentWorkflow:
             subtitle="演示示例 · 功能与配置以实际产品为准" if _document_context(state).get("example_mode") else "",
             missing_fields=_example_missing_fields(state),
         )
-        return {"draft": _prune_unknown_sources(draft).model_dump(mode="json")}
+        # 模型偶尔把整章 Markdown（## 标题、管道表格）塞进一个段落：
+        # 生成阶段还原表格/列表并去掉标记，避免 Word 中出现字面量语法。
+        # 一次性规范允许把 ## 小节补成真实章节；用户指定规范时不得擅自扩章节。
+        allow_new = state["execution_context"].get("document_profile_id") is None
+        draft = normalize_markdown_draft(draft, allow_new_sections=allow_new)
+        result: dict[str, Any] = {"draft": _prune_unknown_sources(draft).model_dump(mode="json")}
+        if allow_new and state.get("profile"):
+            profile = _profile(state)
+            known = {section.id: section for section in profile.sections}
+            sections = []
+            for index, section in enumerate(sorted(draft.sections, key=lambda item: item.order), 1):
+                existing = known.get(section.id)
+                sections.append(
+                    existing.model_copy(update={"order": index, "title": section.title,
+                                                "level": section.level})
+                    if existing else ProfileSection(id=section.id, title=section.title, order=index,
+                                                    level=section.level, required=False)
+                )
+            present = {section.id for section in draft.sections}
+            # 规范里被模型漏写的章节必须保留，供 validate_draft 报出缺失；
+            # 这里只补充 Markdown 归一新增的小节，不能把规范收缩成实际章节。
+            sections.extend(
+                section.model_copy(update={"order": len(sections) + 1})
+                for section in profile.sections if section.id not in present
+            )
+            if sections != profile.sections:
+                result["profile"] = profile.model_copy(update={"sections": sections}).model_dump(mode="json")
+        return result
 
     async def load_edit(self, state: WorkflowState, config: RunnableConfig) -> dict:
         route = state["execution_context"]
@@ -806,8 +874,15 @@ class DocumentWorkflow:
         parsed = await asyncio.to_thread(parse_docx, path)
         if not parsed.sections:
             raise DocumentError(409, "原文档缺少可定位修改的章节")
-        selected = await self._plan_edit_scope(state, previous, config)
-        return {"previous": previous.model_dump(mode="json"), "scope": selected, "rework": 0, "native_edit": False}
+        # 上一版正文可能把 Markdown 标题/表格误写成段落（用户会看到“表格和标题没有渲染”）：
+        # 编辑前先还原为真实章节和表格，后续按对话要求局部修改即可。
+        base = normalize_markdown_draft(previous, allow_new_sections=state.get("profile") is None)
+        selected = await self._plan_edit_scope(state, base, config)
+        result = {"previous": previous.model_dump(mode="json"), "scope": selected,
+                  "rework": 0, "native_edit": False}
+        if base != previous:
+            result.update(base=base.model_dump(mode="json"), normalized=True)
+        return result
 
     async def _plan_edit_scope(self, state: WorkflowState, previous: DocumentDraft,
                                config: RunnableConfig) -> list[str]:
@@ -835,10 +910,18 @@ class DocumentWorkflow:
             return hints
         valid = {section.id for section in previous.sections}
         selected = [section_id for section_id in dict.fromkeys(plan.section_ids) if section_id in valid]
-        return selected or hints
+        if selected:
+            return selected
+        if hints:
+            return hints
+        if _DOC_WIDE.search(request):
+            # 用户要求修复整篇的表格/标题/排版：默认全篇范围内做结构与内容检查，
+            # 不能再弹“请选择允许修改的章节”表单打断对话。
+            return [section.id for section in previous.sections]
+        return []
 
     async def choose_scope(self, state: WorkflowState, config: RunnableConfig) -> dict:
-        previous = DocumentDraft.model_validate(state["previous"])
+        previous = DocumentDraft.model_validate(state.get("base") or state["previous"])
         selected = request_input(1, "请选择允许修改的章节。", {
             "type": "object", "properties": {"section_ids": {
                 "type": "array", "title": "修改范围", "minItems": 1, "uniqueItems": True,
@@ -849,27 +932,87 @@ class DocumentWorkflow:
         return {"scope": selected["section_ids"]}
 
     async def confirm_scope(self, state: WorkflowState, config: RunnableConfig) -> dict:
-        previous = DocumentDraft.model_validate(state["previous"])
+        previous = DocumentDraft.model_validate(state.get("base") or state["previous"])
         selected = _include_section_tree(previous.sections, state["scope"])
-        request = _requested_changes(state["request"])
-        if (_FULL_EDIT.search(request) or len(selected) > max(1, len(previous.sections) // 2)
-                or re.search(r"删除|清空|移除|\b(?:delete|remove)\b", request, re.I)):
-            titles = "、".join(section.title for section in previous.sections if section.id in selected)
-            prompt = f"修改计划涉及 {len(selected)} 个章节（{titles[:700]}）。确认后按选定范围编写修改并保存为新版本。"
-            request_input(2, prompt, {
-                "type": "object", "properties": {"confirm": {"type": "boolean", "const": True, "title": "确认修改范围"}},
-                "required": ["confirm"], "additionalProperties": False,
-            })
+        # 用户已在对话中明确要求修改；改动差异会在交付前以审阅卡展示。
+        # 这里不再插入“确认修改范围”表单，避免把一次对话修改变成僵硬的流程审批。
         return {"scope": selected}
 
+    async def _markdown_edit(self, state: WorkflowState, config: RunnableConfig,
+                             base: DocumentDraft) -> tuple[DocumentDraft, list[str]] | None:
+        """结构化 patch 反复不符合规范时，用按章节的 Markdown 正文兜底完成修改。
+
+        这是通用通道：模型可以用 Markdown 表达任意新需求（编号、样式、重排、表格），
+        服务端只按标题定位章节并确定性还原段落/列表/表格，不依赖针对具体措辞的规则。
+        """
+        selected = [section for section in base.sections if section.id in state["scope"]]
+        if not selected:
+            return None
+        step = getattr(self.context, "step", None)
+        if step is not None:
+            await step("edit_draft_markdown")
+        reply = await model_text(
+            self.context, config, "edit_draft_markdown",
+            "结构化修改多次未通过校验。请直接用 Markdown 输出需要修改的章节正文："
+            "每个章节以 `## 章节标题` 开始，标题必须与 allowed_sections 的 title 完全一致；"
+            "正文使用普通段落、`- ` 无序列表、`1. ` 有序列表和 Markdown 表格表达；"
+            "只输出确实需要修改的章节，不要输出未修改章节，不要输出文档标题或说明文字；"
+            "未要求删除的原文必须保留，不得用省略或占位符代替。",
+            {"request": state["request"],
+             "allowed_sections": [section.model_dump(mode="json") for section in selected]},
+            progress_label="正在按章节重写修改内容",
+        )
+        sections = list(base.sections)
+        reserved = {block.id for section in sections for block in section.blocks if block.id}
+        prefix = f"edit_{hashlib.sha256(self.run.run_id.encode()).hexdigest()[:16]}_"
+        sequence = 0
+
+        def new_anchor() -> str:
+            nonlocal sequence
+            while True:
+                sequence += 1
+                anchor = f"{prefix}{sequence}"
+                if anchor not in reserved:
+                    reserved.add(anchor)
+                    return anchor
+
+        replaced: list[str] = []
+        parsed = markdown_sections(reply)
+        for title, blocks in parsed:
+            if not blocks:
+                continue
+            target = _match_section(title, selected)
+            if target is None and len(selected) == 1 and len(parsed) == 1:
+                target = selected[0]
+            if target is None or target.id in replaced:
+                continue
+            updated = target.model_copy(deep=True, update={
+                "blocks": [block.model_copy(update={"id": new_anchor()}) for block in blocks]})
+            sections = [updated if item.id == target.id else item for item in sections]
+            replaced.append(target.id)
+        if not replaced:
+            return None
+        draft = DocumentDraft.model_validate({
+            **base.model_dump(exclude={"sections"}),
+            "sections": [section.model_dump() for section in sections],
+        })
+        if _content_loss_sections(base, draft, set(state["scope"]), state["request"]):
+            return None
+        return draft, replaced
+
     async def edit_draft(self, state: WorkflowState, config: RunnableConfig) -> dict:
-        previous = DocumentDraft.model_validate(state["previous"])
-        existing_refs = {source.id for source in previous.sources}
+        source_draft = DocumentDraft.model_validate(state.get("base") or state["previous"])
+        existing_refs = {source.id for source in source_draft.sources}
         extra_refs = [ref.model_copy(update={"id": f"edit_{self.run.run_id[:10]}_{i}"})
                       for i, ref in enumerate(_references(state))]
-        sources = [*previous.sources, *(ref for ref in extra_refs if ref.id not in existing_refs)]
-        base = previous.model_copy(update={"sources": sources})
-        selected = [section for section in previous.sections if section.id in state["scope"]]
+        sources = [*source_draft.sources, *(ref for ref in extra_refs if ref.id not in existing_refs)]
+        base = source_draft.model_copy(update={"sources": sources})
+        selected = [section for section in base.sections if section.id in state["scope"]]
+        if state.get("normalized") and _structure_repair_request(state["request"]):
+            # 纯结构修复（表格/标题/渲染）已由确定性归一完成：不再让模型整篇重写，
+            # 避免大输出被截断或丢内容，直接把归一结果交给审阅与发布。
+            return {"draft": _prune_unknown_sources(base).model_dump(mode="json"),
+                    "patch_summary": "已按原内容修复标题与表格结构", "rewrite_section_ids": []}
         data = {"request": state["request"], "allowed_sections": [
                 section.model_dump(mode="json") for section in selected
             ], "source_references": [source.model_dump(mode="json") for source in sources],
@@ -890,34 +1033,54 @@ class DocumentWorkflow:
             "review_issues 指出占位内容或内容缺失时，必须补全真实内容，不得再次输出占位符。"
             "原文中的字符画、Unicode 框图或 Markdown 文本表必须改写为正式表格或分层有序列表，不保留 ASCII 排版。"
         )
-        for attempt in range(2):
-            patch = await model_json(
-                self.context, config, "edit_draft", instructions, data, DocumentPatch,
-                compact_retry="本次缩小改动篇幅：只修复最关键的 1 至 2 处问题；整节重写时表格不超过 20 行、"
-                              "单元格不超过 60 字；不要重复输出未改动的原文。",
-                stage="生成文档修改时遇到问题", progress_label="正在生成文档修改")
-            rewritten = list(dict.fromkeys(item.section_id for item in patch.operations
-                                            if item.operation == "replace_section"))
-            try:
-                draft = apply_patch(base, patch, allowed_section_ids=set(state["scope"]),
-                                    anchor_namespace=self.run.run_id)
-                loss = _content_loss_sections(base, draft, set(state["scope"]), state["request"])
-                if loss:
-                    message = ("整节重写丢失了大量原有内容（" + "、".join(loss)
-                               + "），本轮未要求精简；请保留原有段落与表格，只修改必要文字，或改用 replace_block")
+        try:
+            for attempt in range(2):
+                patch = await model_json(
+                    self.context, config, "edit_draft", instructions, data, DocumentPatch,
+                    compact_retry="本次缩小改动篇幅：只修复最关键的 1 至 2 处问题；整节重写时表格不超过 20 行、"
+                                  "单元格不超过 60 字；不要重复输出未改动的原文。",
+                    stage="生成文档修改时遇到问题", progress_label="正在生成文档修改")
+                rewritten = list(dict.fromkeys(item.section_id for item in patch.operations
+                                                if item.operation == "replace_section"))
+                try:
+                    draft = apply_patch(base, patch, allowed_section_ids=set(state["scope"]),
+                                        anchor_namespace=self.run.run_id)
+                    loss = _content_loss_sections(base, draft, set(state["scope"]), state["request"])
+                    if loss:
+                        message = ("整节重写丢失了大量原有内容（" + "、".join(loss)
+                                   + "），本轮未要求精简；请保留原有段落与表格，只修改必要文字，或改用 replace_block")
+                        if attempt:
+                            raise DocumentError(422, message)
+                        data["patch_validation_error"] = message
+                        await self.context.step("repair_edit_patch")
+                        continue
+                    return {"draft": _prune_unknown_sources(draft).model_dump(mode="json"),
+                            "patch_summary": patch.summary, "rewrite_section_ids": rewritten}
+                except (DocumentPatchError, ValidationError) as exc:
+                    error = str(exc) if isinstance(exc, DocumentPatchError) else "修改超出了文档结构限制，请缩小改动范围"
                     if attempt:
-                        raise DocumentError(422, message)
-                    data["patch_validation_error"] = message
+                        raise DocumentError(422, error) from None
+                    data["patch_validation_error"] = error
                     await self.context.step("repair_edit_patch")
-                    continue
-                return {"draft": _prune_unknown_sources(draft).model_dump(mode="json"),
-                        "patch_summary": patch.summary, "rewrite_section_ids": rewritten}
-            except (DocumentPatchError, ValidationError) as exc:
-                error = str(exc) if isinstance(exc, DocumentPatchError) else "修改超出了文档结构限制，请缩小改动范围"
-                if attempt:
-                    raise DocumentError(422, error) from None
-                data["patch_validation_error"] = error
-                await self.context.step("repair_edit_patch")
+        except DocumentError as exc:
+            # 标题/表格结构已经由 normalize_markdown_draft 还原；模型改写不达标时直接
+            # 交付结构修复版本，不能让一次无进展的改写把整次对话修改判失败。
+            if state.get("normalized") and _structure_repair_request(state["request"]):
+                return {"draft": _prune_unknown_sources(base).model_dump(mode="json"),
+                        "patch_summary": "已按原内容修复标题与表格结构", "rewrite_section_ids": []}
+            if isinstance(exc, StructuredDocumentError):
+                # 结构化 patch 始终不符合规范时改用 Markdown 章节正文：任意新需求都能
+                # 被表达，避免模型输出形状问题把整次对话修改判失败。
+                fallback = await self._markdown_edit(state, config, base)
+                if fallback is not None:
+                    draft, replaced = fallback
+                    emit = getattr(self.context, "emit", None)
+                    if emit is not None:
+                        await emit("document.edit.fallback", {
+                            "reason": "markdown_sections", "section_ids": replaced})
+                    return {"draft": _prune_unknown_sources(draft).model_dump(mode="json"),
+                            "patch_summary": "已按章节正文应用修改", "rewrite_section_ids": replaced}
+            raise
 
     async def office_edit_draft(self, state: WorkflowState, config: RunnableConfig) -> dict:
         route = state["execution_context"]
@@ -991,7 +1154,13 @@ class DocumentWorkflow:
         if report.passed:
             previous = DocumentDraft.model_validate(state["previous"]) if state.get("previous") else None
             target = [section for section in draft.sections if not previous or section.id in state["scope"]]
-            semantic = await model_json(self.context, config, "review_draft",
+            deterministic_repair = (
+                state["execution_context"]["task_type"] == "document_edit"
+                and state.get("normalized") and _structure_repair_request(state["request"])
+            )
+            # 纯结构修复只重排了原文的章节/表格表达，正文事实未变；不再调用语义评审，
+            # 避免评审模型输出异常把一次确定性的修复判失败。
+            semantic = ReviewResult() if deterministic_repair else await model_json(self.context, config, "review_draft",
                 "检查明确的质量规则、已知资料与正文之间的事实一致性。"
                 "若为编辑，允许沿用原章节事实，检查改动是否引入未被资料支持的新业务主张。"
                 "核对编辑是否完成了用户要求，未要求整体重写时检查原有段落、表格和主题是否被意外覆盖。"
@@ -1084,6 +1253,12 @@ class DocumentWorkflow:
             return {"accepted_ids": accepted}
         draft = accepted_draft(DocumentDraft.model_validate(state["previous"]),
                                DocumentDraft.model_validate(state["draft"]), changes, selected)
+        try:
+            # 采纳结果由多个章节对象拼装而来，必须在发布前确认结构合法（顺序/锚点/层级），
+            # 否则会在渲染阶段抛出无上下文的校验错误，把可修复的审阅结果判成任务失败。
+            draft = DocumentDraft.model_validate(draft.model_dump(mode="json"))
+        except ValidationError as exc:
+            raise DocumentError(422, "所选改动组合未通过文档结构校验，请重新发起修改") from exc
         profile = _profile(state) if state.get("profile") else None
         validation = validate_draft(draft, profile)
         if not validation.passed:

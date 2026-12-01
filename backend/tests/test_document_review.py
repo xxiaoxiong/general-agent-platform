@@ -171,6 +171,52 @@ def test_section_rewrite_never_matches_unrelated_blocks_by_ordinal():
     assert accepted_draft(original, candidate, changes, set()) == original
 
 
+def test_accepted_draft_keeps_newly_added_sections():
+    """结构归一新增的小节被采纳后必须出现在最终文档中（否则表格/标题修复会丢失）。"""
+    original = DocumentDraft(title="报告", sections=[{
+        "id": "chapter", "title": "第一章", "order": 1,
+        "blocks": [{"id": "b1", "type": "paragraph", "text": "原文"}],
+    }])
+    candidate = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [
+            {"id": "chapter", "title": "第一章", "order": 1, "blocks": []},
+            {"id": "md1", "title": "1.1 小节", "order": 2, "level": 2, "blocks": [
+                {"id": "b1", "type": "table", "rows": [["列", "值"], ["a", "b"]]},
+            ]},
+        ],
+    })
+    changes = structured_changes(original, candidate)
+    result = accepted_draft(original, candidate, changes, {item["id"] for item in changes})
+    assert [section.id for section in result.sections] == ["chapter", "md1"]
+    assert result.sections[1].blocks[0].type == "table"
+
+
+def test_accepted_draft_renumbers_sections_after_structure_normalization():
+    """结构归一后新旧稿各有一套 order（1..7 / 1..15），合并结果必须重新编号且能发布。"""
+    from app.services.documents.parser import normalize_markdown_draft
+
+    original = DocumentDraft(title="报告", sections=[
+        {"id": "chapter", "title": "第一章", "order": 1, "blocks": [
+            {"id": "b1", "type": "paragraph", "text": "## 1.1 小节\n\n| 列 | 值 |\n| --- | --- |\n| a | b |"},
+        ]},
+        {"id": "tail", "title": "第二章", "order": 2, "blocks": [
+            {"id": "b1", "type": "paragraph", "text": "第二章正文"},
+        ]},
+    ])
+    normalized = normalize_markdown_draft(original, allow_new_sections=True)
+    changes = structured_changes(original, normalized)
+
+    full = accepted_draft(original, normalized, changes, {item["id"] for item in changes})
+    DocumentDraft.model_validate(full.model_dump(mode="json"))
+    assert [section.order for section in full.sections] == [1, 2, 3]
+
+    partial = accepted_draft(original, normalized, changes, {changes[-1]["id"]})
+    DocumentDraft.model_validate(partial.model_dump(mode="json"))
+    assert [section.order for section in partial.sections] == [1, 2, 3]
+    assert [section.level for section in partial.sections] == [1, 2, 1]
+
+
 def test_removed_anchor_is_not_reused_and_insertions_keep_plan_order():
     original = _draft(("b1", "准备材料"), ("b2", "旧流程"), ("b3", "开始验收"))
     patch = DocumentPatch.model_validate({"operations": [

@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import time
+from pathlib import Path
 from typing import Any, TypeVar
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -183,6 +184,24 @@ async def model_json(context, config: RunnableConfig, operation: str, instructio
     raise StructuredDocumentError(issue, stage=stage)
 
 
+async def model_text(context, config: RunnableConfig, operation: str, instruction: str,
+                     data: dict, *, progress_label: str = "") -> str:
+    """获取自由文本（Markdown）回包，作为结构化输出的通用兜底通道。
+
+    编辑操作的 JSON Schema 对模型约束较强，遇到新需求时模型可能反复返回形状错误的
+    回包；Markdown 能表达任意结构调整，再由 markdown_sections 确定性还原。
+    """
+    messages = model_messages(operation, instruction, data)
+    messages = await attach_steering(context, messages)
+    try:
+        reply = await _invoke_with_progress(context, messages, config, operation, progress_label)
+    except Exception as exc:  # noqa: BLE001 模型网关瞬时错误（超时/限流/5xx）允许一次重试
+        logger.warning("文档模型调用失败 operation=%s: %r", operation, exc)
+        await asyncio.sleep(2)
+        reply = await _invoke_with_progress(context, messages, config, operation, progress_label)
+    return _THINK.sub("", reply.text).strip()
+
+
 def source_data(ref: SourceReference, *, content: str = "", **metadata) -> dict:
     return {"reference": ref.model_dump(mode="json"), "content": content, **metadata}
 
@@ -204,44 +223,100 @@ def verified_attachment(run, ref: dict):
     return path
 
 
+_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
+
+
+def _attachment_source(path, name: str, ref: dict, index: int, total: int,
+                       remaining: int) -> tuple[dict | None, list[str], int]:
+    """把单个附件解析成资料块；图片与非文档格式不进入正文资料。"""
+    try:
+        result = parse_document(path)
+    except DocumentParseError as exc:
+        return None, [f"{name}：{exc}"[:500]], 0
+    limit = min(remaining, max(1800, 48_000 // total))
+    excerpt = result.as_text(limit=limit)
+    warnings = [f"{name}：{warning}"[:500] for warning in result.warnings]
+    if not result.sections or not excerpt:
+        return None, warnings, 0
+    if limit > 0 and len(excerpt) == limit:
+        warnings.append(f"{name}：附件资料按处理上限截取")
+    source = source_data(SourceReference(
+        id=f"attachment_{index}", label=name[:180], kind="attachment", locator=ref["sha256"],
+    ), content=excerpt, styles=result.styles, outline=[
+        {"title": section.title, "level": section.level, "block_types": [
+            block.type for block in section.blocks[:8]
+        ], "table_headers": [
+            [cell[:40] for cell in block.rows[0][:6]] for block in section.blocks[:3]
+            if isinstance(block, TableBlock) and block.header
+        ][:1]} for section in result.sections[:min(20, max(3, 60 // total))]
+    ])
+    return source, warnings, len(excerpt)
+
+
 def _read_attachments(run, refs: list[dict]) -> tuple[list[dict], list[str]]:
     if not refs:
         return [], []
     sources, warnings = [], []
     remaining = 48_000
     for index, ref in enumerate(refs, 1):
+        name = str(ref.get("path") or "").rsplit("/", 1)[-1]
+        if name and Path(name).suffix.casefold() in _IMAGE_SUFFIXES:
+            # 图片附件不进入正文资料；先跳过校验，避免会话图片缺失阻断整次文档编辑
+            continue
         path = verified_attachment(run, ref)
-        if path.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}:
-            continue
-        try:
-            result = parse_document(path)
-        except DocumentParseError as exc:
-            warnings.append(f"{path.name}：{exc}"[:500])
-            continue
-        limit = min(remaining, max(1800, 48_000 // len(refs)))
-        excerpt = result.as_text(limit=limit)
-        remaining -= len(excerpt)
-        warnings.extend(f"{path.name}：{warning}"[:500] for warning in result.warnings)
-        if not result.sections:
-            continue
-        if limit > 0 and len(excerpt) == limit:
-            warnings.append(f"{path.name}：附件资料按处理上限截取")
-        if not excerpt:
-            continue
-        sources.append(source_data(SourceReference(
-            id=f"attachment_{index}", label=path.name[:180], kind="attachment", locator=ref["sha256"],
-        ), content=excerpt, styles=result.styles, outline=[
-            {"title": section.title, "level": section.level, "block_types": [
-                block.type for block in section.blocks[:8]
-            ], "table_headers": [
-                [cell[:40] for cell in block.rows[0][:6]] for block in section.blocks[:3]
-                if isinstance(block, TableBlock) and block.header
-            ][:1]} for section in result.sections[:min(20, max(3, 60 // len(refs)))]
-        ]))
+        source, extra, used = _attachment_source(path, path.name, ref, index, len(refs), remaining)
+        remaining -= used
+        warnings.extend(extra)
+        if source is not None:
+            sources.append(source)
+    return sources, warnings[:40]
+
+
+async def _read_sandbox_attachments(db, session, refs: list[dict]) -> tuple[list[dict], list[str]]:
+    """项目会话的附件在 Sandbox /workspace/uploads：按字节读取后落到临时文件再解析。"""
+    import hashlib
+    from tempfile import TemporaryDirectory
+
+    from app.services.sandbox import session_files
+
+    sources, warnings = [], []
+    remaining = 48_000
+    with TemporaryDirectory(prefix="document-attachments-") as folder:
+        for index, ref in enumerate(refs, 1):
+            name = Path(str(ref.get("path") or "")).name
+            if not name or name in {".", ".."}:
+                continue
+            if Path(name).suffix.casefold() in _IMAGE_SUFFIXES:
+                continue
+            try:
+                raw, _mime = await session_files.read_bytes(db, session, f"uploads/{name}")
+            except Exception:  # noqa: BLE001 Sandbox 不可达按附件缺失处理，不阻断文档任务
+                warnings.append(f"{name}：附件在项目工作区中不可用")
+                continue
+            if len(raw) != int(ref.get("size") or -1) or hashlib.sha256(raw).hexdigest() != ref.get("sha256"):
+                raise DocumentError(409, "附件已变更，请重新上传并发起任务")
+            path = Path(folder) / name
+            path.write_bytes(raw)
+            source, extra, used = _attachment_source(path, name, ref, index, len(refs), remaining)
+            remaining -= used
+            warnings.extend(extra)
+            if source is not None:
+                sources.append(source)
     return sources, warnings[:40]
 
 
 async def read_attachments(run, refs: list[dict]) -> tuple[list[dict], list[str]]:
+    if not refs:
+        return [], []
+    from app.core.database import AsyncSessionLocal
+    from app.models.agent import AgentSession
+    from app.services.sandbox import session_files
+
+    async with AsyncSessionLocal() as db:
+        session = (await db.get(AgentSession, run.session_id)
+                   if getattr(run, "session_id", None) else None)
+        if session is not None and session_files.uses_sandbox(session):
+            return await _read_sandbox_attachments(db, session, refs)
     return await asyncio.to_thread(_read_attachments, run, refs)
 
 

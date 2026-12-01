@@ -29,6 +29,15 @@ def structured_changes(before: DocumentDraft, after: DocumentDraft,
         common = set(old_order) & set(new_order)
         reordered = [key for key in old_order if key in common] != [key for key in new_order if key in common]
         rewrite = section_id in rewritten_sections
+        if section_id not in original:
+            # 结构归一新增的小节：整节作为一条改动展示，避免审阅卡被逐块“添加内容”淹没
+            changes.append({
+                "id": f"change_{len(changes) + 1}", **metadata,
+                "scope": "section", "title": name, "kind": "text", "action": "新增小节",
+                "before": None,
+                "after": "\n\n".join(block_text(block) for block in candidate[section_id].blocks),
+            })
+            continue
         if rewrite or reordered:
             # 内容重写和重排是一个决策。拆开套用会破坏段落、列表和表格之间的语义。
             changes.append({
@@ -59,16 +68,33 @@ def accepted_draft(before: DocumentDraft, after: DocumentDraft, changes: list[di
     for item in changes:
         if item["id"] in accepted:
             selected.setdefault(item["section_id"], set()).add(item.get("block_id"))
+    if changes and all(item["id"] in accepted for item in changes):
+        # 全部采纳：结果就是结构归一后的目标稿。逐节混用旧稿与新稿对象会把两套
+        # 章节顺序（如 1..7 与 1..15）拼在一起，发布校验必然报重复。
+        sections = list(after.sections)
+    else:
+        sections = _merge_sections(before, after, selected)
+    original_refs = {source.id for source in before.sources}
+    used_refs = {source_id for section in sections for block in section.blocks for source_id in block.source_ids}
+    sources = [source for source in after.sources if source.id in original_refs | used_refs]
+    return before.model_copy(update={"sections": sections, "sources": sources})
+
+
+def _merge_sections(before: DocumentDraft, after: DocumentDraft,
+                    selected: dict[str, set[str | None]]) -> list:
     new_sections = {section.id: section for section in after.sections}
-    sections = []
+    computed: dict[str, object] = {}
     for section in before.sections:
         keys = selected.get(section.id)
         if not keys:
-            sections.append(section)
+            computed[section.id] = section
             continue
-        desired = new_sections[section.id]
+        desired = new_sections.get(section.id)
+        if desired is None:
+            computed[section.id] = section
+            continue
         if None in keys:
-            sections.append(desired)
+            computed[section.id] = desired
             continue
         original = {block.id: block for block in section.blocks}
         updated = {block.id: block for block in desired.blocks}
@@ -79,11 +105,23 @@ def accepted_draft(before: DocumentDraft, after: DocumentDraft, changes: list[di
             previous = next((item for item in reversed(list(updated)[:index]) if item in sequence), None)
             sequence.insert(sequence.index(previous) + 1 if previous is not None else 0, key)
         blocks = [updated[key] if key in keys else original[key] for key in sequence]
-        sections.append(section.model_copy(update={"blocks": blocks}))
-    original_refs = {source.id for source in before.sources}
-    used_refs = {source_id for section in sections for block in section.blocks for source_id in block.source_ids}
-    sources = [source for source in after.sources if source.id in original_refs | used_refs]
-    return before.model_copy(update={"sections": sections, "sources": sources})
+        computed[section.id] = section.model_copy(update={"blocks": blocks})
+    # 结构归一/修复可能新增章节：被采纳的新增章节必须随结果一起交付，
+    # 否则用户批准的表格/标题修复会在应用改动时被静默丢掉。
+    for section in after.sections:
+        if section.id not in computed and selected.get(section.id):
+            computed[section.id] = section
+    after_ids = {section.id for section in after.sections}
+    sections = [computed[section.id] for section in after.sections if section.id in computed]
+    sections.extend(computed[section.id] for section in before.sections
+                    if section.id in computed and section.id not in after_ids)
+    # 两个版本的 order 各自编号（旧稿 1..7、归一稿 1..15），合并后必须重排；
+    # 追加的旧章节层级可能跳级，一并压平到前一节 +1。
+    result, level = [], 0
+    for index, section in enumerate(sections):
+        level = min(section.level, level + 1)
+        result.append(section.model_copy(update={"order": index + 1, "level": level}))
+    return result
 
 
 def _image_details(item) -> str:

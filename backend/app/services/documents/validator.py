@@ -75,6 +75,19 @@ def _visible(field: InputField, value, content: str) -> bool:
     return re.sub(r"\s+", "", value) in re.sub(r"\s+", "", content)
 
 
+def _has_child_sections(section, sections) -> bool:
+    """父章节只承载小节时正文可以为空：后续层级更深的章节即为它的子内容。"""
+    ordered = sorted(sections, key=lambda item: item.order)
+    index = next((position for position, item in enumerate(ordered) if item.id == section.id), None)
+    if index is None:
+        return False
+    for item in ordered[index + 1:]:
+        if item.level <= section.level:
+            break
+        return True
+    return False
+
+
 def _validate_profile(draft: DocumentDraft, profile: ProfileDefinition) -> list[ValidationIssue]:
     issues = []
     actual = {section.id: section for section in draft.sections}
@@ -89,7 +102,9 @@ def _validate_profile(draft: DocumentDraft, profile: ProfileDefinition) -> list[
         issues.append(_issue("section_order", "章节顺序与文档规范不一致"))
     for definition in profile.sections:
         section = actual.get(definition.id)
-        if definition.required and (section is None or not any(block_text(block).strip(" |\n") for block in section.blocks)):
+        if definition.required and (section is None or (
+                not any(block_text(block).strip(" |\n") for block in section.blocks)
+                and not _has_child_sections(section, draft.sections))):
             issues.append(_issue("required_section", f"必需章节「{definition.title}」缺少内容", section_id=definition.id))
         if section is None:
             continue

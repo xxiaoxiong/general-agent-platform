@@ -7,10 +7,11 @@ import io
 import re
 import stat
 from collections import Counter
+from itertools import count
 from pathlib import Path, PurePosixPath
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 
-from .schemas import DraftSection, ListBlock, ParagraphBlock, ParsedDocument, TableBlock
+from .schemas import DocumentDraft, DraftSection, ListBlock, ParagraphBlock, ParsedDocument, TableBlock
 
 
 _MAX_FILE_BYTES = 25 * 1024**2
@@ -472,6 +473,312 @@ def _parse_text(path: Path) -> ParsedDocument:
     return content.finish()
 
 
+_MD_HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$")
+_MD_RULE = re.compile(r"^\s{0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$")
+_MD_LIST = re.compile(r"^\s*(?:(\d+)[.)]|[-+*])\s+(.+)$")
+_MD_TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$")
+_MD_TABLE_ROW = re.compile(r"^\s*\|.*$")
+_MD_MARKER = re.compile(
+    r"(?m)^\s{0,3}#{1,6}\s+\S|^\s*\|.*\|\s*$|^\s{0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$"
+    # 纯列表段落（无标题/表格）同样要归一：否则 "1. xxx：+ 子项" 会原样留在正文里
+    r"|^\s{0,3}(?:\d+[.)]|[-+*])\s+\S"
+)
+
+
+def _plain_markdown(value: str) -> str:
+    """去掉行内 Markdown 标记，保留可读正文（表格单元格/标题共用）。"""
+    value = re.sub(r"\[([^\]]+)\]\(#[^)]*\)", r"\1", value)
+    value = re.sub(r"\[([^\]]+)\]\((https?://[^)]*)\)", r"\1 (\2)", value)
+    # 其余链接（如 subagent: 内部引用）只保留标题文本，避免 Markdown 语法残留在 Word 正文
+    value = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", value)
+    value = re.sub(r"(\*\*|__|\x60)(.+?)\1", r"\2", value)
+    return value.strip()
+
+
+def _looks_like_markdown(text: str) -> bool:
+    return bool(_MD_MARKER.search(text or ""))
+
+
+def _markdown_table(lines: list[str], index: int, source_ids: list[str]) -> tuple[TableBlock | None, int]:
+    """把 Markdown 管道表转成真实表格块；不是表格时原样返回索引。"""
+    if index + 1 >= len(lines) or not _MD_TABLE_SEPARATOR.fullmatch(lines[index + 1].strip()):
+        return None, index
+    rows = [[_plain_markdown(cell) for cell in lines[index].strip().strip("|").split("|")]]
+    cursor = index + 2
+    while cursor < len(lines) and _MD_TABLE_ROW.match(lines[cursor]):
+        rows.append([_plain_markdown(cell) for cell in lines[cursor].strip().strip("|").split("|")])
+        cursor += 1
+    rows = [[cell[:2_000] for cell in row[:_MAX_COLUMNS]] for row in rows]
+    width = max(len(row) for row in rows)
+    rows = [row + [""] * (width - len(row)) for row in rows][:_MAX_ROWS]
+    rows = [row for row in rows if any(cell.strip() for cell in row)]
+    if not rows:
+        return None, cursor
+    return TableBlock(rows=rows, header=True, source_ids=list(source_ids)), cursor
+
+
+def _indent_width(line: str) -> int:
+    expanded = line.replace("\t", "    ")
+    return len(expanded) - len(expanded.lstrip(" "))
+
+
+def _lists_from(entries: list[tuple], source_ids: list[str], depth: int = 0) -> list[tuple]:
+    """把带缩进的列表项还原为“小标题 + 子列表”。
+
+    模型常把 ``1. **核心角色**：`` 与其缩进子项写在一起；若逐项拆成独立列表，
+    Word 会给每个列表从 1 重新编号，用户看到的就是“小节序号全是 1”。带子项的
+    编号项提升为章节（调用方转换为标题），其余同缩进同类型项合并成一个列表块。
+    """
+    events: list[tuple] = []
+    index = 0
+    while index < len(entries):
+        indent, ordered, text, number = entries[index]
+        children, cursor = [], index + 1
+        while cursor < len(entries) and entries[cursor][0] > indent:
+            children.append(entries[cursor])
+            cursor += 1
+        if children and ordered and text.rstrip().endswith(("：", ":")):
+            label = f"{number}. {text}" if number else text
+            events.append(("subheading", label, depth))
+            events.extend(_lists_from(children, source_ids, depth + 1))
+            index = cursor
+            continue
+        group = [(ordered, text)]
+        index += 1
+        while index < len(entries):
+            following = entries[index]
+            if following[0] != indent:
+                break
+            if index + 1 < len(entries) and entries[index + 1][0] > indent:
+                break
+            group.append((following[1], following[2]))
+            index += 1
+        buffer, kind = [], None
+        for item_ordered, item_text in group:
+            if kind is not None and item_ordered != kind:
+                events.append(("block", ListBlock(
+                    items=buffer[:150], ordered=kind, source_ids=list(source_ids))))
+                buffer = []
+            kind = item_ordered
+            buffer.append(item_text)
+        buffer = [value for value in buffer if value][:150]
+        if buffer:
+            events.append(("block", ListBlock(
+                items=buffer, ordered=bool(kind), source_ids=list(source_ids))))
+    return events
+
+
+def _markdown_events(text: str, source_ids: list[str]) -> list[tuple]:
+    """把一段混入 Markdown 的正文拆成标题事件与结构化内容块。"""
+    lines = text.splitlines()
+    events: list[tuple] = []
+    paragraph: list[str] = []
+
+    def flush() -> None:
+        value = "\n".join(paragraph).strip()
+        if value:
+            events.append(("block", ParagraphBlock(text=value, source_ids=list(source_ids))))
+        paragraph.clear()
+
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        stripped = line.strip()
+        if not stripped:
+            flush()
+            index += 1
+            continue
+        heading = _MD_HEADING.match(line)
+        if heading:
+            flush()
+            events.append(("heading", len(heading.group(1)), _plain_markdown(heading.group(2))))
+            index += 1
+            continue
+        if _MD_RULE.fullmatch(stripped):
+            flush()
+            index += 1
+            continue
+        if "|" in stripped:
+            table, cursor = _markdown_table(lines, index, source_ids)
+            if table is not None:
+                flush()
+                events.append(("block", table))
+                index = cursor
+                continue
+        item = _MD_LIST.match(line)
+        if item:
+            flush()
+            entries: list[tuple] = []
+            while index < len(lines):
+                following = _MD_LIST.match(lines[index])
+                if not following:
+                    break
+                entries.append((_indent_width(lines[index]), bool(following.group(1)),
+                                _plain_markdown(following.group(2)), following.group(1)))
+                index += 1
+            events.extend(_lists_from(entries, source_ids))
+            continue
+        paragraph.append(_plain_markdown(stripped))
+        index += 1
+    flush()
+    return events
+
+
+def _regroup_list_headings(blocks: list) -> list:
+    """已归一化的列表块还原小标题：``1. 核心角色与职责：`` + 紧随其后的子项列表。"""
+    result: list = []
+    counter = 0
+    for index, block in enumerate(blocks):
+        following = blocks[index + 1] if index + 1 < len(blocks) else None
+        if (isinstance(block, ListBlock) and block.ordered and len(block.items) == 1
+                and block.items[0].rstrip().endswith(("：", ":"))
+                and isinstance(following, ListBlock) and not following.ordered):
+            counter += 1
+            result.append(("subheading", f"{counter}. {block.items[0]}", 0))
+            continue
+        if not isinstance(block, ListBlock):
+            # 普通段落打断编号组：下一组“1./2./3.”小节重新编号
+            counter = 0
+        result.append(block)
+    return result
+
+
+def _events_to_blocks(events: list[tuple], source_ids: list[str] | None = None) -> list:
+    """把 Markdown 解析事件还原成内容块；标题保留为段落，避免正文丢失。"""
+    blocks = []
+    for event in events:
+        if event[0] == "block":
+            blocks.append(event[1])
+            continue
+        text = event[2] if event[0] == "heading" else event[1]
+        text = str(text or "").strip()
+        if text:
+            blocks.append(ParagraphBlock(text=text[:12_000], source_ids=list(source_ids or [])))
+    return blocks
+
+
+def markdown_sections(text: str, source_ids: list[str] | None = None) -> list[tuple[str, list]]:
+    """把模型输出的 Markdown 正文按标题切分为 ``(标题, 内容块)``。
+
+    结构化 patch 反复不符合规范时的通用兜底通道：模型只需按任意新需求写
+    Markdown，服务端再确定性还原为可渲染的段落、列表与表格，不必新增代码规则。
+    """
+    lines = str(text or "").splitlines()
+    levels = [len(match.group(1)) for line in lines if (match := _MD_HEADING.match(line))]
+    level = 2 if 2 in levels else (min(levels) if levels else 0)
+    sections: list[tuple[str, list]] = []
+    title = ""
+    body: list[str] = []
+
+    def flush() -> None:
+        nonlocal body
+        raw = "\n".join(body).strip()
+        blocks = _events_to_blocks(_markdown_events(raw, list(source_ids or [])), source_ids)
+        if title or blocks:
+            sections.append((title, blocks))
+        body = []
+
+    for line in lines:
+        match = _MD_HEADING.match(line)
+        if match and level and len(match.group(1)) == level:
+            flush()
+            title = _plain_markdown(match.group(2)).strip()
+            continue
+        body.append(line)
+    flush()
+    return sections
+
+
+def normalize_markdown_draft(draft: DocumentDraft, *, allow_new_sections: bool = True) -> DocumentDraft:
+    """把误写进段落的 Markdown 标题/表格/列表还原成文档结构。
+
+    模型有时把整章 Markdown 原文塞进一个段落，导致 Word 中出现字面量 ``##`` 和
+    ``| --- |``。生成阶段只允许在章节内部还原表格/列表并去掉标题标记；编辑阶段
+    允许把 ``## 小节`` 提升为真实的二级章节，便于后续按章节修改。
+    """
+    changed = False
+    used_ids = {section.id for section in draft.sections}
+    used_block_ids = {block.id for section in draft.sections for block in section.blocks if block.id}
+    sequence = count(1)
+    block_sequence = count(1)
+
+    def block_anchor() -> str:
+        # 新拆出的内容块必须带唯一锚点：交给 DraftSection 自动分配会与既有 b1/b2 撞号，
+        # 采纳合并时无法区分“原块”和“新块”（真实故障：章节顺序/锚点重复导致发布校验失败）。
+        anchor = f"md_blk{next(block_sequence)}"
+        while anchor in used_block_ids:
+            anchor = f"md_blk{next(block_sequence)}"
+        used_block_ids.add(anchor)
+        return anchor
+
+    expanded = []
+    for original in sorted(draft.sections, key=lambda item: item.order):
+        current = original.model_copy(deep=True, update={"blocks": []})
+        sections = [current]
+        level = original.level
+
+        def promote(title: str, next_level: int, source_ids: list[str]) -> None:
+            """把 Markdown 标题/编号小标题提升为真实小节；不允许新增时降级为段落。"""
+            nonlocal current, level, changed
+            title = str(title or "").strip()
+            if not title or title == current.title.strip():
+                changed = True
+                return
+            if not allow_new_sections or len(expanded) + len(sections) >= 60:
+                current.blocks.append(ParagraphBlock(
+                    id=block_anchor(), text=title[:12_000], source_ids=list(source_ids)))
+                changed = True
+                return
+            next_level = min(3, max(1, next_level), level + 1)
+            anchor = f"md{next(sequence)}"
+            while anchor in used_ids:
+                anchor = f"md{next(sequence)}"
+            used_ids.add(anchor)
+            current = DraftSection(
+                id=anchor, title=title[:180], order=1, level=next_level, blocks=[])
+            level = next_level
+            sections.append(current)
+            changed = True
+
+        for block in _regroup_list_headings(original.blocks):
+            if isinstance(block, tuple):
+                promote(block[1], original.level + 1 + int(block[2] or 0), [])
+                continue
+            if not isinstance(block, ParagraphBlock) or not _looks_like_markdown(block.text):
+                current.blocks.append(block)
+                continue
+            events = _markdown_events(block.text, list(block.source_ids))
+            if not events:
+                changed = True
+                continue
+            base = level
+            for event in events:
+                if event[0] == "heading":
+                    promote(str(event[2] or ""), event[1], block.source_ids)
+                    base = level
+                elif event[0] == "subheading":
+                    # 同一段落里多个编号父项必须同级：层级由列表缩进深度决定，
+                    # 不能跟随上一个 promote 后抬高的 level，否则第二个小标题会掉进下一级。
+                    promote(str(event[1] or ""), base + 1 + int(event[2] or 0), block.source_ids)
+                else:
+                    created = event[1]
+                    if created.id is None:
+                        created.id = block_anchor()
+                    current.blocks.append(created)
+                    changed = True
+        expanded.extend(sections)
+    if not changed:
+        return draft
+    for order, section in enumerate(expanded, 1):
+        section.order = order
+    # 重新校验一次：新生成的内容块没有锚点，DraftSection 会按章节分配唯一 ID；
+    # 不重校验会让同一章节出现多个 id=None 的块，渲染后被解析成重复锚点。
+    return DocumentDraft.model_validate({
+        **draft.model_dump(mode="json"),
+        "sections": [section.model_dump(mode="json") for section in expanded],
+    })
+
+
 def parse_conversation_draft(markdown: str) -> ParsedDocument:
     """把对话中已成形的 Markdown 稿件装入正文、章节、列表和表格。"""
     lines = markdown.splitlines()
@@ -480,12 +787,7 @@ def parse_conversation_draft(markdown: str) -> ParsedDocument:
     table_separator = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$")
 
     def plain(value: str) -> str:
-        value = re.sub(r"\[([^\]]+)\]\(#[^)]*\)", r"\1", value)
-        value = re.sub(r"\[([^\]]+)\]\((https?://[^)]*)\)", r"\1 (\2)", value)
-        # 其余链接（如 subagent: 内部引用）只保留标题文本，避免 Markdown 语法残留在 Word 正文
-        value = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", value)
-        value = re.sub(r"(\*\*|__|\x60)(.+?)\1", r"\2", value)
-        return value.strip()
+        return _plain_markdown(value)
 
     first = next((i for i, line in enumerate(lines) if heading.fullmatch(line.strip())), None)
     if first is None:

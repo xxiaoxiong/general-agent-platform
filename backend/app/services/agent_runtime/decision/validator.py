@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .context import DecisionContext
@@ -21,6 +22,10 @@ GENERAL_INTENTS = frozenset({
 CONTINUATION_VALUES = frozenset({
     "continue_existing", "modify_existing", "resume_existing",
 })
+# 用户消息中出现明确的修改动作：模型把它误判成“只读分析”时仍应进入编辑流程
+_EDIT_REQUEST = re.compile(
+    r"修改|调整|修复|修正|改好|重写|改写|替换|删除|补充|新增|更新|润色|排版|美化|完善|统一"
+)
 _DEFAULT_CLARIFY = "为了更准确地开始，请补充最关键的一点：目标是什么、针对哪份文档、希望交付什么格式？"
 
 
@@ -104,11 +109,22 @@ def validate_decision(
         # 模型明确要生成文档但未填格式：按平台唯一支持的 DOCX 处理
         fmt = "docx"
 
+    # 已有文档 + 明确的修改信号（指代前文/改已有内容）时不能被重新归类为“生成新文档”：
+    # 生成流程会清空文档绑定并再次索要原始 docx，用户看到的是完全不同的工作流。
+    modify_signals = bool(decision.edit_scope) or decision.continuity in CONTINUATION_VALUES
+    edit_requested = bool(_EDIT_REQUEST.search(context.message or ""))
+    if intent == "document_generate" and has_docs and modify_signals and decision.target != "none":
+        notes.append("用户要求修改会话已有文档，按文档编辑处理")
+        intent = "document_edit"
+
     # 1) 明确要求 Word 交付时，一律进入文档流程（只有文档图能产出 DOCX）。
     # 先做格式归一，再判断歧义：用户已点名 Word 时不因缺细节而澄清。
     if fmt == "docx" and intent in GENERAL_INTENTS and intent != "unknown":
         notes.append("交付格式为 Word，进入文档生成流程")
         intent = "document_generate"
+    elif intent == "document_analyze" and has_docs and (modify_signals or edit_requested):
+        notes.append("已有文档的修改诉求，按文档编辑处理")
+        intent = "document_edit"
     elif fmt == "docx" and intent == "document_analyze":
         notes.append("分析任务要求 Word 交付，进入文档生成流程")
         intent = "document_generate"

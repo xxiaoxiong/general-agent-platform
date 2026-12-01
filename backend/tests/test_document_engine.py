@@ -144,6 +144,26 @@ def test_patch_operation_tolerates_common_model_shapes():
     assert block.block is not None and block.blocks is None and block.block_id == "b1"
 
 
+def test_patch_operation_tolerates_single_block_and_alias_shapes():
+    """整节 blocks 写成单个块、近似操作名、列表项写成字符串：按等价语义归一（会话 356 实录）。"""
+    section = PatchOperation.model_validate({
+        "operation": "replace_section", "section_id": "first",
+        "blocks": {"type": "list", "ordered": True, "items": ["任务一", "任务二"]},
+    })
+    assert [block.type for block in section.blocks] == ["list"]
+    assert section.blocks[0].ordered is True
+    alias = PatchOperation.model_validate({
+        "operation": "rewrite_section", "section_id": "first",
+        "blocks": [{"type": "paragraph", "text": "整节正文"}],
+    })
+    assert alias.operation == "replace_section"
+    block = PatchOperation.model_validate({
+        "operation": "update_block", "section_id": "first", "block_id": "b1",
+        "block": {"type": "list", "ordered": True, "items": "任务一\n任务二"},
+    })
+    assert block.operation == "replace_block" and list(block.block.items) == ["任务一", "任务二"]
+
+
 def test_content_blocks_tolerate_common_model_shapes():
     """模型常输出类名式 type、对象单元格/列表项、{cells: [...]} 行：按等价语义归一。
 
@@ -418,6 +438,379 @@ def test_edit_guard_detects_major_content_loss():
     assert _content_loss_sections(before, after, {"chapter2"}, "统一全文术语并修正矛盾")
     assert _content_loss_sections(before, after, {"chapter2"}, "重写第 2 章为对比表") == []
     assert _content_loss_sections(before, after, {"other"}, "统一全文术语") == []
+
+
+def test_normalize_markdown_draft_restores_misplaced_headings_and_tables():
+    """模型把整章 Markdown 塞进一个段落时，标题要变成真实章节、管道表要变成表格。"""
+    from app.services.documents.parser import normalize_markdown_draft
+    from app.services.documents.schemas import ParagraphBlock
+
+    draft = DocumentDraft.model_validate({
+        "title": "调研报告",
+        "sections": [{
+            "id": "chapter5", "title": "第五章：生态现状", "order": 1, "blocks": [{
+                "id": "b1", "type": "paragraph",
+                "text": (
+                    "# 第五章：生态现状\n\n"
+                    "## 5.1 主流框架对比\n\n"
+                    "下表列出主流框架的差异。\n\n"
+                    "| 特性 | Swarm | AutoGen |\n"
+                    "| --- | --- | --- |\n"
+                    "| 控制模式 | 无状态 | 可配置 |\n"
+                    "| 状态管理 | 不保存 | 持久化 |\n\n"
+                    "## 5.2 应用场景\n\n"
+                    "1. 文档处理\n2. 动态编排\n\n"
+                    "---\n\n"
+                    "### 参考文献\n\n"
+                    "1. OpenAI 官方文档"
+                ),
+            }],
+        }],
+    })
+    normalized = normalize_markdown_draft(draft)
+    sections = sorted(normalized.sections, key=lambda item: item.order)
+    assert [section.title for section in sections] == [
+        "第五章：生态现状", "5.1 主流框架对比", "5.2 应用场景", "参考文献",
+    ]
+    assert [section.level for section in sections] == [1, 2, 2, 3]
+    assert not sections[0].blocks
+    table = sections[1].blocks[1]
+    assert table.type == "table"
+    assert table.rows[0] == ["特性", "Swarm", "AutoGen"]
+    assert table.rows[2] == ["状态管理", "不保存", "持久化"]
+    assert sections[2].blocks[0].type == "list"
+    assert sections[2].blocks[0].ordered is True
+    assert sections[3].blocks[0].type == "list"
+    assert all(
+        not (isinstance(block, ParagraphBlock) and "|" in block.text and "---" in block.text)
+        for section in normalized.sections for block in section.blocks
+    )
+
+
+def test_normalize_markdown_draft_without_new_sections_keeps_tables_in_place():
+    """生成阶段规范已固定章节：只在章节内部还原表格与列表，不新增章节。"""
+    from app.services.documents.parser import normalize_markdown_draft
+
+    draft = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [{
+            "id": "s1", "title": "第一章", "order": 1, "blocks": [{
+                "id": "b1", "type": "paragraph",
+                "text": "## 小节标题\n\n| 列 A | 列 B |\n| --- | --- |\n| 1 | 2 |",
+            }],
+        }],
+    })
+    normalized = normalize_markdown_draft(draft, allow_new_sections=False)
+    assert [section.id for section in normalized.sections] == ["s1"]
+    kinds = [block.type for block in normalized.sections[0].blocks]
+    assert kinds == ["paragraph", "table"]
+    assert normalized.sections[0].blocks[0].text == "小节标题"
+    assert normalized.sections[0].blocks[1].rows == [["列 A", "列 B"], ["1", "2"]]
+
+
+def test_normalize_markdown_draft_promotes_numbered_parent_items_to_sections():
+    """``1. 核心角色与职责：`` 与其子项应成为同级小节，不能逐项拆成独立列表（序号全变 1）。"""
+    from app.services.documents.parser import normalize_markdown_draft
+
+    draft = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [{
+            "id": "chapter", "title": "第四章", "order": 1, "blocks": [{
+                "id": "b1", "type": "paragraph",
+                "text": (
+                    "1. **核心角色与职责**：\n"
+                    "   - 人类指挥官：负责整体规划。\n"
+                    "   - 智能体团队：执行子任务。\n\n"
+                    "2. **技术实现与特性**：\n"
+                    "   - 动态任务编排：实时监控。\n"
+                ),
+            }],
+        }],
+    })
+    normalized = normalize_markdown_draft(draft)
+    sections = sorted(normalized.sections, key=lambda item: item.order)
+    assert [section.title for section in sections] == ["第四章", "1. 核心角色与职责：", "2. 技术实现与特性："]
+    assert [section.level for section in sections] == [1, 2, 2]
+    assert sections[1].blocks[0].type == "list"
+    assert sections[1].blocks[0].items[0].startswith("人类指挥官")
+
+
+def test_normalize_markdown_draft_regroups_already_normalized_numbered_lists():
+    """已归一化的单元素有序列表（历史版本）也要重新提升为小节并恢复连续编号。"""
+    from app.services.documents.parser import normalize_markdown_draft
+
+    draft = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [{
+            "id": "chapter", "title": "第四章", "order": 1, "blocks": [
+                {"id": "b1", "type": "list", "ordered": True, "items": ["核心角色与职责："]},
+                {"id": "b2", "type": "list", "ordered": False, "items": ["人类指挥官：负责规划"]},
+                {"id": "b3", "type": "list", "ordered": True, "items": ["技术实现与特性："]},
+                {"id": "b4", "type": "list", "ordered": False, "items": ["动态任务编排：实时监控"]},
+            ],
+        }],
+    })
+    normalized = normalize_markdown_draft(draft)
+    sections = sorted(normalized.sections, key=lambda item: item.order)
+    assert [section.title for section in sections] == ["第四章", "1. 核心角色与职责：", "2. 技术实现与特性："]
+    assert all(section.level == 2 for section in sections[1:])
+    assert sections[1].blocks[0].type == "list"
+
+
+def test_normalize_markdown_draft_handles_pure_list_paragraphs():
+    """没有标题/表格的纯列表段落也要归一，否则 ``1.`` 与 ``-`` 会原样留在正文。"""
+    from app.services.documents.parser import normalize_markdown_draft
+
+    draft = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [{
+            "id": "chapter", "title": "第四章", "order": 1, "blocks": [{
+                "id": "b1", "type": "paragraph",
+                "text": "1. **场景一**：\n   - 子项说明。\n",
+            }],
+        }],
+    })
+    normalized = normalize_markdown_draft(draft)
+    assert any(section.title.startswith("1. 场景一") for section in normalized.sections)
+    assert any(block.type == "list" for section in normalized.sections for block in section.blocks)
+
+
+def test_normalize_markdown_draft_assigns_unique_anchors_to_split_blocks():
+    """拆分出的标题/表格/列表必须自带唯一锚点，不能交给 DraftSection 撞上既有 b1/b2。"""
+    from app.services.documents.parser import normalize_markdown_draft
+
+    draft = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [{
+            "id": "s1", "title": "第一章", "order": 1,
+            "blocks": [
+                {"id": "b1", "type": "paragraph", "text": "## 1.1 小节\n\n| 列 A | 列 B |\n| --- | --- |\n| 1 | 2 |"},
+                {"id": "b2", "type": "paragraph", "text": "原有正文"},
+            ],
+        }],
+    })
+    normalized = normalize_markdown_draft(draft)
+    ids = [block.id for section in normalized.sections for block in section.blocks]
+    assert len(ids) == len(set(ids))
+    assert "b2" in ids
+
+
+@pytest.mark.asyncio
+async def test_structure_repair_publishes_normalized_result_without_model_rewrite(monkeypatch):
+    """纯表格/标题修复已由确定性归一完成：不再让模型整篇重写，避免输出截断或丢内容。"""
+    from types import SimpleNamespace
+
+    from app.services.documents import graphs
+    from app.services.documents.parser import normalize_markdown_draft
+
+    calls = []
+
+    async def fake_model_json(*_args, **_kwargs):
+        calls.append(1)
+        raise AssertionError("结构修复不应调用编辑模型")
+
+    async def step(_name):
+        return None
+
+    async def emit(_event, _data):
+        return None
+
+    monkeypatch.setattr(graphs, "model_json", fake_model_json)
+    workflow = graphs.DocumentWorkflow(SimpleNamespace(
+        run=SimpleNamespace(run_id="run-normalize", user_id=1, agent_id=1, session_id=1),
+        step=step, emit=emit,
+    ))
+    previous = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [{
+            "id": "chapter", "title": "第一章", "order": 1, "blocks": [{
+                "id": "b1", "type": "paragraph",
+                "text": "## 1.1 小节\n\n" + "原有正文内容。" * 120,
+            }],
+        }],
+    })
+    base = normalize_markdown_draft(previous)
+    assert any(section.id == "md1" for section in base.sections)
+    state = {
+        "previous": previous.model_dump(mode="json"),
+        "base": base.model_dump(mode="json"),
+        "normalized": True,
+        "scope": ["md1"],
+        "sources": [],
+        "request": "文档中的表格和标题没有正确渲染，请调整好给到我",
+    }
+    result = await workflow.edit_draft(state, {})
+    sections = {section["id"]: section for section in result["draft"]["sections"]}
+    assert sections["md1"]["blocks"][0]["text"].startswith("原有正文内容")
+    assert "修复标题与表格结构" in result["patch_summary"]
+    assert not calls
+
+
+def test_markdown_sections_restore_blocks_for_edit_fallback():
+    """兜底通道把模型自由写的 Markdown 还原成真实列表与表格（不依赖具体需求措辞）。"""
+    from app.services.documents.parser import markdown_sections
+
+    sections = markdown_sections(
+        "## 任务分工\n\n- 第一项\n- 第二项\n\n"
+        "## 结果\n\n| 指标 | 数值 |\n| --- | --- |\n| 延迟 | 10ms |\n"
+    )
+    assert [title for title, _ in sections] == ["任务分工", "结果"]
+    assert [block.type for block in sections[0][1]] == ["list"]
+    assert sections[0][1][0].ordered is False
+    assert [block.type for block in sections[1][1]] == ["table"]
+    assert sections[1][1][0].rows == [["指标", "数值"], ["延迟", "10ms"]]
+
+
+@pytest.mark.asyncio
+async def test_edit_draft_falls_back_to_markdown_sections(monkeypatch):
+    """结构化 patch 反复不符合规范时，按章节 Markdown 兜底完成修改（会话 356 实录）。
+
+    模型把 replace_section 的 blocks 写成单个对象时曾连续三次校验失败并把整次对话
+    修改判为失败；兜底通道让任意新需求都能以 Markdown 表达后确定性还原。
+    """
+    from types import SimpleNamespace
+
+    from app.services.documents import graphs
+    from app.services.documents.errors import StructuredDocumentError
+
+    async def fake_model_json(*_args, **_kwargs):
+        raise StructuredDocumentError("invalid", stage="生成文档修改时遇到问题")
+
+    async def fake_model_text(*_args, **_kwargs):
+        return ("## 任务分工\n\n1. 调研组负责资料收集\n2. 写作组负责报告撰写\n"
+                "3. 审核组负责事实核验\n")
+
+    async def step(_name):
+        return None
+
+    async def emit(_event, _data):
+        return None
+
+    monkeypatch.setattr(graphs, "model_json", fake_model_json)
+    monkeypatch.setattr(graphs, "model_text", fake_model_text)
+    workflow = graphs.DocumentWorkflow(SimpleNamespace(
+        run=SimpleNamespace(run_id="run-fallback", user_id=1, agent_id=1, session_id=1),
+        step=step, emit=emit,
+    ))
+    previous = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [
+            {"id": "tasks", "title": "任务分工", "order": 1, "blocks": [
+                {"id": "b1", "type": "list", "items": ["调研组", "写作组", "审核组"]},
+            ]},
+            {"id": "other", "title": "其他", "order": 2, "blocks": [
+                {"id": "b2", "type": "paragraph", "text": "保持不变"},
+            ]},
+        ],
+    })
+    result = await workflow.edit_draft({
+        "previous": previous.model_dump(mode="json"),
+        "scope": ["tasks"], "sources": [],
+        "request": "将文档中的无序任务项改成有序任务项",
+    }, {})
+    sections = {section["id"]: section for section in result["draft"]["sections"]}
+    assert sections["tasks"]["blocks"][0]["type"] == "list"
+    assert sections["tasks"]["blocks"][0]["ordered"] is True
+    assert sections["tasks"]["blocks"][0]["items"] == [
+        "调研组负责资料收集", "写作组负责报告撰写", "审核组负责事实核验"]
+    assert sections["other"]["blocks"][0]["text"] == "保持不变"
+    assert result["rewrite_section_ids"] == ["tasks"]
+
+
+def test_patch_operation_ignores_repeated_run_summary():
+    """模型把整单 summary 重复写进每个 operation 时不应整轮校验失败。"""
+    patch = DocumentPatch.model_validate({
+        "summary": "修复结构",
+        "operations": [{
+            "section_id": "s1", "operation": "replace_section", "summary": "修复结构",
+            "blocks": [{"type": "paragraph", "text": "新正文"}],
+        }],
+    })
+    assert patch.operations[0].section_id == "s1"
+
+
+@pytest.mark.asyncio
+async def test_confirm_scope_does_not_interrupt_with_confirmation_form():
+    """对话中已明确要求修改时，不再弹出“确认修改范围”表单。"""
+    from types import SimpleNamespace
+
+    from app.services.documents import graphs
+
+    workflow = graphs.DocumentWorkflow(SimpleNamespace(
+        run=SimpleNamespace(run_id="run-confirm", user_id=1, agent_id=1, session_id=1),
+    ))
+    draft = DocumentDraft.model_validate({
+        "title": "报告",
+        "sections": [
+            {"id": "s1", "title": "第一章", "order": 1, "blocks": [
+                {"type": "paragraph", "text": "原文一"},
+            ]},
+            {"id": "s2", "title": "第二章", "order": 2, "blocks": [
+                {"type": "paragraph", "text": "原文二"},
+            ]},
+        ],
+    })
+    state = {
+        "base": draft.model_dump(mode="json"),
+        "previous": draft.model_dump(mode="json"),
+        "scope": ["s1", "s2"],
+        "request": "把文档里的表格和标题修好",
+    }
+    assert await workflow.confirm_scope(state, {}) == {"scope": ["s1", "s2"]}
+
+
+@pytest.mark.asyncio
+async def test_document_graph_state_keeps_normalized_base():
+    """base/normalized 必须是图状态通道：曾被 LangGraph 丢弃，导致结构修复完全失效。"""
+    from langgraph.graph import END, START, StateGraph
+
+    from app.services.documents import graphs
+
+    graph = StateGraph(graphs.WorkflowState)
+    graph.add_node("seed", lambda _state: {
+        "base": {"title": "归一底稿", "sections": []}, "normalized": True,
+    })
+    graph.add_edge(START, "seed")
+    graph.add_edge("seed", END)
+    state = await graph.compile().ainvoke({})
+    assert state["normalized"] is True
+    assert state["base"]["title"] == "归一底稿"
+
+
+@pytest.mark.asyncio
+async def test_assemble_draft_promotes_markdown_subsections_and_syncs_profile():
+    """一次性规范生成时，## 小节要成为真实章节，且规范同步扩章节供最终校验。"""
+    from types import SimpleNamespace
+
+    from app.services.documents import graphs
+    from app.services.documents.validator import validate_draft
+
+    workflow = graphs.DocumentWorkflow(SimpleNamespace(
+        run=SimpleNamespace(run_id="run-assemble", user_id=1, agent_id=1, session_id=1),
+    ))
+    profile = graphs.ProfileDefinition.model_validate({
+        "document_type": "report", "name": "一次性规范",
+        "sections": [{"id": "chapter", "title": "第一章", "order": 1}],
+    })
+    state = {
+        "execution_context": {"document_profile_id": None, "document_context": {}},
+        "title": "报告", "values": {}, "sources": [],
+        "profile": profile.model_dump(mode="json"),
+        "sections": [{
+            "id": "chapter", "title": "第一章", "order": 1, "level": 1, "blocks": [{
+                "id": "b1", "type": "paragraph",
+                "text": "## 1.1 小节\n\n正文内容\n\n| 列 A | 列 B |\n| --- | --- |\n| 1 | 2 |",
+            }],
+        }],
+    }
+    result = await workflow.assemble_draft(state, {})
+    draft = DocumentDraft.model_validate(result["draft"])
+    assert [section.title for section in draft.sections] == ["第一章", "1.1 小节"]
+    assert draft.sections[0].blocks == []
+    assert draft.sections[1].blocks[-1].type == "table"
+    updated = graphs.ProfileDefinition.model_validate(result["profile"])
+    assert [section.id for section in updated.sections] == ["chapter", "md1"]
+    assert validate_draft(draft, updated).passed
 
 
 def test_undeclared_section_fields_do_not_block_validation():
