@@ -45,6 +45,12 @@ const props = defineProps<{
 const emit = defineEmits<{
   error: [message: string]
   meta: [payload: { url: string; title: string }]
+  /** Agent 可见动作（点击坐标 / 导航 / 上传），仅供控制台叠加光标 */
+  activity: [payload: Record<string, any>]
+  tabs: [payload: { tabs: any[]; active_tab_id: string }]
+  navigated: [payload: { url: string; tab_id: string }]
+  /** 控制权变化（用户点击画面自动接管 / Agent 交还） */
+  control: [payload: Record<string, any>]
 }>()
 
 const stage = ref<HTMLElement | null>(null)
@@ -69,6 +75,8 @@ let resizeObserver: ResizeObserver | undefined
 let resizeTimer: number | undefined
 let moveRaf = 0
 let pendingMove: { x: number; y: number } | null = null
+let wheelRaf = 0
+let pendingWheel = { x: 0, y: 0, deltaX: 0, deltaY: 0 }
 let lastResizeKey = ''
 let drawing = false
 let pendingFrame: ArrayBuffer | null = null
@@ -168,6 +176,20 @@ function handleControl(raw: string) {
     serverViewport = { width, height }
   } else if (message?.type === 'meta') {
     emit('meta', { url: String(message.url || ''), title: String(message.title || '') })
+  } else if (message?.type === 'action') {
+    emit('activity', message)
+  } else if (message?.type === 'tabs' && Array.isArray(message.tabs)) {
+    emit('tabs', {
+      tabs: message.tabs,
+      active_tab_id: String(message.active_tab_id || ''),
+    })
+  } else if (message?.type === 'navigated') {
+    emit('navigated', {
+      url: String(message.url || ''),
+      tab_id: String(message.tab_id || ''),
+    })
+  } else if (message?.type === 'control') {
+    emit('control', message)
   } else if (message?.type === 'error') {
     error.value = String(message.message || '页面异常')
   }
@@ -275,9 +297,21 @@ function onWheel(event: WheelEvent) {
   const point = pointerPoint(event)
   if (!point) return
   event.preventDefault()
-  send({
-    type: 'mouse', action: 'wheel', x: point.x, y: point.y,
-    deltaX: event.deltaX, deltaY: event.deltaY,
+  // 触控板/滚轮事件频率很高：按帧合并后只发一次，避免 CDP 与 WebSocket 堵车
+  pendingWheel.x = point.x
+  pendingWheel.y = point.y
+  pendingWheel.deltaX += event.deltaX
+  pendingWheel.deltaY += event.deltaY
+  if (wheelRaf) return
+  wheelRaf = requestAnimationFrame(() => {
+    wheelRaf = 0
+    const payload = { ...pendingWheel }
+    pendingWheel = { x: 0, y: 0, deltaX: 0, deltaY: 0 }
+    if (!payload.deltaX && !payload.deltaY) return
+    send({
+      type: 'mouse', action: 'wheel', x: payload.x, y: payload.y,
+      deltaX: payload.deltaX, deltaY: payload.deltaY,
+    })
   })
 }
 
@@ -339,10 +373,19 @@ function goForward() {
   send({ type: 'navigate', action: 'forward' })
 }
 
+/** 外部工具栏（Agent Browser Pane）通过自定义事件请求历史导航/刷新 */
+function onExternalNavigate(event: Event) {
+  const action = (event as CustomEvent)?.detail
+  if (action === 'back') goBack()
+  else if (action === 'forward') goForward()
+  else if (action === 'reload') reload()
+}
+
 defineExpose({ reload, goBack, goForward, focusInput })
 
 onMounted(() => {
   connect()
+  window.addEventListener('gap-browser-navigate', onExternalNavigate)
   const stageEl = stage.value
   if (stageEl && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
@@ -355,12 +398,15 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   closedByUs = true
+  window.removeEventListener('gap-browser-navigate', onExternalNavigate)
   cleanupSocket()
   resizeObserver?.disconnect()
   resizeObserver = undefined
   if (resizeTimer) clearTimeout(resizeTimer)
   if (moveRaf) cancelAnimationFrame(moveRaf)
   moveRaf = 0
+  if (wheelRaf) cancelAnimationFrame(wheelRaf)
+  wheelRaf = 0
 })
 
 watch(() => props.wsUrl, () => connect())

@@ -105,6 +105,24 @@ CAPABILITY_PACKS: Dict[str, Capability] = {
             retry_policy="none",
             policy_note="默认关闭，逐项授权并 HITL",
         ),
+        Capability(
+            id="browser_automation", version=1, name="浏览器自动化",
+            description="打开公网网站、读取页面结构、语义化操作、下载与上传文件",
+            tools=(
+                "browser_search", "browser_open", "browser_navigate", "browser_snapshot",
+                "browser_screenshot", "browser_click", "browser_fill", "browser_press",
+                "browser_select", "browser_scroll", "browser_wait", "browser_tabs",
+                "browser_switch_tab", "browser_close_tab", "browser_batch", "browser_upload",
+                "browser_download", "browser_confirm_action", "datetime_now",
+            ),
+            requires_network=True,
+            risk_level="high",
+            retry_policy="none",
+            policy_note=(
+                "默认关闭；只能访问公网 HTTP(S)（Egress Proxy + SSRF 防护），"
+                "高风险动作 HITL，上传/确认需人工审批"
+            ),
+        ),
     )
 }
 

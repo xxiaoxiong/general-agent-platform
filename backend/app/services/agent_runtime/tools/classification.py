@@ -78,6 +78,16 @@ READ_ONLY_TOOLS = frozenset({
     "research_get_state",
     "research_read_source",
     "research_verify_claim",
+    # Browser 只读 / 导航（网络 GET）：无外部业务副作用，可安全重试
+    "browser_search",
+    "browser_open",
+    "browser_navigate",
+    "browser_snapshot",
+    "browser_screenshot",
+    "browser_tabs",
+    "browser_wait",
+    "browser_scroll",
+    "browser_download",
 })
 
 # 平台内部状态写入（研究计划/证据/主张）：不是外部业务副作用，结果未知时

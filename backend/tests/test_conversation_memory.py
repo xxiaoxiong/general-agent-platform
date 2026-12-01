@@ -1,6 +1,7 @@
 """Conversation Memory（历史会话检索 MVP）：索引、检索、ACL、删除一致性与工具。"""
 from __future__ import annotations
 
+import asyncio
 import math
 import uuid
 from types import SimpleNamespace
@@ -986,3 +987,36 @@ async def test_catalog_skips_garbled_title(monkeypatch):
         await db.commit()
         catalog = await ConversationMemoryService(db).catalog(user_id=user.id, limit=10)
         assert [item.session_id for item in catalog] == [normal.id]
+
+
+@pytest.mark.asyncio
+async def test_rerank_timeout_falls_back_without_blocking(monkeypatch):
+    """Reranker 卡住（如离线模型下载）时必须超时降级，不能阻塞历史检索主链路。"""
+    from app.services.conversation_memory import service as memory_service
+    from app.services.conversation_memory.retrieval import HistoryItem, HistoryRetrievalResult
+
+    class _SlowReranker:
+        async def rerank(self, query: str, documents: List[str]) -> List[float]:
+            await asyncio.sleep(0.3)
+            return [1.0 for _ in documents]
+
+    monkeypatch.setattr(memory_service, "_rerank_available", lambda: True)
+    monkeypatch.setattr(memory_service, "_disable_rerank", lambda *args, **kwargs: None)
+    monkeypatch.setattr(settings, "CONVERSATION_MEMORY_RERANK_ENABLED", True)
+    monkeypatch.setattr(settings, "CONVERSATION_MEMORY_RERANK_TIMEOUT", 0.05)
+    monkeypatch.setattr(
+        "app.services.knowledge.embedding.get_reranker", lambda: _SlowReranker(),
+    )
+    item = HistoryItem(
+        entry_id=1, session_id=2, user_id=3, project_id=None,
+        entry_type="turn", role="user", message_ids=["m1"],
+        content="历史片段", created_at=None, score=0.5,
+    )
+    result = HistoryRetrievalResult(retrieval_id="r1", query="q", scope="user", items=[item])
+    notes: List[str] = []
+    started = asyncio.get_running_loop().time()
+    out = await memory_service._rerank_result(result, query="q", notes=notes)
+    elapsed = asyncio.get_running_loop().time() - started
+    assert out.reranked is False
+    assert any("超时" in note for note in notes), notes
+    assert elapsed < 0.25

@@ -99,6 +99,16 @@ async def attach_steering(context, messages: list) -> list:
     return [*messages, HumanMessage(content="\n\n".join(parts))]
 
 
+def _drop_extra_fields(payload: Any, response_type: type[BaseModel]) -> Any:
+    """模型偶尔会附带 request_id 等元数据字段：只保留 Schema 字段，避免无谓重试。"""
+    if not isinstance(payload, dict):
+        return payload
+    fields = getattr(response_type, "model_fields", None) or {}
+    if not fields:
+        return payload
+    return {key: value for key, value in payload.items() if key in fields}
+
+
 async def model_json(context, config: RunnableConfig, operation: str, instruction: str,
                      data: dict, response_type: type[S], *, images: list[dict] | None = None,
                      compact_retry: str = "", stage: str = "", progress_label: str = "") -> S:
@@ -150,7 +160,9 @@ async def model_json(context, config: RunnableConfig, operation: str, instructio
             tail = raw[end:].strip()
             if "{" in tail or "}" in tail:
                 raise ValueError("multiple_objects")
-            validated = response_type.model_validate(payload)
+            validated = response_type.model_validate(
+                _drop_extra_fields(payload, response_type)
+            )
             # 命中输出上限时即使 JSON 恰好可解析，正文也可能在句中被截断：
             # 用压缩提示再生成一次，避免残缺章节进入审阅与返工
             if issue == "truncated" and attempt < (3 if compact_retry else 2) - 1:

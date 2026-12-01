@@ -322,6 +322,31 @@ class StreamMixin:
             if agent_config is None:
                 agent_config = await self._load_agent_config(run.agent_id)
             agent_config = dict(agent_config)
+            # Browser Automation：能力包 / 显式开关 / 用户本轮明确要求开启；
+            # 服务未配置时降级为不可用并明确提示，不注入浏览器工具
+            if "browser_automation" in (agent_config.get("capability_ids") or []):
+                agent_config.setdefault("browser_enabled", True)
+            if messages:
+                from app.services.browser.policy import browser_required, looks_like_browser_task
+
+                last_user_text = _last_user_input(messages)
+                # 用户明确要求“用内置浏览器完成本轮任务”：记录强约束，
+                # 后续工具面会收窄掉 web_search / fetch_webpage 等替代工具。
+                if browser_required(last_user_text):
+                    agent_config["_browser_required"] = True
+                    agent_config["_browser_task_hint"] = True
+                    if agent_config.get("browser_enabled") is None:
+                        agent_config["browser_enabled"] = True
+                if agent_config.get("browser_enabled") is None and looks_like_browser_task(last_user_text):
+                    agent_config["browser_enabled"] = True
+                    # 前端据此在任务开始时自动打开浏览器面板（仅意图提示，不授予权限）
+                    agent_config["_browser_task_hint"] = True
+            if agent_config.get("browser_enabled"):
+                from app.services.browser.browser_client import browser_available
+
+                if not settings.BROWSER_AGENT_ENABLED or not browser_available():
+                    agent_config["browser_enabled"] = False
+                    agent_config["_browser_unavailable"] = True
             # 历史会话检索工具面：仅真实执行上下文开启（纯配置解析不隐式扩面）
             agent_config.setdefault(
                 "history_tools_enabled", bool(getattr(settings, "CONVERSATION_MEMORY_ENABLED", True))
@@ -549,11 +574,47 @@ class StreamMixin:
                 run_timeout = settings.AGENT_RUN_TIMEOUT
                 if run_timeout > 0:
                     run_timeout = max(run_timeout, float(_budget_cfg.get("run_timeout_seconds", 0) or 0))
+                max_tool_calls = int(_budget_cfg.get(
+                    "max_tool_calls", settings.AGENT_MAX_TOOL_CALLS))
+                max_steps = int(_budget_cfg.get("max_steps", settings.AGENT_MAX_STEPS))
+                if is_document_run and run_timeout <= 0:
+                    # 文档任务不套浏览器 240 秒总时限；仅在未显式配置 AGENT_RUN_TIMEOUT
+                    # 时补一个文档安全上限，避免文档/分析模型无界运行。
+                    doc_timeout = float(
+                        getattr(settings, "AGENT_DOCUMENT_RUN_TIMEOUT", 900.0) or 0.0
+                    )
+                    if doc_timeout > 0:
+                        run_timeout = doc_timeout
+                if agent_config.get("_browser_required"):
+                    # 浏览器工具总量单独限流：文档任务不限制总时长，但研究/分析步骤
+                    # 不能无限 browser_search/browser_open（此前 11 分钟仍未收口）。
+                    agent_config["_browser_tool_call_limit"] = max(
+                        0, int(settings.BROWSER_TASK_MAX_TOOL_CALLS)
+                    )
+                if (
+                    agent_config.get("_browser_required")
+                    and not is_document_run
+                    and not agent_config.get("_deliverable")
+                ):
+                    # 纯浏览器检索任务才套用较小的浏览器预算：防止在搜索结果/工作区之间
+                    # 无限探索。文档/文件交付任务以文档生成时长为准，不能被 240 秒
+                    # 浏览器预算提前打断（用户明确要求“浏览器调研 + Word 交付”时尤其如此）。
+                    agent_config["_browser_budget_applied"] = True
+                    # 0 表示不限制，这里收紧为显式上限；达到后按预算暂停并保留已完成结果。
+                    max_tool_calls = (
+                        int(settings.BROWSER_TASK_MAX_TOOL_CALLS)
+                        if max_tool_calls <= 0
+                        else min(max_tool_calls, int(settings.BROWSER_TASK_MAX_TOOL_CALLS))
+                    )
+                    max_steps = (
+                        int(settings.BROWSER_TASK_MAX_STEPS)
+                        if max_steps <= 0
+                        else min(max_steps, int(settings.BROWSER_TASK_MAX_STEPS))
+                    )
+                    run_timeout = float(settings.BROWSER_TASK_MAX_SECONDS)
                 budget = ExecutionBudget(
-                    max_steps=_budget_cfg.get(
-                        "max_steps", settings.AGENT_MAX_STEPS),
-                    max_tool_calls=_budget_cfg.get(
-                        "max_tool_calls", settings.AGENT_MAX_TOOL_CALLS),
+                    max_steps=max_steps,
+                    max_tool_calls=max_tool_calls,
                     max_model_calls=_budget_cfg.get(
                         "max_model_calls", settings.AGENT_MAX_MODEL_CALLS),
                     max_tokens_budget=_budget_cfg.get("max_tokens_budget"),
@@ -731,6 +792,13 @@ class StreamMixin:
                 for _name in SANDBOX_HITL_TOOLS:
                     if _name in policy.allowed_tools:
                         policy.hitl_tools.add(_name)
+            # Browser 高风险动作（上传 / 确认执行）进入 HITL 审批面
+            if agent_config.get("browser_enabled"):
+                from app.services.tools.browser_tools import BROWSER_HITL_TOOLS
+
+                for _name in BROWSER_HITL_TOOLS:
+                    if _name in policy.allowed_tools:
+                        policy.hitl_tools.add(_name)
 
             # 工具 db 会话：独立 session，避免污染请求生命周期
             async with AsyncSessionLocal() as tool_db:
@@ -876,6 +944,12 @@ class StreamMixin:
                         route["completion_resume"] = True
                     route["attachment_count"] = len(execution_context.get("attachment_refs") or [])
                     route["goal_mode"] = ctx.goal_mode
+                    route["browser_enabled"] = bool(agent_config.get("browser_enabled"))
+                    route["browser_task"] = bool(
+                        agent_config.get("browser_enabled")
+                        and agent_config.get("_browser_task_hint")
+                    )
+                    route["browser_required"] = bool(agent_config.get("_browser_required"))
                     if ctx.goal_contract:
                         route["goal_id"] = ctx.goal_contract.get("goal_id")
                         route["goal_revision"] = ctx.goal_contract.get("revision")

@@ -37,9 +37,19 @@ def _deliverable_is_file(value: str) -> bool:
 
 
 def _artifact_matches(artifact: WorkArtifactRef, deliverable: str) -> bool:
-    name = (artifact.name or artifact.path).casefold()
+    name = (artifact.name or "").casefold()
+    path = (artifact.path or "").casefold()
     target = deliverable.casefold().strip()
-    return target in name or name.endswith(target) or artifact.path.casefold().endswith(target)
+    if not target:
+        return False
+    if target in name or target in path:
+        return True
+    if path.startswith(("document:", "project:")):
+        # 平台文档/工程产物名通常不带扩展名（如 document:24:1 + 标题）：
+        # 按标题主干匹配 .docx/.pdf 等声明交付物，不能误判为缺失。
+        stem = PurePosixPath(target.replace(" ", "_")).stem.casefold()
+        return bool(stem) and (stem in name or stem in path)
+    return name.endswith(target) or path.endswith(target)
 
 
 def _verification_detail(step, verification: WorkVerificationResult) -> str:

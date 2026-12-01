@@ -18,15 +18,16 @@ from app.services.assistant.capability import (
 
 
 class TestCatalog:
-    def test_seven_packs_registered(self):
+    def test_eight_packs_registered(self):
         assert set(CAPABILITY_PACKS) == {
             "general", "web_research", "doc_processing",
             "data_analysis", "knowledge", "coding", "business_automation",
+            "browser_automation",
         }
 
     def test_list_capabilities_fields(self):
         items = list_capabilities()
-        assert len(items) == 7
+        assert len(items) == 8
         for item in items:
             for key in ("id", "version", "name", "description", "risk_level",
                         "default_enabled", "requires_hitl", "required_resources",
@@ -153,3 +154,43 @@ class TestRuntimeIntegration:
             "tools": [{"name": "web_search", "enabled": False}], "web_enabled": True,
         })
         assert "web_search" not in [s["name"] for s in specs]
+
+    def test_browser_required_narrows_web_search_substitutes(self):
+        """用户明确要求内置浏览器时：保留 browser_search，收窄 web_search/fetch_webpage。"""
+        from app.services.agent_runtime.service import AgentRuntimeService
+
+        specs = AgentRuntimeService._resolve_tool_specs(None, {
+            "browser_enabled": True,
+            "_browser_required": True,
+            "tools": ["web_search", "fetch_webpage", "calculator"],
+            "web_enabled": True,
+        })
+        names = [s["name"] for s in specs]
+        assert "browser_search" in names
+        assert "web_search" not in names
+        assert "fetch_webpage" not in names
+        assert "calculator" in names
+
+    def test_browser_required_pure_research_drops_sandbox_exec_tools(self):
+        """纯浏览器检索不暴露沙箱执行：防止模型读项目旧报告并复用旧来源。"""
+        from app.services.agent_runtime.service import AgentRuntimeService
+
+        base = {
+            "browser_enabled": True,
+            "_browser_required": True,
+            "sandbox_enabled": True,
+            "tools": [],
+            "web_enabled": True,
+        }
+        names = [s["name"] for s in AgentRuntimeService._resolve_tool_specs(None, base)]
+        assert "browser_search" in names
+        assert "execute_command" not in names
+        assert "start_service" not in names
+
+        # 用户明确要求文件交付时保留沙箱能力
+        deliverable = {**base, "_deliverable": {"format": "md"}}
+        names = [
+            s["name"]
+            for s in AgentRuntimeService._resolve_tool_specs(None, deliverable)
+        ]
+        assert "execute_command" in names

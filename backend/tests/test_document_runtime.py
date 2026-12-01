@@ -249,6 +249,8 @@ async def test_failed_document_continues_from_saved_chapter_in_same_run(platform
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "AGENT_RUN_TIMEOUT", 300.0)
+    # 本用例验证通用 Run 超时/重试语义；关闭文档专用安全上限，避免干扰断言。
+    monkeypatch.setattr(settings, "AGENT_DOCUMENT_RUN_TIMEOUT", 0.0)
     client, new_service, user, sessions = platform
     calls = {"saved": 0, "failed": 0}
 

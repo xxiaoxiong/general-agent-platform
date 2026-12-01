@@ -36,3 +36,7 @@ os.environ.setdefault("CONVERSATION_MEMORY_INDEX_ENABLED", "false")
 # 需要 Langfuse 行为的测试自行 monkeypatch settings（见 test_observability_langfuse）
 os.environ.setdefault("LANGFUSE_PUBLIC_KEY", "")
 os.environ.setdefault("LANGFUSE_SECRET_KEY", "")
+# Browser Automation 默认关闭：避免真实 .env 中的 BROWSER_SERVICE_TOKEN 让所有测试
+# 会话自动装配 browser_* 工具（浏览器相关用例自行 monkeypatch 开启）
+os.environ.setdefault("BROWSER_AGENT_ENABLED", "false")
+os.environ.setdefault("BROWSER_SERVICE_TOKEN", "")

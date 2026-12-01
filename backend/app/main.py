@@ -23,6 +23,7 @@ from app.api.document import documents as document_api
 from app.api.workspace import artifacts, workspace
 from app.api.sandbox import internal_router as sandbox_internal_router
 from app.api.sandbox import router as sandbox_router
+from app.api.browser import router as browser_router
 from app.api.ops import admin, evaluation, evolution, mcp, skills
 from app.services.audit.capture import install_audit_capture
 from app.services.audit.http import AuditHTTPMiddleware
@@ -302,6 +303,7 @@ app.include_router(skills.router, prefix=API_V2_PREFIX)
 app.include_router(mcp.router, prefix=API_V2_PREFIX)
 # Workspace Sandbox 用户侧 API（/api/v2/projects、/api/v2/workspaces）
 app.include_router(sandbox_router, prefix=API_V2_PREFIX)
+app.include_router(browser_router, prefix=API_V2_PREFIX)
 # Sandbox Runner 内部 API（服务令牌认证，不走用户鉴权）
 app.include_router(sandbox_internal_router)
 

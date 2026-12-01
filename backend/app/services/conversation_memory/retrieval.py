@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -272,11 +273,16 @@ class ConversationMemoryService:
         if items and bool(getattr(settings, "CONVERSATION_MEMORY_RERANK_ENABLED", True)):
             t0 = time.monotonic()
             try:
-                scores = await get_reranker().rerank(query, [item.content for item in items])
+                scores = await asyncio.wait_for(
+                    get_reranker().rerank(query, [item.content for item in items]),
+                    timeout=float(settings.CONVERSATION_MEMORY_RERANK_TIMEOUT),
+                )
                 for item, score in zip(items, scores):
                     item.rerank_score = float(score)
                 items.sort(key=lambda item: item.rerank_score or 0.0, reverse=True)
                 reranked = True
+            except asyncio.TimeoutError:
+                notes.append("Reranker 超时，保留融合排序")
             except EmbeddingError as exc:
                 notes.append(f"Reranker 不可用，保留融合排序：{exc}")
             except Exception as exc:  # noqa: BLE001

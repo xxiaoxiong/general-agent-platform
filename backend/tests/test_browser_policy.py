@@ -1,0 +1,198 @@
+"""Browser URL / 网络安全策略（SSRF / Scheme / 端口 / 内网授权）。"""
+from __future__ import annotations
+
+import socket
+
+import pytest
+
+from app.services.browser.policy import (
+    BrowserPolicyError, BrowserUrlPolicy, check_preview_url, is_dangerous_action_text,
+    browser_required,
+    looks_like_browser_task,
+)
+
+
+def _policy(**kwargs) -> BrowserUrlPolicy:
+    return BrowserUrlPolicy(
+        allowed_domains=kwargs.get("allowed_domains"),
+        blocked_domains=kwargs.get("blocked_domains"),
+        allowed_ports=kwargs.get("allowed_ports"),
+        internal_allowlist=kwargs.get("internal_allowlist"),
+    )
+
+
+@pytest.mark.parametrize("url", [
+    "file:///etc/passwd",
+    "chrome://settings",
+    "devtools://devtools/bundled/inspector.html",
+    "ftp://example.com/file.txt",
+    "javascript:alert(1)",
+    "data:text/html,hello",
+])
+def test_non_http_schemes_are_rejected(url):
+    with pytest.raises(BrowserPolicyError):
+        _policy().check_static(url)
+
+
+@pytest.mark.parametrize("url", [
+    "https://user:pass@example.com/login",
+    "https://example.com@127.0.0.1/",
+])
+def test_userinfo_is_rejected(url):
+    with pytest.raises(BrowserPolicyError):
+        _policy().check_static(url)
+
+
+@pytest.mark.parametrize("url", [
+    "http://127.0.0.1/admin",
+    "http://localhost:8080/",
+    "http://[::1]/",
+    "http://169.254.169.254/latest/meta-data/",
+    "http://10.0.0.8/",
+    "http://192.168.1.4/",
+    "http://172.16.0.9/",
+    "http://[fc00::1]/",
+    "http://[fe80::1]/",
+    "http://mysql:3306/",
+    "http://backend:8000/",
+    "http://preview-proxy:8081/",
+    "http://metadata.google.internal/computeMetadata/v1/",
+    "http://service.internal/",
+    "http://intranet/",
+])
+def test_internal_targets_are_rejected(url):
+    with pytest.raises(BrowserPolicyError):
+        _policy().check_static(url)
+
+
+def test_public_url_is_allowed():
+    _policy().check_static("https://example.com/docs?q=1")
+
+
+def test_allowed_domains_enforced():
+    policy = _policy(allowed_domains=["example.com"])
+    policy.check_static("https://docs.example.com/a")
+    with pytest.raises(BrowserPolicyError):
+        policy.check_static("https://example.org/a")
+
+
+def test_blocked_domains_take_priority():
+    policy = _policy(blocked_domains=["evil.com"])
+    with pytest.raises(BrowserPolicyError):
+        policy.check_static("https://sub.evil.com/path")
+
+
+def test_port_allowlist():
+    policy = _policy(allowed_ports={443})
+    policy.check_static("https://example.com/a")
+    with pytest.raises(BrowserPolicyError):
+        policy.check_static("https://example.com:8443/a")
+
+
+def test_internal_allowlist_is_exact_and_port_scoped():
+    policy = _policy(internal_allowlist=["intranet.local:8443"], allowed_ports={443})
+    policy.check_static("https://intranet.local:8443/")
+    with pytest.raises(BrowserPolicyError):
+        policy.check_static("https://intranet.local:9443/")
+    with pytest.raises(BrowserPolicyError):
+        policy.check_static("https://other.local:8443/")
+
+
+@pytest.mark.asyncio
+async def test_dns_rebinding_to_private_ip_is_rejected(monkeypatch):
+    def _fake_getaddrinfo(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.9", port or 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_getaddrinfo)
+    with pytest.raises(BrowserPolicyError) as exc:
+        await _policy().check_navigation("https://rebind.example.com/a")
+    assert "私网" in str(exc.value) or "内网" in str(exc.value)
+
+
+@pytest.mark.asyncio
+async def test_dns_failure_is_rejected(monkeypatch):
+    def _fake_getaddrinfo(*args, **kwargs):
+        raise socket.gaierror("no such host")
+
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_getaddrinfo)
+    with pytest.raises(BrowserPolicyError):
+        await _policy().check_navigation("https://missing.example.com/")
+
+
+@pytest.mark.asyncio
+async def test_public_dns_result_is_allowed(monkeypatch):
+    def _fake_getaddrinfo(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port or 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_getaddrinfo)
+    await _policy().check_navigation("https://example.com/")
+
+
+def test_preview_url_only_allows_preview_domain_and_port():
+    check_preview_url("http://tok123.preview.internal:8081/", domain="preview.internal", port=8081)
+    with pytest.raises(BrowserPolicyError):
+        check_preview_url("https://example.com/", domain="preview.internal", port=8081)
+    with pytest.raises(BrowserPolicyError):
+        check_preview_url("http://tok.preview.internal:9999/", domain="preview.internal", port=8081)
+
+
+@pytest.mark.parametrize("text", ["删除账号", "立即支付", "发送邮件", "Submit order", "Publish post"])
+def test_dangerous_action_text(text):
+    assert is_dangerous_action_text(text)
+
+
+@pytest.mark.parametrize("text", ["上一页", "查看详情", "搜索", "Next page", "Sign in"])
+def test_safe_action_text(text):
+    assert not is_dangerous_action_text(text)
+
+
+@pytest.mark.parametrize("text", [
+    "帮我打开这个网站 https://example.com 看看价格",
+    "登录网站后帮我填写表单",
+    "点击按钮下载文件",
+    "open the website and fill the form",
+    # 直链 / 裸域名 + 交互动作（用户最常见表达）
+    "打开 https://example.com 看看标题",
+    "访问 example.com",
+    "去 github.com 登录",
+    "检查 https://example.com/path 的页面内容",
+    # 只可能发生在网页的操作
+    "帮我下单",
+    "帮我订一张明天的火车票",
+    "蹲一下这个商品，降价就抢购",
+])
+def test_browser_task_detection_positive(text):
+    assert looks_like_browser_task(text)
+
+
+@pytest.mark.parametrize("text", [
+    "帮我总结一下这段文字",
+    "写一个 Python 函数",
+    "把这份 Word 转成 PDF",
+    # 只贴链接但要求总结/转换：交给网页抓取或文档工具，不自动装配浏览器
+    "总结 https://example.com 的核心观点",
+    "把这个链接 https://example.com 转成 Markdown",
+    "发送邮件给张三",
+])
+def test_browser_task_detection_negative(text):
+    assert not looks_like_browser_task(text)
+
+
+@pytest.mark.parametrize("text", [
+    "帮我用内置浏览器查一下 agent swarm",
+    "给我在浏览器中查查 agent swarm 相关资料",
+    "我是说在内置浏览器中查找",
+    "打开浏览器搜索一下",
+    "use the browser to search agent swarm",
+])
+def test_browser_required_positive(text):
+    assert browser_required(text)
+
+
+@pytest.mark.parametrize("text", [
+    "帮我搜索 agent swarm 相关资料",
+    "总结一下这段文字",
+    "浏览器自动化能力怎么配置",
+])
+def test_browser_required_negative(text):
+    assert not browser_required(text)

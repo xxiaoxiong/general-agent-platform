@@ -196,22 +196,44 @@ class CrossEncoderReranker:
         self.model = settings.KNOWLEDGE_RERANKER_MODEL
         self._engine = None
         self._lock = threading.Lock()
+        self._load_failed = False
 
     def _get_engine(self):
         if self._engine is not None:
             return self._engine
+        if self._load_failed:
+            raise EmbeddingError(
+                "Reranker 模型不可用（本进程已停止重试；请预置模型或关闭 Reranker）",
+                retryable=False,
+            )
         with self._lock:
             if self._engine is not None:
                 return self._engine
+            if self._load_failed:
+                raise EmbeddingError(
+                    "Reranker 模型不可用（本进程已停止重试；请预置模型或关闭 Reranker）",
+                    retryable=False,
+                )
             try:
                 from fastembed.rerank.cross_encoder import TextCrossEncoder
             except Exception as exc:  # noqa: BLE001
+                self._load_failed = True
                 raise EmbeddingError(
                     "Reranker 需要 fastembed（TextCrossEncoder），当前不可用", retryable=False
                 ) from exc
+            cache_dir = (settings.KNOWLEDGE_EMBEDDING_CACHE_DIR or "").strip()
+            kwargs = {
+                "local_files_only": bool(
+                    getattr(settings, "KNOWLEDGE_RERANKER_LOCAL_FILES_ONLY", True)
+                ),
+            }
+            if cache_dir:
+                kwargs["cache_dir"] = cache_dir
             try:
-                self._engine = TextCrossEncoder(model_name=self.model)
+                self._engine = TextCrossEncoder(model_name=self.model, **kwargs)
             except Exception as exc:  # noqa: BLE001
+                # 模型缺失 / 离线时不要在下一次请求里重复下载重试（一次可达数十秒）
+                self._load_failed = True
                 raise EmbeddingError(f"加载 Reranker 模型失败：{exc}") from exc
         return self._engine
 

@@ -299,6 +299,8 @@ async def execute_web_search(params: dict) -> Any:
     query       = params.get("query", "")
     max_results = min(int(params.get("max_results", 5)), 10)
     engine      = params.get("engine", "auto").lower()
+    # 内部调用（browser_search）只需要结果 URL，不需要预先抓取正文
+    enhance     = bool(params.get("_enhance", True))
     time_range  = (params.get("time_range") or "all").lower()
     if time_range not in ("all", "day", "week", "month", "year"):
         time_range = "all"
@@ -442,10 +444,11 @@ async def execute_web_search(params: dict) -> Any:
         # ★ 搜索成功后自动拓展：拨取前 N 条结果的页面正文
         if found_results:
             found_results = _dedup_results(found_results, max_results)
-            try:
-                found_results = await _enhance_results_with_content(client, found_results)
-            except Exception:
-                pass  # 内容拓展失败不影响主流程
+            if enhance:
+                try:
+                    found_results = await _enhance_results_with_content(client, found_results)
+                except Exception:
+                    pass  # 内容拓展失败不影响主流程
             # 文本契约保持不变；结构化来源走 metadata 旁路（SSE 事件/前端引用卡片）
             return ToolResult.succeeded(
                 _format_search_results(

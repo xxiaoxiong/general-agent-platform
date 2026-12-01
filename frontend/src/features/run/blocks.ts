@@ -191,6 +191,12 @@ export interface RunStreamMessage {
   goalMode?: boolean
   /** 团队协作运行（执行中补充暂不支持） */
   teamMode?: boolean
+  /** 本轮是浏览器任务（服务端意图识别 / 显式开启），用于自动展示浏览器面板 */
+  browserMode?: boolean
+  /** 历史消息的事件回放（不代表正在执行） */
+  replay?: boolean
+  /** 页面刷新后恢复的进行中 Run（历史回放但仍是实时任务） */
+  liveReconnect?: boolean
 }
 
 export function executionPause(message: RunStreamMessage) {
@@ -215,6 +221,11 @@ export function executionPause(message: RunStreamMessage) {
       : reason + (canContinue ? '可从已记录的进度继续。' : ''),
     canContinue,
   }
+}
+
+/** 浏览器自动化工具（Browser Agent Runtime） */
+export function isBrowserTool(name: string): boolean {
+  return String(name || '').startsWith('browser_')
 }
 
 /** 从工具入参提取目标摘要（文件路径/搜索模式/URL 等），让步骤行有意义 */
@@ -587,6 +598,7 @@ export function applyRunEvent(msg: RunStreamMessage, ev: RunEventEnvelope): void
     }
 
     case 'tool.started':
+      if (isBrowserTool(String(data.tool_name || ''))) msg.browserMode = true
       blocks.push({
         kind: 'tool',
         key: String(data.tool_call_id || `t-${ev.sequence}`),
@@ -636,6 +648,7 @@ export function applyRunEvent(msg: RunStreamMessage, ev: RunEventEnvelope): void
 
     case 'tool.completed':
     case 'tool.failed': {
+      if (isBrowserTool(String(data.tool_name || ''))) msg.browserMode = true
       const key = String(data.tool_call_id || '')
       const failed = ev.event === 'tool.failed'
       let blk = findToolBlock(blocks, key)
@@ -702,6 +715,8 @@ export function applyRunEvent(msg: RunStreamMessage, ev: RunEventEnvelope): void
     case 'task.routed': {
       if (data.goal_mode === true) msg.goalMode = true
       if (data.team_mode === true) msg.teamMode = true
+      // 服务端意图识别：任务开始就展示浏览器面板，不必等到第一次工具调用
+      if (data.browser_task === true) msg.browserMode = true
       const label = DOCUMENT_TASK_LABELS[String(data.task_type || '')]
       if (label) setDocumentStage(msg, label)
       break

@@ -538,3 +538,56 @@ def test_python_exec_timeout_coercion():
     for timeout in (None, "abc", 3):
         r = execute_python_exec({"code": "print(7)", "timeout": timeout})
         assert r.status == STATUS_SUCCEEDED, f"timeout={timeout!r} 应回退默认值执行成功: {r.error}"
+
+
+@pytest.mark.asyncio
+async def test_browser_tools_are_serialized_per_run(monkeypatch):
+    """模型并行发起多个 browser_* 时必须串行执行，避免并发导航互相打断。"""
+    run_id, v1 = await _claimed_run()
+    bus = _RecordingBus()
+    adapter = _make_adapter(_make_ctx(run_id, lease_version=v1), ["browser_open"], bus)
+    active = {"n": 0, "max": 0}
+
+    async def _slow(self, name, args, *, raise_on_error=False):
+        active["n"] += 1
+        active["max"] = max(active["max"], active["n"])
+        await asyncio.sleep(0.05)
+        active["n"] -= 1
+        return ToolResult.succeeded("ok")
+
+    monkeypatch.setattr(ToolExecutor, "execute", _slow)
+    _stub_public_dns(monkeypatch)
+    await asyncio.gather(
+        adapter._execute("browser_open", {
+            "url": "https://example.com/a", "tool_call_id": "tc-a",
+        }),
+        adapter._execute("browser_open", {
+            "url": "https://example.com/b", "tool_call_id": "tc-b",
+        }),
+    )
+    assert active["max"] == 1
+
+
+@pytest.mark.asyncio
+async def test_browser_control_pause_does_not_consume_tool_budget(monkeypatch):
+    """用户接管导致的浏览器失败不消耗浏览器工具预算（交还后仍可继续调研）。"""
+    run_id, v1 = await _claimed_run()
+    bus = _RecordingBus()
+    ctx = _make_ctx(run_id, lease_version=v1)
+    ctx.agent_config = {"_browser_tool_call_limit": 5, "_browser_tool_calls_used": 0}
+    adapter = _make_adapter(ctx, ["browser_open"], bus)
+
+    async def _paused(self, name, args, *, raise_on_error=False):
+        return ToolResult.failed(
+            "用户正在接管浏览器，Agent 操作已暂停",
+            metadata={"control_paused": True},
+        )
+
+    monkeypatch.setattr(ToolExecutor, "execute", _paused)
+    _stub_public_dns(monkeypatch)
+    text = await adapter._execute("browser_open", {
+        "url": "https://example.com/article", "tool_call_id": "tc-pause",
+    })
+    assert "用户正在接管" in text
+    assert ctx.agent_config["_browser_tool_calls_used"] == 0
+

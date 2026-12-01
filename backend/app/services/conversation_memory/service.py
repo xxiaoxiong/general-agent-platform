@@ -1,6 +1,7 @@
 """自动历史检索编排：模型判断 → 有界混合检索 → 预算组装 → 可追溯来源。"""
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
@@ -93,7 +94,14 @@ async def _rerank_result(
 
     candidates = result.items[:20]
     try:
-        scores = await get_reranker().rerank(query, [item.content for item in candidates])
+        scores = await asyncio.wait_for(
+            get_reranker().rerank(query, [item.content for item in candidates]),
+            timeout=float(settings.CONVERSATION_MEMORY_RERANK_TIMEOUT),
+        )
+    except asyncio.TimeoutError:
+        _disable_rerank()
+        notes.append("Reranker 超时，保留融合排序")
+        return result
     except EmbeddingError as exc:
         _disable_rerank()
         notes.append(f"Reranker 不可用，保留融合排序：{exc}")

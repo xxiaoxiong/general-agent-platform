@@ -152,6 +152,35 @@ def test_verifier_exception_result_cannot_complete_plan():
     assert result_no_verification.status == STATUS_FAILED
 
 
+def test_document_artifact_matches_docx_deliverable_without_suffix():
+    """平台文档产物（document:24:1 + 标题）必须能满足 .docx 声明交付物。"""
+    step = WorkStep(
+        id="document", title="生成 Word", objective="生成报告",
+        executor_profile="document_docx",
+        deliverables=["agent_swarm_2026深度调研报告.docx"],
+    )
+    record = _record(step)
+    artifact = WorkArtifactRef(
+        path="document:24:1", name="agent_swarm_2026深度调研报告",
+    )
+    verification = WorkVerificationResult(
+        status=STATUS_PASSED,
+        checks=[WorkCheck(id="artifact_published", passed=True)],
+    )
+    record.steps["document"] = WorkStepState(
+        status="completed", verification=verification, artifact_refs=[artifact],
+    )
+    outcome = WorkStepOutcome(
+        step_id="document", status="completed",
+        verification=verification, artifact_refs=[artifact],
+    )
+    result = final_verify(record, {"document": outcome})
+    assert result.status == STATUS_PASSED
+    assert not any(check.id.startswith("deliverable:") for check in result.checks)
+    assert not any(check.id == "all_steps_completed" and not check.passed
+                   for check in result.checks)
+
+
 def test_budget_exceeded_step_has_failed_verification_and_fails_plan():
     verification = failed_verification("step_execution_blocked", "模型调用次数超过预算")
     record = _record(_step("research"))

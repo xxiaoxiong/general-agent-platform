@@ -31,6 +31,7 @@ from . import (
     code_tools,
     sandbox_tools,
     research_tools,
+    browser_tools,
 )
 
 # ── 汇总所有工具注册表 ────────────────────────────────────────────────────────
@@ -60,6 +61,10 @@ SANDBOX_TOOL_NAMES = sandbox_tools.SANDBOX_TOOL_NAMES
 RESEARCH_TOOLS: List[Dict[str, Any]] = research_tools.TOOLS
 RESEARCH_TOOL_NAMES = research_tools.RESEARCH_TOOL_NAMES
 
+# Browser Automation 工具（仅在用户显式开启 / 能力包授权时注入）
+BROWSER_TOOLS: List[Dict[str, Any]] = browser_tools.TOOLS
+BROWSER_TOOL_NAMES = browser_tools.BROWSER_TOOL_NAMES
+
 # ── 工具路由表 ────────────────────────────────────────────────────────────────
 # 按调用签名分类（handler 返回 str | ToolResult，execute 边界统一归一化）：
 #   SYNC    : handler(params) -> str | ToolResult
@@ -87,9 +92,10 @@ _AGENT_HANDLERS: Dict[str, Any] = {
     **knowledge_tools.HANDLERS,
 }
 
-# 需要 Run Context 的工具（Workspace Sandbox）：handler(ctx, params)
+# 需要 Run Context 的工具（Workspace Sandbox / Browser）：handler(ctx, params)
 _CONTEXT_HANDLERS: Dict[str, Any] = {
     **sandbox_tools.HANDLERS,
+    **browser_tools.HANDLERS,
 }
 
 
@@ -255,4 +261,9 @@ class ToolExecutor:
 
 
 def get_tool_by_name(name: str) -> Dict | None:
-    return next((t for t in BUILTIN_TOOLS if t["name"] == name), None)
+    """按名查找工具定义：内置 + Sandbox + Research + Browser（子代理同口径）。"""
+    for registry in (BUILTIN_TOOLS, SANDBOX_TOOLS, RESEARCH_TOOLS, BROWSER_TOOLS):
+        spec = next((t for t in registry if t["name"] == name), None)
+        if spec is not None:
+            return spec
+    return None

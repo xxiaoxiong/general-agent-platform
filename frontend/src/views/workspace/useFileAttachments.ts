@@ -157,6 +157,7 @@ export function useFileAttachments(
 
   function openFilesPanel() {
     st.closePreview()
+    st.browserPaneOpen.value = false
     st.filesPanelOpen.value = true
     void refreshFileList(true)
   }

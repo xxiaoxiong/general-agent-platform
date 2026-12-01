@@ -36,6 +36,7 @@ _ADAPTERS = {
     "database": DeepAgentAdapter(),
     "coding": DeepAgentAdapter(),
     "business_action": DeepAgentAdapter(),
+    "browser_automation": DeepAgentAdapter(),
     "document_docx": DocumentAdapter(),
     "team": TeamAdapter(),
     "software_project": ProjectAdapter(),

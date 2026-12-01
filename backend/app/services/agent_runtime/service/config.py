@@ -184,6 +184,34 @@ class ConfigMixin:
             for spec in RESEARCH_TOOLS:
                 if spec["name"] not in existing:
                     specs.append(spec)
+        # Browser Automation 工具：仅用户显式开启 / 能力包授权 / 执行器授权时注入；
+        # 未开启时即使 Agent 配置里写了 browser_* 名称也一律剔除（fail-closed）
+        from app.services.tools import BROWSER_TOOL_NAMES, BROWSER_TOOLS
+
+        if agent_config.get("browser_enabled"):
+            existing = {spec["name"] for spec in specs}
+            for spec in BROWSER_TOOLS:
+                if spec["name"] not in existing and spec["name"] not in disabled:
+                    specs.append(spec)
+        else:
+            specs = [spec for spec in specs if spec["name"] not in BROWSER_TOOL_NAMES]
+        # 用户明确要求“用内置浏览器完成本轮任务”时，收窄所有网页检索替代工具：
+        # 模型只能通过 browser_search / browser_open 在浏览器中检索，不能用 web_search
+        # 或 fetch_webpage 冒充浏览器操作（此前会出现“计划说浏览器、实际全程 web_search”）。
+        if agent_config.get("browser_enabled") and agent_config.get("_browser_required"):
+            from app.services.tools import WEB_RETRIEVAL_TOOLS
+
+            specs = [spec for spec in specs if spec["name"] not in WEB_RETRIEVAL_TOOLS]
+        # 纯浏览器检索（无文件交付）连沙箱执行面也收窄：否则模型会用 execute_command
+        # 去读项目 /workspace 的旧报告，把过期来源与旧引用编号带进本轮回答。
+        if (
+            agent_config.get("_browser_required")
+            and not agent_config.get("_deliverable")
+        ):
+            from app.services.tools import SANDBOX_TOOLS
+
+            sandbox_names = {spec["name"] for spec in SANDBOX_TOOLS}
+            specs = [spec for spec in specs if spec["name"] not in sandbox_names]
         return specs
 
     async def _load_session_project_id(self, session_id: Optional[int]) -> Optional[int]:
@@ -304,6 +332,19 @@ class ConfigMixin:
             raise PersistenceError(f"run {run.run_id} 状态持久化失败: {e}") from e
 
         if finished:
+            # Browser Automation：默认保留会话，让用户看到最终页面并可直接接管；
+            # 仅当显式开启 BROWSER_CLOSE_ON_RUN_FINISH 时才清理临时会话。
+            from app.services.browser.session_service import (
+                close_run_sessions, release_agent_control,
+            )
+
+            if bool(getattr(settings, "BROWSER_CLOSE_ON_RUN_FINISH", False)):
+                task = asyncio.create_task(close_run_sessions(run.run_id))
+            else:
+                # 保留页面但释放 Agent 租约：避免任务结束后仍显示“Agent 控制中”
+                task = asyncio.create_task(release_agent_control(run.run_id))
+            _BG_TASKS.add(task)
+            task.add_done_callback(_BG_TASKS.discard)
             # Run 终态富化 Langfuse Trace（单一漏斗：completed/cancelled/failed/
             # limit_exceeded 全部经此）；后台 best-effort 执行——HTTP 写入不得
             # 阻塞终态事件落库时序（否则 SSE 回放会抢先合成终止事件）

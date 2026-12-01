@@ -1,0 +1,227 @@
+"""Backend → Browser Service 内部调用客户端。
+
+安全边界：
+- 只使用 ``BROWSER_SERVICE_TOKEN`` 内部服务令牌；
+- Browser Service 地址与令牌不暴露给模型与前端；
+- 所有返回都按真实状态解析，网络错误不伪装成功。
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any, Optional
+
+import httpx
+
+from app.core.config import settings
+
+logger = logging.getLogger("ai_plat.browser.client")
+
+
+class BrowserServiceError(Exception):
+    """Browser Service 返回业务错误。"""
+
+    def __init__(self, message: str, *, status_code: int = 502, code: str = ""):
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code or "browser_service_error"
+
+
+class BrowserServiceUnavailable(BrowserServiceError):
+    code = "browser_unavailable"
+
+    def __init__(self, message: str):
+        super().__init__(message, status_code=503)
+
+
+def browser_available() -> bool:
+    """Browser Service 是否已配置（令牌 + 地址）。"""
+    return bool((settings.BROWSER_SERVICE_TOKEN or "").strip()) and bool(
+        (settings.BROWSER_SERVICE_URL or "").strip()
+    )
+
+
+def _base() -> str:
+    return (settings.BROWSER_SERVICE_URL or "").strip().rstrip("/")
+
+
+def _headers() -> dict:
+    return {"Authorization": f"Bearer {(settings.BROWSER_SERVICE_TOKEN or '').strip()}"}
+
+
+def _error(response: httpx.Response) -> BrowserServiceError:
+    message = f"Browser Service 返回 HTTP {response.status_code}"
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        for key in ("detail", "message"):
+            value = data.get(key)
+            if isinstance(value, str) and value:
+                message = value
+                break
+    code = ""
+    if response.status_code == 404:
+        code = "browser_session_not_found"
+    elif response.status_code == 409:
+        code = "browser_control_conflict"
+    elif response.status_code == 429:
+        code = "browser_capacity_exceeded"
+    return BrowserServiceError(message, status_code=response.status_code, code=code)
+
+
+async def _request_json(
+    method: str, path: str, *, json: Optional[dict] = None,
+    timeout: float = 30.0,
+) -> dict:
+    if not browser_available():
+        raise BrowserServiceUnavailable(
+            "内置浏览器未启用（BROWSER_SERVICE_TOKEN / BROWSER_SERVICE_URL 未配置）"
+        )
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=timeout,
+                                                           write=timeout, pool=10.0)) as client:
+            response = await client.request(
+                method, f"{_base()}{path}", json=json, headers=_headers(),
+            )
+    except httpx.HTTPError as exc:
+        raise BrowserServiceUnavailable(
+            "内置浏览器服务暂不可达，请确认 browser-service 已启动"
+        ) from exc
+    if response.status_code >= 400:
+        raise _error(response)
+    try:
+        data = response.json()
+    except ValueError:
+        raise BrowserServiceError("Browser Service 返回非 JSON 响应") from None
+    return data if isinstance(data, dict) else {"data": data}
+
+
+async def _request_bytes(
+    method: str, path: str, *, json: Optional[dict] = None, timeout: float = 60.0,
+) -> tuple[bytes, httpx.Headers]:
+    if not browser_available():
+        raise BrowserServiceUnavailable(
+            "内置浏览器未启用（BROWSER_SERVICE_TOKEN / BROWSER_SERVICE_URL 未配置）"
+        )
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=timeout,
+                                                           write=timeout, pool=10.0)) as client:
+            response = await client.request(
+                method, f"{_base()}{path}", json=json, headers=_headers(),
+            )
+    except httpx.HTTPError as exc:
+        raise BrowserServiceUnavailable(
+            "内置浏览器服务暂不可达，请确认 browser-service 已启动"
+        ) from exc
+    if response.status_code >= 400:
+        raise _error(response)
+    return response.content, response.headers
+
+
+async def create_session(
+    session_id: str, *, mode: str, url: str, width: int, height: int,
+    allowed_origins: Optional[list[str]] = None,
+) -> dict:
+    return await _request_json(
+        "POST", "/sessions",
+        json={
+            "session_id": session_id,
+            "mode": mode,
+            "url": url,
+            "viewport": {"width": int(width), "height": int(height)},
+            "allowed_origins": allowed_origins or [],
+        },
+        timeout=max(60.0, float(settings.BROWSER_NAVIGATION_TIMEOUT_SECONDS) + 30.0),
+    )
+
+
+async def get_session(session_id: str) -> dict:
+    return await _request_json("GET", f"/sessions/{session_id}")
+
+
+async def delete_session(session_id: str) -> None:
+    if not browser_available():
+        return
+    try:
+        await _request_json("DELETE", f"/sessions/{session_id}", timeout=10.0)
+    except (BrowserServiceError, BrowserServiceUnavailable):
+        logger.info("关闭浏览器会话失败 session=%s", session_id)
+
+
+async def set_control(session_id: str, *, control_owner: str, control_lease_version: int) -> dict:
+    """同步控制权到 Browser Service（数据库租约是权威记录）。
+
+    Browser Service 维护进程内控制状态；用户交还后必须显式同步，
+    否则 Agent 动作会被永久拒绝。
+    """
+    return await _request_json(
+        "POST", f"/sessions/{session_id}/control",
+        json={
+            "control_owner": control_owner,
+            "control_lease_version": int(control_lease_version or 0),
+        },
+        timeout=10.0,
+    )
+
+
+async def snapshot(session_id: str, *, tab_id: str = "") -> dict:
+    return await _request_json(
+        "POST", f"/sessions/{session_id}/snapshot",
+        json={"tab_id": tab_id},
+        timeout=max(20.0, float(settings.BROWSER_ACTION_TIMEOUT_SECONDS) + 10.0),
+    )
+
+
+async def search_results(session_id: str, *, tab_id: str = "", wait_ms: int = 6000) -> dict:
+    return await _request_json(
+        "POST", f"/sessions/{session_id}/search-results",
+        json={"tab_id": tab_id, "wait_ms": int(wait_ms)},
+        timeout=max(20.0, float(wait_ms) / 1000.0 + 10.0),
+    )
+
+
+async def action(session_id: str, payload: dict) -> dict:
+    return await _request_json(
+        "POST", f"/sessions/{session_id}/actions", json=payload,
+        timeout=max(20.0, float(settings.BROWSER_ACTION_TIMEOUT_SECONDS) + 20.0),
+    )
+
+
+async def tabs(session_id: str) -> dict:
+    return await _request_json("GET", f"/sessions/{session_id}/tabs")
+
+
+async def tab_action(session_id: str, payload: dict) -> dict:
+    return await _request_json("POST", f"/sessions/{session_id}/tabs", json=payload)
+
+
+async def screenshot(session_id: str, *, tab_id: str = "", full_page: bool = False) -> bytes:
+    data, _headers_out = await _request_bytes(
+        "POST", f"/sessions/{session_id}/screenshot",
+        json={"tab_id": tab_id, "full_page": bool(full_page)},
+        timeout=max(30.0, float(settings.BROWSER_ACTION_TIMEOUT_SECONDS) + 20.0),
+    )
+    return data
+
+
+async def upload(session_id: str, payload: dict) -> dict:
+    return await _request_json(
+        "POST", f"/sessions/{session_id}/upload", json=payload,
+        timeout=max(60.0, float(settings.BROWSER_ACTION_TIMEOUT_SECONDS) + 40.0),
+    )
+
+
+async def downloads(session_id: str) -> dict:
+    return await _request_json("GET", f"/sessions/{session_id}/downloads")
+
+
+async def download_bytes(session_id: str, download_id: str) -> tuple[bytes, dict]:
+    data, headers = await _request_bytes(
+        "GET", f"/sessions/{session_id}/downloads/{download_id}", timeout=120.0,
+    )
+    meta = {
+        "filename": headers.get("x-download-filename", ""),
+        "mime": headers.get("content-type", ""),
+    }
+    return data, meta

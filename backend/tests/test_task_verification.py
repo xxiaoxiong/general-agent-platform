@@ -222,6 +222,21 @@ class TestVerification:
         ev[0].status = "failed"
         assert verify_task(c, "结论 https://src.example.com/1", ev).status == STATUS_FAILED
 
+    def test_research_citations_accept_browser_sources(self):
+        """浏览器打开/搜索到的页面是可核验来源，不能因不是 web_search 而判无引用。"""
+        c = build_task_contract("研究行业趋势")
+        ev = [ToolEvidence(
+            tool_name="browser_open", status="succeeded",
+            output='{"url": "https://www.ibm.com/think/topics/agent-swarm", '
+                   '"title": "What are Agent Swarms"}',
+        )]
+        r = verify_task(
+            c,
+            "Agent Swarm 是多智能体协作模式 https://www.ibm.com/think/topics/agent-swarm",
+            ev,
+        )
+        assert {x.id: x.passed for x in r.checks}["citations_present"] is True
+
     def test_uploaded_document_analysis_uses_local_citation(self):
         """上传文档分析：来源义务由已读文件承担，不强制网络检索证据。"""
         attachment = (
@@ -314,6 +329,11 @@ class TestVerification:
         r2 = verify_task(c, "目录已清空。", ev)
         assert r2.status == STATUS_PASSED
 
+        # 浏览器页面操作同样是“实际执行过操作”
+        browser_ev = [ToolEvidence(tool_name="browser_open", status="succeeded")]
+        r3 = verify_task(c, "已打开网页并读取内容。", browser_ev)
+        assert r3.status == STATUS_PASSED
+
         # 未要求实际执行时，不额外增加执行证据义务
         plain = build_task_contract("解释一下什么是目录", decision_intent="general_chat")
         assert "action_evidence" not in plain.completion_checks
@@ -328,6 +348,9 @@ class TestVerification:
         assert [item.id for item in failed] == ["action_evidence"]
         assert action_claim_checks(
             "目录已清空。", [ToolEvidence(tool_name="execute_command", status="succeeded")],
+        ) == []
+        assert action_claim_checks(
+            "已打开网页。", [ToolEvidence(tool_name="browser_open", status="succeeded")],
         ) == []
 
     def test_feedback_text_lists_failed_checks(self):

@@ -1,5 +1,5 @@
 <template>
-  <section class="workspace-home" :class="{ 'has-preview': preview || documentPreview || filesPanelOpen }" aria-label="智能体工作空间">
+  <section class="workspace-home" :class="{ 'has-preview': preview || documentPreview || filesPanelOpen || browserPaneOpen }" aria-label="智能体工作空间">
     <button v-if="historyOpen" type="button" class="history-overlay" aria-label="关闭会话历史" @click="closeHistory()"></button>
     <ConversationHistory
       v-show="historyOpen"
@@ -55,6 +55,13 @@
           </button>
         </div>
         <span class="assistant-name"><Bot :size="15" />{{ currentAssistant?.name || '通用助手' }}</span>
+        <button
+          type="button" class="icon-button" :aria-pressed="browserPaneOpen"
+          aria-label="Agent 浏览器" title="Agent 浏览器（打开网站 / 用户接管）"
+          @click="toggleBrowserPane"
+        >
+          <Globe :size="17" />
+        </button>
         <button
           type="button" class="icon-button" :aria-pressed="filesPanelOpen"
           aria-label="工作目录文件" title="工作目录文件" @click="toggleFilesPanel"
@@ -323,6 +330,13 @@
       @download="downloadPreview"
       @open-original="openPreview"
     />
+    <BrowserTaskPane
+      v-else-if="browserPaneOpen"
+      :conversation-id="currentConversation?.id ?? null"
+      :run-id="activeRunId"
+      :tools="activeBrowserTools"
+      :run-streaming="browserRunStreaming"
+    />
   </section>
 </template>
 
@@ -340,10 +354,10 @@
  * useDocumentTask（文档任务）/ useFileAttachments（附件+预览）/
  * useThreadScroll（粘底滚动）/ chatDisplay（展示辅助）。
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ArrowDown, Bot, BookOpen, ChartNoAxesCombined, CircleAlert, CirclePause,
-  Copy, ExternalLink, FilePenLine, FileText, FolderKanban, FolderOpen, Layers,
+  Copy, ExternalLink, FilePenLine, FileText, FolderKanban, FolderOpen, Globe, Layers,
   ListTodo, LoaderCircle, PanelLeft, Plus, RotateCcw, Search, X,
 } from '@lucide/vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -352,8 +366,9 @@ import { workspaceApi } from '@/api/workspace'
 import { conversationApi, type Conversation } from '@/api/conversations'
 import { sandboxApi, type ProjectSummary } from '@/api/sandbox'
 import {
-  documentReviewInput, executionPause, isDocumentReviewInput,
+  documentReviewInput, executionPause, isBrowserTool, isDocumentReviewInput,
 } from '@/features/run/blocks'
+import type { ToolBlock } from '@/features/run/blocks'
 import ToolStep from '@/features/run/ToolStep.vue'
 import ApprovalPanel from '@/features/run/ApprovalPanel.vue'
 import MessageMarkdown from '@/features/run/MessageMarkdown.vue'
@@ -366,6 +381,7 @@ import VerificationCard from '@/features/run/VerificationCard.vue'
 import { projectPhaseLabels } from '@/features/run/projectDelivery'
 import FilePreviewPanel from '@/features/preview/FilePreviewPanel.vue'
 import WorkspaceFilesPanel from '@/features/preview/WorkspaceFilesPanel.vue'
+import BrowserTaskPane from '@/features/browser/BrowserTaskPane.vue'
 import DocumentArtifactCard from '@/features/documents/DocumentArtifactCard.vue'
 import DocumentEditReviewCard from '@/features/documents/DocumentEditReviewCard.vue'
 import DocumentPreviewPanel from '@/features/documents/DocumentPreviewPanel.vue'
@@ -403,6 +419,7 @@ const {
   pendingDecisions, documentContext, documentTask, documentInputsBusy,
   documentInputErrors, repairingProject, projectRepairErrors, downloadingDocuments,
   filesPanelOpen, fileList, filesLoading, filesError, filesTruncated,
+  browserPaneOpen,
   composer,
   openHistory, closeHistory, resetDocumentTask, closePreview,
 } = st
@@ -426,6 +443,71 @@ const {
   uploadAttachments, removeAttachment, openPreview, downloadPreview,
   refreshFileList, closeFilesPanel, toggleFilesPanel, downloadWorkspaceZip, workspaceZipBusy,
 } = files
+
+// ── Agent 浏览器面板（Browser Automation Runtime）──────────────────────────
+/** 当前会话最近一次 Run（浏览器会话按 Run 绑定，用于查询/恢复） */
+const activeRunId = computed(() => {
+  const list = messages.value || []
+  for (let index = list.length - 1; index >= 0; index -= 1) {
+    const runId = list[index]?.runId
+    if (runId) return runId
+  }
+  return null
+})
+
+/** 右侧面板互斥：浏览器 / 文件 / 文档预览同屏只保留一个 */
+function toggleBrowserPane() {
+  const next = !browserPaneOpen.value
+  if (next) {
+    closePreview()
+    closeFilesPanel()
+  }
+  browserPaneOpen.value = next
+}
+
+/** 当前 Run 的消息（浏览器工具步骤从这里实时派生） */
+const activeRunMessage = computed(() => {
+  const runId = activeRunId.value
+  if (!runId) return undefined
+  return messages.value.find((message) => message.runId === runId)
+})
+
+const activeBrowserTools = computed<ToolBlock[]>(() => {
+  const message = activeRunMessage.value
+  if (!message) return []
+  return message.blocks.filter(
+    (block): block is ToolBlock => block.kind === 'tool' && isBrowserTool(block.name),
+  )
+})
+
+const browserRunStreaming = computed(() => Boolean(activeRunMessage.value?.streaming))
+
+/**
+ * 浏览器任务自动展示面板：
+ * - 服务端 task.routed(browser_task) 或首个 browser_* 工具出现时打开；
+ * - 历史回放不自动打开，页面刷新恢复的进行中 Run 仍会打开；
+ * - 每个 Run 只自动打开一次，用户手动关闭后不反复打扰。
+ */
+const autoOpenedBrowserRuns = new Set<string>()
+watch(
+  () => {
+    const message = activeRunMessage.value
+    if (!message?.runId) return ''
+    if (message.replay && !message.liveReconnect) return ''
+    const hasBrowser = message.browserMode === true
+      || message.blocks.some((block) => block.kind === 'tool' && isBrowserTool(block.name))
+    return hasBrowser ? message.runId : ''
+  },
+  (runId) => {
+    if (!runId || autoOpenedBrowserRuns.has(runId)) return
+    autoOpenedBrowserRuns.add(runId)
+    if (browserPaneOpen.value) return
+    closePreview()
+    closeFilesPanel()
+    browserPaneOpen.value = true
+  },
+  { immediate: true },
+)
 
 // ── 项目（Workspace Sandbox）─────────────────────────────────────────────────
 const sandboxEnabled = ref(false)

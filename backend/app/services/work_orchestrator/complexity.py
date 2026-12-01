@@ -30,6 +30,13 @@ _BUSINESS = re.compile(
     r"|\b(?:send (?:an? )?e-?mail|webhook|ticket)\b",
     re.I,
 )
+_BROWSER = re.compile(
+    r"浏览器|打开(?:网站|网页|页面)|网页操作|登录(?:网站|页面|系统)|填写(?:表单|页面)"
+    r"|点击(?:按钮|链接)|多标签|下载(?:网页|页面)?文件|上传(?:文件|附件).{0,20}(?:网站|页面)"
+    r"|\b(?:browser|website|web ?page|webpage|login|sign ?in|fill (?:the )?form|"
+    r"click (?:the )?(?:button|link)|browser automation)\b",
+    re.I,
+)
 _DOCUMENT = re.compile(
     r"Word|DOCX|文档|报告|白皮书|方案书|说明书|手册|简报|调研报告|分析报告|PPT|PPTX|演示文稿"
     r"|\b(?:word|docx|report|whitepaper|proposal|deck)\b",
@@ -112,6 +119,9 @@ def is_composite(
     if _matched(_BUSINESS, text):
         domains.append("business_action")
         signals.append("business_action")
+    if _matched(_BROWSER, text):
+        domains.append("browser_automation")
+        signals.append("browser_automation")
     has_document = _matched(_DOCUMENT, text) or fmt in {"docx", "pptx", "pdf"} or intent in _DOC_INTENTS
     if has_document:
         signals.append("document")

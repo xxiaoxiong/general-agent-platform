@@ -9,6 +9,7 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:sandbox": "playwright test -c playwright.sandbox.config.ts",
+    "test:e2e:browser": "playwright test -c playwright.browser.config.ts",
     "check:bundle": "node scripts/check-bundle.mjs",
     "preview": "vite preview"
   },

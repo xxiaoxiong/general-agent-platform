@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -23,8 +24,15 @@ from urllib.parse import urlsplit
 
 from .verification import ToolEvidence
 
-_WEB_TOOLS = {"web_search", "fetch_webpage", "http_get"}
-_FETCH_TOOLS = {"fetch_webpage", "http_get"}
+_WEB_TOOLS = {
+    "web_search", "fetch_webpage", "http_get",
+    # 浏览器读取的页面同样作为可核验来源正文
+    "browser_search", "browser_open", "browser_navigate", "browser_snapshot",
+}
+_FETCH_TOOLS = {
+    "fetch_webpage", "http_get",
+    "browser_open", "browser_navigate", "browser_search",
+}
 _READ_TOOLS = {"read_file"}
 
 _URL_RE = re.compile(r"https?://[^\s)）\"'<>，。；|]+", re.I)
@@ -176,6 +184,48 @@ def _excerpt_for_claim(claim_text: str, source_text: str, *, size: int = 220) ->
     return source[:size].strip()
 
 
+def _browser_json(output: str) -> Dict[str, Any] | None:
+    """浏览器工具的 JSON 输出；普通网页正文（非 JSON）返回空。"""
+    text = str(output or "").strip()
+    if not text.startswith("{"):
+        return None
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _browser_text(data: Dict[str, Any]) -> str:
+    """浏览器 JSON → 可读页面正文。
+
+    Snapshot 里的 session_id / elements / 结构字段不是来源正文；直接拿整段 JSON
+    做 Claim 核验会把结构噪声当内容，中文主张对英文页面也会出现假失败。
+    这里只保留标题、页面可见文本和搜索结果标题/摘要/链接。
+    """
+    parts: List[str] = []
+    title = str(data.get("title") or "").strip()
+    if title:
+        parts.append(title)
+    body = str(data.get("text_excerpt") or "").strip()
+    if body:
+        parts.append(body)
+    results = data.get("search_results")
+    if isinstance(results, list):
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            line = " ".join(
+                str(item.get(key) or "").strip()
+                for key in ("title", "snippet", "summary", "url")
+                if str(item.get(key) or "").strip()
+            )
+            if line:
+                parts.append(line)
+    return "\n".join(parts)
+
+
+
 def extract_source_reads(evidence: Sequence[ToolEvidence]) -> List[SourceRead]:
     """工具账本 → 可核验来源正文（只接受成功执行且实际产出内容的记录）。"""
     sources: List[SourceRead] = []
@@ -192,26 +242,53 @@ def extract_source_reads(evidence: Sequence[ToolEvidence]) -> List[SourceRead]:
                 if isinstance(value, str) and value.strip():
                     arg_url = value.strip()
                     break
+            data = (
+                _browser_json(output)
+                if entry.tool_name.startswith("browser_")
+                else None
+            )
+            readable = _browser_text(data) if data is not None else output
             refs: List[str] = []
+            if data is not None:
+                page_url = str(data.get("url") or "").strip()
+                if page_url:
+                    refs.append(page_url)
+                for item in data.get("search_results") or []:
+                    if isinstance(item, dict) and str(item.get("url") or "").strip():
+                        refs.append(str(item["url"]).strip())
             if entry.tool_name in _FETCH_TOOLS and arg_url:
-                refs = [arg_url]
+                refs.insert(0, arg_url)
             elif arg_url and arg_url not in output:
-                refs = [arg_url]
-            refs.extend(_urls(output))
+                refs.insert(0, arg_url)
+            refs.extend(_urls(readable))
             refs = list(dict.fromkeys(refs))
             if not refs:
                 refs = [arg_url or f"tool:{entry.tool_name}"]
             fetched = entry.tool_name in _FETCH_TOOLS
             for ref in refs:
+                title = str((data or {}).get("title") or "").strip()
+                published = ""
+                if data is not None:
+                    # 浏览器页面正文里任意出现的日期不能当作发布时间；只采信
+                    # 搜索结果的结构化 published 字段，避免把正文随机年份当来源日期。
+                    for item in data.get("search_results") or []:
+                        if not isinstance(item, dict):
+                            continue
+                        if _ref_key(str(item.get("url") or "")) == _ref_key(ref):
+                            published = str(item.get("published") or "")[:32]
+                            break
                 read = SourceRead(
-                    ref=ref, tool=entry.tool_name, text=output, fetched=fetched,
-                    title=_title_for_ref(output, ref),
-                    published_at=_published_at_for_ref(output, ref),
+                    ref=ref, tool=entry.tool_name, text=readable, fetched=fetched,
+                    title=title or _title_for_ref(readable, ref),
+                    published_at=(
+                        published if data is not None
+                        else _published_at_for_ref(readable, ref)
+                    ),
                 )
                 marker = (read.key, entry.tool_name)
                 if marker in seen:
                     index = seen[marker]
-                    if len(output) > len(sources[index].text):
+                    if len(read.text) > len(sources[index].text):
                         sources[index] = read
                     continue
                 seen[marker] = len(sources)
@@ -352,6 +429,33 @@ def _support_relation(claim_text: str, source_text: str) -> tuple[str, str]:
     return "unrelated", f"来源正文仅覆盖 {matched}/{len(tokens)} 个关键 token，不足以支持该结论"
 
 
+def _best_source_for_numbers(
+    claim_text: str, sources: Sequence[SourceRead],
+) -> SourceRead | None:
+    """未编号的数据主张：只要本轮确实读过含该数字的来源，就不算“无来源支持”。
+
+    引用编号缺失属于写作问题，不等同于编造；仍要求数字与至少 3 个关键 token
+    同时出现在同一来源正文中，避免仅凭一个数字（如年份）误判为有证据。
+    """
+    numbers = _claim_numbers(claim_text)
+    if not numbers or not sources:
+        return None
+    tokens = _tokens(claim_text)
+    best: tuple[int, SourceRead] | None = None
+    for source in sources:
+        compact = re.sub(r"\s+", "", source.text)
+        lowered = source.text.casefold()
+        if any(re.sub(r"\s+", "", number) not in compact
+               and number.casefold() not in lowered for number in numbers):
+            continue
+        matched = sum(1 for token in tokens if token in lowered)
+        if matched < 3:
+            continue
+        if best is None or matched > best[0]:
+            best = (matched, source)
+    return best[1] if best else None
+
+
 def verify_claims(text: str, evidence: Sequence[ToolEvidence]) -> Dict[str, Any]:
     """核验报告关键主张与工具账本来源的支持关系。"""
     sources = extract_source_reads(evidence)
@@ -385,6 +489,15 @@ def verify_claims(text: str, evidence: Sequence[ToolEvidence]) -> Dict[str, Any]
             continue
         if not refs:
             if claim.kind == "data":
+                source = _best_source_for_numbers(claim.text, usable)
+                if source is not None:
+                    links.append(EvidenceLink(
+                        claim.claim_id, source.ref, "supports", True, "",
+                        title=source.title, published_at=source.published_at,
+                        excerpt=_excerpt_for_claim(claim.text, source.text),
+                    ))
+                    counts["supported"] += 1
+                    continue
                 reason = "关键数字没有来源引用，无法核验"
                 gaps.append({"claim_id": claim.claim_id, "text": claim.text,
                              "reason": reason, "source": ""})

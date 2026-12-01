@@ -168,6 +168,11 @@ async def create_run(
     # 崩溃恢复/断点续跑后仍保持原开关状态
     if body.web_enabled is not None:
         agent_config["web_enabled"] = bool(body.web_enabled)
+    # 浏览器自动化开关：随 Run 创建写入快照；服务未启用时执行侧 fail-closed 降级并提示
+    if body.browser_enabled is not None:
+        agent_config["browser_enabled"] = bool(body.browser_enabled)
+        # 显式开启视为浏览器任务意图，前端自动展示浏览器面板
+        agent_config["_browser_task_hint"] = bool(body.browser_enabled)
     # 历史会话检索开关：随 Run 创建写入快照（false=本次 Run 禁用自动预取与历史工具，
     # None=跟随用户级设置；恢复/续跑后保持原值）
     if body.history_enabled is not None:

@@ -111,6 +111,12 @@ def build_subagents(policy: ToolPolicy, registry: Optional[SubAgentRegistry] = N
     reg = registry or SubAgentRegistry()
     # 注入当前时间：子代理系统提示独立于主提示，时效判断同样依赖"现在几点"
     today_line = f"\n\n当前时间：{current_time_text()}。"
+    exec_capable = bool({"execute_command", "python_exec"} & policy.allowed_tools)
+    capability_line = "" if exec_capable else (
+        "\n\n能力边界：当前没有命令执行工具（execute_command / python_exec），"
+        "无法运行脚本、安装依赖或生成二进制文件；不要通过反复写 .py/.sh 文件试图执行，"
+        "直接说明做不到并给出可行的替代方案。"
+    )
     out = []
     for p in reg.list_profiles():
         allowed = sorted(set(p.tools) & policy.allowed_tools)
@@ -121,7 +127,7 @@ def build_subagents(policy: ToolPolicy, registry: Optional[SubAgentRegistry] = N
         out.append({
             "name": p.name,
             "description": p.description,
-            "system_prompt": p.system_prompt + today_line,
+            "system_prompt": p.system_prompt + today_line + capability_line,
             "tools": allowed,
         })
     return out

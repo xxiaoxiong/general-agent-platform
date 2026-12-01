@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 
 from .task_contract import TaskContract
 from app.services.verification_protocol import (
-    SEVERITY_BLOCKING, STATUS_FAILED, STATUS_PARTIAL,
+    SEVERITY_BLOCKING, SEVERITY_WARNING, STATUS_FAILED, STATUS_PARTIAL,
     STATUS_PASSED, STATUS_UNVERIFIED, VERIFIER_VERSION, missing_items_from_checks,
     status_from_checks,
 )
@@ -39,19 +39,32 @@ _PLACEHOLDER_RE = re.compile(r"\bTODO\b|\bTBD\b|待补充|占位符?", re.I)
 _WRITE_TOOLS = {"write_file", "edit_file"}
 _DB_TOOLS = {"db_query", "db_count", "db_aggregate"}
 _EXEC_TOOLS = {"python_exec"}
-# 能证明“实际执行过操作”的工具：写文件、执行命令、服务管理。
-_ACTION_TOOLS = _WRITE_TOOLS | _EXEC_TOOLS | {
+# Browser 实际页面操作：打开/导航/点击/填写/下载等都属于“实际执行过操作”，
+# 不能因为没写文件/没执行 shell 就判定浏览器任务没有执行证据。
+_BROWSER_ACTION_TOOLS = {
+    "browser_search", "browser_open", "browser_navigate", "browser_click", "browser_fill",
+    "browser_press", "browser_select", "browser_scroll", "browser_wait",
+    "browser_screenshot", "browser_switch_tab", "browser_close_tab",
+    "browser_batch", "browser_upload", "browser_download", "browser_confirm_action",
+}
+# 能证明“实际执行过操作”的工具：写文件、执行命令、服务管理、浏览器页面操作。
+_ACTION_TOOLS = _WRITE_TOOLS | _EXEC_TOOLS | _BROWSER_ACTION_TOOLS | {
     "execute_command", "delete_file", "start_service", "stop_service",
     "stop_all_services", "restart_service",
 }
-_WEB_TOOLS = {"web_search", "fetch_webpage", "http_get"}
+_WEB_TOOLS = {
+    "web_search", "fetch_webpage", "http_get",
+    # 浏览器读取的页面同样是可核验的网络来源
+    "browser_search", "browser_open", "browser_navigate", "browser_snapshot",
+}
 _READ_TOOLS = {"read_file"}
 _SIDE_EFFECT_TOOLS = {"http_post", "send_email_tool", "webhook_notify"}
 # 回答中“已经完成某类实际操作”的客观声明（用于核对是否留下执行证据）。
 _ACTION_CLAIM = re.compile(
     r"(?:已|已经|刚刚|方才)\s*(?:成功)?\s*"
     r"(?:清空|删除|移除|写入|保存|创建|新建|修改|更新|移动|重命名|"
-    r"执行|运行|安装|卸载|启动|停止|部署|上传|下载|导入|导出)"
+    r"执行|运行|安装|卸载|启动|停止|部署|上传|下载|导入|导出|"
+    r"打开|访问|点击|填写|登录|跳转)"
 )
 # 正文对已读本地资料的引用标注：编号引用、来源清单、明确指代源文件/附件/原文
 _LOCAL_CITATION = re.compile(
@@ -301,7 +314,8 @@ def _check_action_evidence(_final_text: str, evidence: Sequence[ToolEvidence]) -
         return CheckResult("action_evidence", True, "")
     return CheckResult(
         "action_evidence", False,
-        "本轮要求实际执行操作，但没有成功的命令执行或文件写入记录；请先执行，再依据工具实际返回结果交付",
+        "本轮要求实际执行操作，但没有成功的命令执行、文件写入或浏览器页面操作记录；"
+        "请先执行，再依据工具实际返回结果交付",
     )
 
 
@@ -316,7 +330,7 @@ def action_claim_checks(final_text: str, evidence: Sequence[ToolEvidence]) -> Li
         return []
     return [CheckResult(
         "action_evidence", False,
-        "回答声称已完成实际操作，但没有成功的命令执行或文件写入记录；"
+        "回答声称已完成实际操作，但没有成功的命令执行、文件写入或浏览器页面操作记录；"
         "请先实际执行并以工具返回结果为依据交付，不要复述历史回答或仅声明完成",
     )]
 
@@ -349,17 +363,26 @@ def _check_claim_evidence(final_text: str, evidence: Sequence[ToolEvidence], _co
             evidence=_claim_evidence_payload(report),
         )
     gaps = report.get("critical_gaps") or []
+    counts = report.get("counts") or {}
     if gaps:
         first = gaps[0]
         detail = (
             f"关键结论未被来源支持：{first['claim_id']} {first['reason']}"
             f"（{first['text'][:120]}）"
         )
+        claims = max(1, int(counts.get("claims") or 0))
+        blocking_gaps = int(counts.get("unsupported") or 0) + int(counts.get("unverified") or 0)
+        # 只有大面积（≥50%）主张缺证据才阻塞返工；少量编号/覆盖缺口作为
+        # 警告披露即可。否则跨语言摘要的确定性词覆盖会反复误判，返工轮次
+        # 吃光任务预算，用户最终看到的是“超时未完成”。
+        severity = (
+            SEVERITY_BLOCKING if blocking_gaps * 2 >= claims else SEVERITY_WARNING
+        )
         return CheckResult(
             "claim_evidence", False, detail,
+            severity=severity,
             evidence=_claim_evidence_payload(report),
         )
-    counts = report.get("counts") or {}
     return CheckResult(
         "claim_evidence", True,
         f"已核验 {counts.get('claims', 0)} 条关键主张："

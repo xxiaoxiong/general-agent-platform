@@ -1,6 +1,8 @@
 """Claim-Evidence 核验：来源存在不等于结论得到支持（任务书 §4.5）。"""
 from __future__ import annotations
 
+import json
+
 from app.services.assistant.evidence import (
     extract_citation_map, extract_key_claims, verify_claims,
 )
@@ -184,3 +186,58 @@ def test_claim_evidence_check_can_be_disabled_for_rollout(monkeypatch):
         contract, _report("据来源[1]，Acme 2025 年营收达到 500 亿美元。"), [_fetch()],
     )
     assert "claim_evidence" not in {item.id for item in result.checks}
+
+
+def _browser_open(text: str = _SOURCE, url: str = _URL, title: str = "Acme 年报") -> ToolEvidence:
+    output = json.dumps({
+        "session_id": "br-test", "tab_id": "tab_1", "snapshot_id": "snap_1",
+        "url": url, "title": title, "element_count": 2, "truncated": False,
+        "elements": [{"element_id": "e1", "role": "link", "name": "Skip to content"}],
+        "text_excerpt": text,
+    }, ensure_ascii=False)
+    return ToolEvidence("browser_open", "succeeded", output=output, input_args={"url": url})
+
+
+def test_browser_snapshot_json_uses_page_text_not_structural_noise():
+    report = verify_claims(
+        _report("据来源[1]，Acme 2024 年营收同比增长 12%，主要来自云计算业务。"),
+        [_browser_open(url=_URL)],
+    )
+    assert report["applicable"] is True
+    assert not report["critical_gaps"]
+    link = next(item for item in report["links"] if item["relation"] != "unrelated")
+    # 标题取自页面元数据，不再从 JSON 结构行里猜
+    assert link["title"] == "Acme 年报"
+    assert "session_id" not in link["excerpt"]
+    # 正文中的年份不是发布时间：浏览器来源只采信搜索结果的结构化 published
+    assert link["published_at"] == ""
+
+
+def test_uncited_data_claim_supported_by_read_source_numbers():
+    # 未写引用编号但数字确实出现在本轮读取的页面中：属于写作瑕疵，不算编造
+    report = verify_claims(
+        "Acme 2024 年营收同比增长 12%，员工总数约 8000 人。",
+        [_browser_open(url=_URL)],
+    )
+    assert report["applicable"] is True
+    assert not report["critical_gaps"]
+    assert report["counts"]["supported"] >= 1
+
+
+def test_minor_claim_gaps_are_warnings_not_blocking():
+    contract = build_task_contract("研究行业趋势，并给出市场规模数据")
+    text = _report(
+        "据来源[1]，Acme 2024 年营收同比增长 12%，主要来自云计算业务。\n"
+        "据来源[1]，公司总部位于上海，客户覆盖制造、零售和金融行业。\n"
+        "另据来源[2]，Acme 2025 年营收达到 500 亿美元。\n"
+    )
+    text += "[2] 未读来源 https://other.example.com/news\n"
+    read = ToolEvidence(
+        "fetch_webpage", "succeeded", output=f"{_SOURCE}\n来源：{_URL}",
+        input_args={"url": _URL},
+    )
+    result = verify_task(contract, text, [read])
+    check = next(item for item in result.checks if item.id == "claim_evidence")
+    assert check.passed is False
+    assert check.severity == "warning"
+    assert result.status == "passed"

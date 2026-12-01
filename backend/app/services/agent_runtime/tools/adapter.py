@@ -37,6 +37,7 @@ import os
 import time
 import uuid
 from contextlib import AsyncExitStack
+from datetime import datetime
 from typing import Annotated, Any, Callable, Coroutine, Dict, List, Optional, Type
 
 from langchain_core.tools import InjectedToolCallId, StructuredTool
@@ -116,12 +117,64 @@ _NET_TARGET_PARAMS: Dict[str, tuple] = {
     "research_read_source": ("url",),
     "webhook_notify": ("webhook_url",),
     "send_email_tool": ("smtp_host",),   # SMTP 目标按 URL 形式过同一策略
+    # Browser 初始导航 / 跳转同样过 ToolPolicy URL 检查（域名/内网/Scheme）
+    "browser_open": ("url",),
+    "browser_navigate": ("url",),
 }
 
 # P4-04（AG-06）：进入模型上下文的单次工具输出上限（字符）。
 # 超限输出整体卸载到会话工作区（tool-outputs/），上下文只留预览 + 文件路径。
 _TOOL_CONTEXT_LIMIT = 8_000
 _TOOL_PREVIEW_CHARS = 2_000
+# Browser Snapshot 是结构化元素表（受服务端元素数/正文长度双重限制），
+# 上限放宽到 20k；普通工具仍为 8k。
+_TOOL_CONTEXT_LIMITS = {
+    "browser_search": 20_000,
+    "browser_open": 20_000,
+    "browser_snapshot": 20_000,
+    "browser_tabs": 8_000,
+}
+# 浏览器工具入账本上限：需容纳页面正文 + search_results（来源核验依据）。
+# 不能直接截断 JSON 字符串，否则会变成非法 JSON，Claim 核验只能退化读结构噪声。
+_BROWSER_LEDGER_LIMIT = 16_000
+
+
+def _browser_ledger_payload(text: str) -> str:
+    """浏览器工具结果 → 账本可核验载荷（去掉 elements，保证 JSON 完整）。
+
+    elements 只服务模型当前这轮动作（已由工具结果返回），长期入账没有价值；
+    保留 url / title / text_excerpt / search_results 供引用与 Claim 核验。
+    """
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return text[:_RESULT_PAYLOAD_LIMIT]
+    if not isinstance(data, dict):
+        return text[:_RESULT_PAYLOAD_LIMIT]
+    keep = {key: value for key, value in data.items() if key != "elements"}
+    if isinstance(keep.get("text_excerpt"), str):
+        keep["text_excerpt"] = keep["text_excerpt"][:4000]
+    results: List[dict] = []
+    if isinstance(keep.get("search_results"), list):
+        for item in keep["search_results"][:8]:
+            if not isinstance(item, dict):
+                continue
+            results.append({
+                "title": str(item.get("title") or "")[:200],
+                "url": str(item.get("url") or "")[:2048],
+                "snippet": str(item.get("snippet") or "")[:240],
+            })
+        keep["search_results"] = results
+    encoded = json.dumps(keep, ensure_ascii=False)
+    while len(encoded) > _BROWSER_LEDGER_LIMIT and results:
+        results.pop()
+        keep["search_results"] = results
+        encoded = json.dumps(keep, ensure_ascii=False)
+    if len(encoded) > _BROWSER_LEDGER_LIMIT:
+        keep.pop("search_results", None)
+        keep["text_excerpt"] = str(keep.get("text_excerpt") or "")[:3000]
+        encoded = json.dumps(keep, ensure_ascii=False)
+    return encoded[:_BROWSER_LEDGER_LIMIT]
 
 
 def limit_for_context(
@@ -129,6 +182,7 @@ def limit_for_context(
     *,
     ctx: "RuntimeContext",
     tool_name: str,
+    limit: int = _TOOL_CONTEXT_LIMIT,
 ) -> str:
     """P4-04：大输出受限进上下文（AG-06）。
 
@@ -137,7 +191,7 @@ def limit_for_context(
       （用户/Agent/会话隔离），回传预览 + 卸载路径，模型按需用 read_file 读取。
     账本 result_payload 仍存完整文本的脱敏截断（事件侧另有 2000 上限）。
     """
-    if len(text) <= _TOOL_CONTEXT_LIMIT:
+    if len(text) <= limit:
         return text
     try:
         from ..backends import workspace_root
@@ -156,7 +210,7 @@ def limit_for_context(
             f"完整内容见工作区文件 {rel}，可用 read_file 读取]"
         )
     except Exception:  # noqa: BLE001 卸载失败不得阻断工具结果交付
-        return text[:_TOOL_CONTEXT_LIMIT] + f"...[输出已截断，共 {len(text)} 字符]"
+        return text[:limit] + f"...[输出已截断，共 {len(text)} 字符]"
 
 
 async def limit_for_context_async(
@@ -164,12 +218,15 @@ async def limit_for_context_async(
     *,
     ctx: "RuntimeContext",
     tool_name: str,
+    limit: int = _TOOL_CONTEXT_LIMIT,
 ) -> str:
     """项目会话把超长工具输出卸载到 Sandbox /workspace，保证 read_file 能读到。"""
-    if len(text) <= _TOOL_CONTEXT_LIMIT:
+    if len(text) <= limit:
         return text
     if not (ctx.project_id and settings.SANDBOX_ENABLED):
-        return await asyncio.to_thread(limit_for_context, text, ctx=ctx, tool_name=tool_name)
+        return await asyncio.to_thread(
+            limit_for_context, text, ctx=ctx, tool_name=tool_name, limit=limit,
+        )
     try:
         from app.services.sandbox import agent_client
         from app.services.sandbox.common import SandboxError
@@ -189,9 +246,70 @@ async def limit_for_context_async(
         )
     except SandboxError:
         # Sandbox 不可用时不把内容写到宿主机会话目录（文件工具读不到），直接截断
-        return text[:_TOOL_CONTEXT_LIMIT] + f"...[输出已截断，共 {len(text)} 字符]"
+        return text[:limit] + f"...[输出已截断，共 {len(text)} 字符]"
     except Exception:  # noqa: BLE001 卸载失败不得阻断工具结果交付
-        return text[:_TOOL_CONTEXT_LIMIT] + f"...[输出已截断，共 {len(text)} 字符]"
+        return text[:limit] + f"...[输出已截断，共 {len(text)} 字符]"
+
+
+def browser_budget_hint(name: str, text: str, ctx: "RuntimeContext") -> str:
+    """浏览器任务接近时间 / 工具预算时提醒模型收口（不设固定搜索次数）。
+
+    预算由整体 `BROWSER_TASK_MAX_SECONDS` / `BROWSER_TASK_MAX_TOOL_CALLS` 决定；
+    剩余不足 25%（时间至少 45 秒、工具至少 8 次）时在工具结果末尾追加提醒，
+    避免模型一直打开来源、到限时还没有最终回答。
+    """
+    if not name.startswith("browser_"):
+        return text
+    # 只有纯浏览器任务套用了 240 秒/40 次预算；文档或文件交付任务按 Run 自身预算，
+    # 不能在这里误报“浏览器预算即将耗尽”。
+    if not (getattr(ctx, "agent_config", {}) or {}).get("_browser_budget_applied"):
+        return text
+    notices: list[str] = []
+    total = float(getattr(settings, "BROWSER_TASK_MAX_SECONDS", 0) or 0)
+    if total > 0:
+        deadline = getattr(ctx, "budget_deadline_at", None)
+        if deadline is not None:
+            try:
+                remaining = (deadline - datetime.utcnow()).total_seconds()
+            except (TypeError, ValueError):
+                remaining = total - float(getattr(ctx, "elapsed", 0.0) or 0.0)
+        else:
+            remaining = total - float(getattr(ctx, "elapsed", 0.0) or 0.0)
+        if 0 < remaining <= max(45.0, total * 0.25):
+            notices.append(
+                f"[TIME_BUDGET] 本轮浏览器任务剩余约 {int(remaining)} 秒。"
+                "请立即停止继续搜索或打开新来源，基于已读取的页面内容给出最终回答；"
+                "信息不足的部分如实说明缺口。"
+            )
+    max_tools = int(getattr(settings, "BROWSER_TASK_MAX_TOOL_CALLS", 0) or 0)
+    if max_tools > 0:
+        remaining_tools = max_tools - int(getattr(ctx, "tool_calls", 0) or 0)
+        if remaining_tools <= max(8, int(max_tools * 0.25)):
+            notices.append(
+                f"[TOOL_BUDGET] 本轮浏览器任务剩余约 {max(0, remaining_tools)} 次工具调用。"
+                "请停止扩展来源，立即整理最终回答；不要继续 browser_search / browser_open。"
+            )
+    if not notices:
+        return text
+    return f"{text}\n\n" + "\n".join(notices)
+
+
+def browser_tool_budget_error(ctx: "RuntimeContext", name: str) -> str:
+    """浏览器工具总量限流：文档任务不限制总时长，但研究步骤不能无限开页面。"""
+    if not name.startswith("browser_"):
+        return ""
+    config = getattr(ctx, "agent_config", {}) or {}
+    limit = int(config.get("_browser_tool_call_limit") or 0)
+    if limit <= 0:
+        return ""
+    used = int(config.get("_browser_tool_calls_used") or 0)
+    if used >= limit:
+        return (
+            f"本轮浏览器工具调用已达上限（{limit} 次）。请停止 browser_search / browser_open "
+            "等浏览器操作，基于已读取的页面与搜索结果整理本步骤结果；不要重复调用。"
+        )
+    config["_browser_tool_calls_used"] = used + 1
+    return ""
 
 
 class ToolLedgerError(PersistenceError, GraphBubbleUp):
@@ -328,6 +446,10 @@ class ToolAdapterFactory:
         self._same_call_counts: Dict[str, int] = {}
         # 同工具连续失败计数（误用熔断：参数各不相同的连续失败也拦，如拿 calculator 跑 shell）
         self._consecutive_failures: Dict[str, int] = {}
+        # 浏览器动作必须串行：模型会并行发起多个 browser_* 调用，同一 Chromium
+        # 上下文并发导航会互相打断（Navigation ... interrupted by another navigation），
+        # 恢复会话时也会互相覆盖。同一 Run 的浏览器工具统一排队执行。
+        self._browser_lock = asyncio.Lock()
 
     def _event_data(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Work Orchestrator：工具事件携带步骤归属（供步骤级验收与前端归组）。"""
@@ -368,6 +490,14 @@ class ToolAdapterFactory:
         )
 
     async def _execute(self, name: str, args: Dict[str, Any], source: Optional[str] = None) -> str:
+        if name.startswith("browser_"):
+            async with self._browser_lock:
+                return await self._execute_inner(name, args, source)
+        return await self._execute_inner(name, args, source)
+
+    async def _execute_inner(
+        self, name: str, args: Dict[str, Any], source: Optional[str] = None,
+    ) -> str:
         args = dict(args)
         # 稳定调用身份（InjectedToolCallId 运行时注入；直接调用时兜底生成）
         tool_call_id = args.pop("tool_call_id", None) or uuid.uuid4().hex
@@ -417,7 +547,31 @@ class ToolAdapterFactory:
                     target = f"http://{host}:{port}" if port else f"http://{host}"
                 else:
                     target = str(raw)
-                self.policy.check_url(target)
+                try:
+                    self.policy.check_url(target)
+                except ToolPolicyError as exc:
+                    if not name.startswith("browser_"):
+                        # 其它网络工具保持原语义：策略拒绝终止 Run（webhook/http 等）
+                        raise
+                    # 浏览器 URL 被策略拒绝属于“本次目标不可用”，不应终止整个 Run：
+                    # 模型可以改选搜索结果中的其他公网地址或重新 browser_search。
+                    message = (
+                        f"错误：目标 URL 被安全策略拒绝：{exc}。"
+                        "请改用其他可公开访问的 URL，或使用 browser_search 重新检索；"
+                        "不要重复提交同一地址。"
+                    )
+                    await self.bus.publish(RuntimeEvent(
+                        type=TOOL_FAILED,
+                        run_id=self.ctx.run_id,
+                        data=self._event_data({
+                            "tool": name, "tool_call_id": tool_call_id,
+                            "error": f"策略拒绝: {exc}",
+                        }),
+                    ))
+                    telemetry.record_tool(
+                        self.ctx.to_log_fields(), tool=name, status="rejected", error=str(exc),
+                    )
+                    return message
             if name in ("write_file", "edit_file", "read_file", "delete_file", "delete"):
                 self.policy.check_path(str(args.get("path") or args.get("file_path") or ""))
             if name == "db_query" and args.get("sql"):
@@ -437,6 +591,19 @@ class ToolAdapterFactory:
                 self.ctx.to_log_fields(), tool=name, status="rejected", error=str(e),
             )
             raise
+
+        if budget_error := browser_tool_budget_error(self.ctx, name):
+            await self.bus.publish(RuntimeEvent(
+                type=TOOL_FAILED,
+                run_id=self.ctx.run_id,
+                data=self._event_data({
+                    "tool": name, "tool_call_id": tool_call_id, "error": budget_error,
+                }),
+            ))
+            telemetry.record_tool(
+                self.ctx.to_log_fields(), tool=name, status="rejected", error=budget_error,
+            )
+            return budget_error
 
         # 2) 工具生命周期开始 + 执行预算记账（FR-10.7：预算超限显式终止）
         #    工具输入是执行证据（评测交付物采集来源）：只脱敏不截断（§15.2 E），
@@ -522,6 +689,10 @@ class ToolAdapterFactory:
 
         # 6) 执行（在非 async 线程池跑 sync handler，不阻塞事件循环）
         #    P4-03：瞬态失败按风险策略有限重试（非幂等 retry_policy=none 不重试）
+        #    Browser 工具需要稳定 tool_call_id 对齐 Tool Ledger 的 action_id
+        exec_args = dict(args)
+        if name.startswith("browser_"):
+            exec_args["_tool_call_id"] = tool_call_id
         try:
             async with AsyncExitStack() as stack:
                 db_info = self.ctx.db_info or {}
@@ -534,7 +705,7 @@ class ToolAdapterFactory:
                 executor = ToolExecutor(db, self.ctx.agent_config)
                 executor.ctx = self.ctx
                 result = await execute_with_retry(
-                    name, args, executor,
+                    name, exec_args, executor,
                     bus=self.bus, run_id=self.ctx.run_id,
                     contract=get_side_effect_contract(name),
                 )
@@ -549,7 +720,11 @@ class ToolAdapterFactory:
                 # 结构化来源（如 web_search）必须进入账本证据：正文后的页面摘要会占用
                 # result_payload 配额，若只存文本，尾部来源 URL 会被截断，导致引用核对
                 # 把真实引用误判为未核对（研究任务被错误返工）。
-                payload = text[:_RESULT_PAYLOAD_LIMIT]
+                payload = (
+                    _browser_ledger_payload(text)
+                    if name.startswith("browser_")
+                    else text[:_RESULT_PAYLOAD_LIMIT]
+                )
                 source_urls = [
                     str(source.get("url") or "")
                     for source in (tr.metadata.get("sources") or [])
@@ -580,10 +755,20 @@ class ToolAdapterFactory:
                     duration_ms=float(duration_ms),
                 )
                 # P4-04（AG-06）：大输出卸载，上下文只留预览 + 路径
-                return await limit_for_context_async(text, ctx=self.ctx, tool_name=name)
+                context_text = await limit_for_context_async(
+                    text, ctx=self.ctx, tool_name=name,
+                    limit=_TOOL_CONTEXT_LIMITS.get(name, _TOOL_CONTEXT_LIMIT),
+                )
+                return browser_budget_hint(name, context_text, self.ctx)
 
             if tr.status == STATUS_FAILED:
                 self._consecutive_failures[name] = self._consecutive_failures.get(name, 0) + 1
+                if tr.metadata.get("control_paused"):
+                    # 用户接管导致的暂停不是有效浏览器操作：归还预算，
+                    # 交还后 Agent 仍可继续调研，而不是被接管消耗掉全部额度。
+                    config = getattr(self.ctx, "agent_config", {}) or {}
+                    used = int(config.get("_browser_tool_calls_used") or 0)
+                    config["_browser_tool_calls_used"] = max(0, used - 1)
                 # 业务错误不得伪装成功字符串（§7.2 C）：标记 failed 并回传失败文本
                 # §15.2 E：错误信息统一脱敏后再入账本/事件/日志
                 err_text = redact_secrets(tr.error or tr.text)[:_RESULT_PAYLOAD_LIMIT]

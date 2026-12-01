@@ -39,8 +39,8 @@ _SYSTEM = """你是 General Agent Platform 的工作规划器。你只把用户�
 5. input_refs 只能引用候选上下文（message_i / artifact_<id> / attachment_i / preview_document）或前置步骤产物（step:<step_id>）。
 6. required_capabilities 只能从「已授权能力」中选择；没有授权的能力不得写入计划。
 7. 用户明确指定的交付格式、语言、篇幅、来源要求是硬约束，必须写入 constraints/acceptance_criteria，不得被模型建议覆盖。
-8. 文档交付步骤使用 document_docx；资料检索使用 research；统计分析使用 data_analysis；数据库查询使用 database；代码任务使用 coding；外部副作用使用 business_action；其余使用 general_agent。
-9. 只有显式开启团队协作时才可使用 team；只有软件项目才可使用 software_project。
+8. 文档交付步骤使用 document_docx；资料检索使用 research；统计分析使用 data_analysis；数据库查询使用 database；代码任务使用 coding；外部副作用使用 business_action；需要打开网站、点击/填写页面、跨页面操作或下载网页文件的步骤使用 browser_automation；其余使用 general_agent。
+9. browser_automation 只能由已授权 Browser Tools 的助手使用；计划中不得写 URL、元素 ID、选择器或脚本。只有显式开启团队协作时才可使用 team；只有软件项目才可使用 software_project。
 10. 不要把完整历史、附件正文或源码写进 objective；只写该步骤需要完成什么。
 11. 用户明确给出「先研究/调研 → 再分析/比较 → 最后生成文档/报告」三阶段时，分别建立研究、分析、文档三个步骤，不要把分析合并进研究步骤。
 

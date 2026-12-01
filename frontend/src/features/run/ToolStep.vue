@@ -114,6 +114,25 @@ const TOOL_VERBS: Record<string, [string, string]> = {
   fetch_webpage: ['已抓取网页', '正在抓取网页'],
   http_get: ['已请求网络', '正在请求网络'],
   http_request: ['请求已发送', '请求发送中'],
+  // Browser Agent Runtime：让浏览器步骤在对话流里可读
+  browser_search: ['已搜索网页', '正在搜索网页'],
+  browser_open: ['已打开网站', '正在打开网站'],
+  browser_navigate: ['已跳转页面', '正在跳转页面'],
+  browser_snapshot: ['已读取页面结构', '正在读取页面结构'],
+  browser_screenshot: ['已截图', '正在截图'],
+  browser_click: ['已点击元素', '正在点击元素'],
+  browser_fill: ['已填写输入框', '正在填写输入框'],
+  browser_press: ['已发送按键', '正在发送按键'],
+  browser_select: ['已选择选项', '正在选择选项'],
+  browser_scroll: ['已滚动页面', '正在滚动页面'],
+  browser_wait: ['已等待页面', '正在等待页面'],
+  browser_tabs: ['已读取标签页', '正在读取标签页'],
+  browser_switch_tab: ['已切换标签页', '正在切换标签页'],
+  browser_close_tab: ['已关闭标签页', '正在关闭标签页'],
+  browser_batch: ['已批量操作', '正在批量操作'],
+  browser_upload: ['已上传文件', '正在上传文件'],
+  browser_download: ['已获取下载', '正在获取下载'],
+  browser_confirm_action: ['已确认执行', '正在确认执行'],
 }
 const toolLabel = computed(() => {
   if (props.tool.state === 'failed') return '工具执行失败'

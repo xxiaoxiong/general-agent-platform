@@ -282,3 +282,31 @@ async def test_final_verification_requires_declared_file_artifact(monkeypatch):
     assert final.status == "failed"
     checks = {item.id: item for item in final.final_verification.checks}
     assert checks["artifacts_present"].passed is False
+
+
+def test_repair_prompt_reuses_previous_result_and_gaps():
+    """修复轮次必须带上上一轮成果与验收缺口，禁止重新做全量调研。"""
+    from app.services.work_orchestrator.adapters.base import build_step_prompt
+    from app.services.work_orchestrator.schemas import WorkStepState
+
+    env = _env()
+    step = _step("research", "research")
+    record = _record(step)
+    record.steps["research"] = WorkStepState(
+        status="pending", attempts=2,
+        verification=WorkVerificationResult(
+            status="partial",
+            checks=[WorkCheck(id="claim_evidence", passed=False, detail="C8 未读取")],
+            missing_items=["C8 引用来源未在本次工具账本中读取"],
+        ),
+    )
+    env.step_outputs["research"] = "上一轮报告正文：Agent Swarm 是……"
+    prompt = build_step_prompt(step, record, env)
+    assert "修复轮次" in prompt
+    assert "C8 引用来源未在本次工具账本中读取" in prompt
+    assert "上一轮报告正文" in prompt
+    assert "不要重新进行全量检索" in prompt
+    assert "不得把本步骤自己生成的文件路径" in prompt
+
+    first = _record(step)
+    assert "修复轮次" not in build_step_prompt(step, first, env)

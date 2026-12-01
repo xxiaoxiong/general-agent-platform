@@ -118,6 +118,7 @@ class Settings(BaseSettings):
     AGENT_MAX_TOOL_CALLS: int = 1000            # 工具调用总次数预算（0=不限制）
     AGENT_MAX_MODEL_CALLS: int = 1000           # 模型调用次数预算（0=不限制）
     AGENT_RUN_TIMEOUT: float = 0.0              # 单次运行总时限（秒），0=不限制
+    AGENT_DOCUMENT_RUN_TIMEOUT: float = 1800.0  # 文档任务总时限（秒），深度调研+文档生成需要更长
     # P1-05 §13：HITL 等待时间是否计入 Run Timeout。True=计入（deadline 绝对、含等待）；
     # False=不计入（HITL 恢复时按等待时长顺延 deadline，只耗执行时间不耗人工等待）。
     AGENT_HITL_WAIT_COUNTS_TO_TIMEOUT: bool = False
@@ -293,12 +294,48 @@ class Settings(BaseSettings):
     BROWSER_SERVICE_URL: str = "http://browser-service:9300"
     BROWSER_SERVICE_TOKEN: str = ""             # 为空=内置浏览器关闭（fail-closed）
     BROWSER_SESSION_TTL: int = 1800             # 浏览器会话最长生命周期（秒）
-    BROWSER_SESSION_IDLE_TIMEOUT: int = 120     # 无客户端连接后的回收时间（秒）
+    BROWSER_SESSION_IDLE_TIMEOUT: int = 120     # 无客户端连接后的回收时间（秒，仅 Preview；Agent 会话只受 TTL 约束）
     BROWSER_MAX_SESSIONS: int = 4               # 单浏览器服务并发会话上限
     BROWSER_VIEWPORT_WIDTH: int = 1280          # 默认页面视口（前端连接后按面板尺寸调整）
     BROWSER_VIEWPORT_HEIGHT: int = 800
-    BROWSER_FRAME_QUALITY: int = 60             # 帧 JPEG 质量
-    BROWSER_FRAME_INTERVAL_MS: int = 70         # 帧最小间隔（≈14fps）
+    BROWSER_DEVICE_SCALE_FACTOR: float = 1.5    # 浏览器画面设备像素倍率（高分屏清晰度）
+    BROWSER_FRAME_QUALITY: int = 80             # 帧 JPEG 质量
+    BROWSER_FRAME_INTERVAL_MS: int = 30         # 帧最小间隔（≈33fps）
+
+    # ── Browser Automation Runtime（Agent 公网浏览器，任务书 §2 / §9）──────
+    # 与 Sandbox Browser Preview 独立：Preview 只能访问 Preview Proxy 指定内部地址；
+    # Agent Mode 只能访问公网 HTTP(S)，必须经过 browser-service 内置 Egress Proxy。
+    BROWSER_AGENT_ENABLED: bool = True
+    BROWSER_AGENT_ALLOWED_DOMAINS: str = ""     # 空=任意公网；逗号分隔，允许子域
+    BROWSER_AGENT_BLOCKED_DOMAINS: str = ""     # 逗号分隔，优先于允许列表
+    BROWSER_AGENT_ALLOWED_PORTS: str = "80,443,8080,8443"
+    BROWSER_INTERNAL_ALLOWLIST: str = ""        # 管理员精确授权的内网 host:port
+    # 浏览器内搜索入口（browser_search）：必须包含 {query}，由服务端拼接受信任的搜索引擎；
+    # 默认 Bing（国内外均可访问），可替换为企业内搜索页或其它公网搜索引擎。
+    BROWSER_SEARCH_URL_TEMPLATE: str = "https://www.bing.com/search?q={query}"
+    # 单次 Run 的浏览器搜索次数上限：0 = 不单独限制（仍受整体工具/时间预算约束）。
+    # 默认不再固定次数：由模型按需搜索，避免“达到 4 次上限”打断正常调研。
+    BROWSER_SEARCH_MAX_PER_RUN: int = 0
+    # 浏览器任务执行预算：防止模型在搜索结果/工作区之间无限探索
+    BROWSER_TASK_MAX_TOOL_CALLS: int = 40
+    BROWSER_TASK_MAX_STEPS: int = 80
+    BROWSER_TASK_MAX_SECONDS: float = 240.0
+    # 用户接管浏览器时，在途的 Agent 浏览器动作等待交还的时长（秒）。
+    # 0 = 立即失败；短暂查看/登录后点“交还”应在同一次工具调用内继续执行。
+    BROWSER_USER_TAKEOVER_WAIT_SECONDS: float = 90.0
+    BROWSER_MAX_TABS: int = 8                   # 单会话最大 Tab 数
+    BROWSER_SNAPSHOT_MAX_ELEMENTS: int = 120    # Snapshot 最大元素数（防上下文膨胀）
+    BROWSER_SNAPSHOT_MAX_TEXT: int = 2000       # Snapshot 页面正文最大字符数
+    BROWSER_ACTION_TIMEOUT_SECONDS: float = 20.0
+    BROWSER_NAVIGATION_TIMEOUT_SECONDS: float = 30.0
+    BROWSER_MAX_DOWNLOAD_MB: int = 50           # 单文件下载上限
+    BROWSER_MAX_UPLOAD_MB: int = 25             # 单文件上传上限
+    BROWSER_ARTIFACT_DIR: str = "./data/browser_artifacts"
+    BROWSER_CLOSE_ON_RUN_FINISH: bool = False   # Run 结束保留会话供用户查看/接管；true 才清理临时会话
+    BROWSER_AGENT_MAX_SESSIONS_PER_USER: int = 4
+    BROWSER_EGRESS_ENABLED: bool = True         # browser-service 公网出口代理
+    BROWSER_EGRESS_PORT: int = 9310             # browser-service 内 Egress Proxy 监听端口
+
 
     # ── Knowledge Ingestion & RAG（任务书 §17.2）──────────────────────────
     KNOWLEDGE_ENABLED: bool = True
@@ -353,6 +390,9 @@ class Settings(BaseSettings):
     KNOWLEDGE_MIN_RRF_SCORE: float = 0.0
     KNOWLEDGE_RERANKER_ENABLED: bool = False      # 默认关闭，便于性能对比
     KNOWLEDGE_RERANKER_MODEL: str = "BAAI/bge-reranker-base"
+    # 默认只用本地已缓存模型：离线部署下 fastembed 联网下载会重试数十秒并阻塞请求。
+    # 需要首次自动下载时显式设为 false，并确保构建/运行环境可访问 HuggingFace。
+    KNOWLEDGE_RERANKER_LOCAL_FILES_ONLY: bool = True
     KNOWLEDGE_RERANK_TOP_K: int = 20
     KNOWLEDGE_LEGACY_FALLBACK: bool = True        # 新索引不可用时回退旧词法检索
 
@@ -396,8 +436,12 @@ class Settings(BaseSettings):
     CONVERSATION_MEMORY_MAX_PER_SESSION: int = 2
     # 主动检索工具单条片段字符上限（完整原文用 get_conversation_source 二次读取）
     CONVERSATION_MEMORY_TOOL_SNIPPET_CHARS: int = 600
-    # 会话记忆独立 Reranker 开关（知识库开关不受影响；不可用时自动降级并短时禁用）
-    CONVERSATION_MEMORY_RERANK_ENABLED: bool = True
+    # 会话记忆 Reranker 开关（知识库开关不受影响；不可用时自动降级并短时禁用）。
+    # 默认关闭：本地 CrossEncoder 模型未随镜像分发时，fastembed 会反复尝试联网下载，
+    # 会把每轮对话的自动预取阻塞数十秒；需要质量优先时再显式开启并预置模型。
+    CONVERSATION_MEMORY_RERANK_ENABLED: bool = False
+    # Reranker 单次调用超时：超时立即降级为融合排序，绝不阻塞本轮执行
+    CONVERSATION_MEMORY_RERANK_TIMEOUT: float = 3.0
     # 乱码/编码损坏内容门禁：入库与检索双保险，避免无意义向量污染召回
     CONVERSATION_MEMORY_GARBLED_GUARD_ENABLED: bool = True
     # 存量历史自动回填：启动时扫描未索引会话并逐会话入队（低优先级，不阻塞新消息）
@@ -448,12 +492,16 @@ class Settings(BaseSettings):
             )
         if float(self.AGENT_WORK_PLAN_TIMEOUT) <= 0:
             raise RuntimeError("配置非法：AGENT_WORK_PLAN_TIMEOUT 必须大于 0。")
+        if float(self.AGENT_DOCUMENT_RUN_TIMEOUT) < 0:
+            raise RuntimeError("配置非法：AGENT_DOCUMENT_RUN_TIMEOUT 不能为负数。")
         if self.CONVERSATION_MEMORY_PLANNER_MODE not in {"llm", "off"}:
             raise RuntimeError(
                 "配置非法：CONVERSATION_MEMORY_PLANNER_MODE 只能为 llm / off。"
             )
         if float(self.CONVERSATION_MEMORY_PLANNER_TIMEOUT) <= 0:
             raise RuntimeError("配置非法：CONVERSATION_MEMORY_PLANNER_TIMEOUT 必须大于 0。")
+        if float(self.CONVERSATION_MEMORY_RERANK_TIMEOUT) <= 0:
+            raise RuntimeError("配置非法：CONVERSATION_MEMORY_RERANK_TIMEOUT 必须大于 0。")
         if not 1 <= int(self.CONVERSATION_MEMORY_TOP_K) <= 20:
             raise RuntimeError("配置非法：CONVERSATION_MEMORY_TOP_K 必须在 1~20 之间。")
         if int(self.CONVERSATION_MEMORY_CONTEXT_TOKEN_BUDGET) < 200:
@@ -559,6 +607,53 @@ class Settings(BaseSettings):
                 "配置非法：BROWSER_SERVICE_TOKEN 必须为至少 16 位的内部服务令牌"
                 "（Backend 与 browser-service 共用；留空表示不启用内置浏览器）。"
             )
+        search_template = (self.BROWSER_SEARCH_URL_TEMPLATE or "").strip()
+        if "{query}" not in search_template or not search_template.lower().startswith(
+            ("http://", "https://")
+        ):
+            raise RuntimeError(
+                "配置非法：BROWSER_SEARCH_URL_TEMPLATE 必须是包含 {query} 的 HTTP(S) 模板。"
+            )
+        if int(self.BROWSER_SEARCH_MAX_PER_RUN) < 0:
+            raise RuntimeError("配置非法：BROWSER_SEARCH_MAX_PER_RUN 不能为负数（0=不限制）。")
+        if int(self.BROWSER_TASK_MAX_TOOL_CALLS) <= 0 or int(self.BROWSER_TASK_MAX_STEPS) <= 0:
+            raise RuntimeError(
+                "配置非法：BROWSER_TASK_MAX_TOOL_CALLS / BROWSER_TASK_MAX_STEPS 必须大于 0。"
+            )
+        if float(self.BROWSER_TASK_MAX_SECONDS) <= 0:
+            raise RuntimeError("配置非法：BROWSER_TASK_MAX_SECONDS 必须大于 0。")
+        if float(self.BROWSER_USER_TAKEOVER_WAIT_SECONDS) < 0:
+            raise RuntimeError("配置非法：BROWSER_USER_TAKEOVER_WAIT_SECONDS 不能为负数。")
+        # Browser Agent：端口白名单必须是合法端口；Snapshot 上限必须为正，
+        # 否则会把整页 DOM/正文塞进模型上下文（任务书 §4.3 / §14.5）
+        for raw in (self.BROWSER_AGENT_ALLOWED_PORTS or "").split(","):
+            item = raw.strip()
+            if not item:
+                continue
+            try:
+                port = int(item)
+            except ValueError:
+                raise RuntimeError(
+                    f"配置非法：BROWSER_AGENT_ALLOWED_PORTS 含非法端口 {item!r}。"
+                ) from None
+            if not 1 <= port <= 65535:
+                raise RuntimeError(
+                    f"配置非法：BROWSER_AGENT_ALLOWED_PORTS 端口超出范围（{port}）。"
+                )
+        if int(self.BROWSER_SNAPSHOT_MAX_ELEMENTS) <= 0:
+            raise RuntimeError("配置非法：BROWSER_SNAPSHOT_MAX_ELEMENTS 必须大于 0。")
+        if not 1.0 <= float(self.BROWSER_DEVICE_SCALE_FACTOR) <= 2.0:
+            raise RuntimeError("配置非法：BROWSER_DEVICE_SCALE_FACTOR 必须在 1.0~2.0。")
+        if not 20 <= int(self.BROWSER_FRAME_QUALITY) <= 95:
+            raise RuntimeError("配置非法：BROWSER_FRAME_QUALITY 必须在 20~95。")
+        if int(self.BROWSER_FRAME_INTERVAL_MS) < 16:
+            raise RuntimeError("配置非法：BROWSER_FRAME_INTERVAL_MS 不能小于 16。")
+        if int(self.BROWSER_SNAPSHOT_MAX_TEXT) <= 0:
+            raise RuntimeError("配置非法：BROWSER_SNAPSHOT_MAX_TEXT 必须大于 0。")
+        if int(self.BROWSER_MAX_TABS) <= 0:
+            raise RuntimeError("配置非法：BROWSER_MAX_TABS 必须大于 0。")
+        if int(self.BROWSER_MAX_DOWNLOAD_MB) <= 0 or int(self.BROWSER_MAX_UPLOAD_MB) <= 0:
+            raise RuntimeError("配置非法：BROWSER_MAX_DOWNLOAD_MB / BROWSER_MAX_UPLOAD_MB 必须大于 0。")
         if not self.SANDBOX_ENABLED:
             return
         if len((self.SANDBOX_RUNNER_TOKEN or "").strip()) < 16:

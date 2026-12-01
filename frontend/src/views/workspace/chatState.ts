@@ -240,6 +240,8 @@ export function useWorkspaceState() {
 
   // ── 右侧文件面板状态（当前会话工作目录文件清单）────────────────────────────
   const filesPanelOpen = ref(false)
+  /** 右侧 Agent 浏览器面板（Browser Automation Runtime） */
+  const browserPaneOpen = ref(false)
   const fileList = ref<WorkspaceFile[]>([])
   const filesLoading = ref(false)
   const filesError = ref('')
@@ -350,7 +352,7 @@ export function useWorkspaceState() {
     documentInputsBusy, documentInputErrors,
     attachments, attachmentUrls, preview, previewState,
     filesPanelOpen, fileList, filesLoading, filesError, filesTruncated,
-    workspaceVersion, noteWorkspaceChange,
+    workspaceVersion, noteWorkspaceChange, browserPaneOpen,
     isImageName, attachmentUrl, releaseAttachmentUrl, loadFilePreview, clearAttachments,
     closePreview, resetDocumentTask,
     numericQuery, syncConversationUrl, openHistory, closeHistory, syncHistoryVisibility,

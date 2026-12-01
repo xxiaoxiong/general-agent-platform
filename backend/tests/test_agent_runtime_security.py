@@ -70,6 +70,17 @@ class TestWebhookSSRF:
         with pytest.raises(ToolPolicyError):
             p.check_url("http://metadata.google.internal/computeMetadata/v1/")
 
+    @pytest.mark.asyncio
+    async def test_browser_url_rejection_is_recoverable(self):
+        """浏览器 URL 被策略拒绝只返回工具错误，不终止整个 Run。"""
+        ctx = await make_db_ctx()
+        factory = ToolAdapterFactory(
+            ctx, ToolPolicy(allowed_tools={"browser_open"}), _bus(),
+        )
+        result = await factory._execute("browser_open", {"url": "http://127.0.0.1/hook"})
+        assert "安全策略拒绝" in result
+        assert "browser_search" in result
+
 
 # ── SEC-02：SMTP Host 统一网络策略 ─────────────────────────────────────────
 

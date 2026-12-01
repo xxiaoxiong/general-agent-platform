@@ -132,10 +132,41 @@ def build_step_prompt(
         prior = prior_outputs_text(step, record, env)
         if prior:
             lines.append("\n## 前序步骤成果（仅包含本步骤声明的依赖）\n" + prior)
+            lines.append(
+                "- 前序步骤已完成资料检索：本步骤不要重复 browser_search / browser_open "
+                "相同来源，优先基于前序成果完成分析或写作。"
+            )
+    state = record.steps.get(step.id)
+    if state is not None and int(state.attempts or 0) > 1:
+        lines.append("\n## 修复轮次（同一验收项，禁止重做整轮调研）")
+        verification = state.verification
+        missing = [
+            str(item).strip()
+            for item in (verification.missing_items if verification else [])
+            if str(item).strip()
+        ]
+        if missing:
+            lines.append(
+                "- 上一轮验收缺口：\n"
+                + "\n".join(f"  - {_clip(item, 400)}" for item in missing[:8])
+            )
+        previous = _clip(env.step_outputs.get(step.id) or "", 6000)
+        if previous:
+            lines.append(
+                "\n## 上一轮已产出的结果（在此基础上修订，不要重新开始）\n" + previous
+            )
+        lines.append(
+            "- 修复要求：复用上一轮已读取、已核验的来源与结论，只补齐上述缺口；"
+            "不要重新进行全量检索，不要重复打开已经读取过的 URL；"
+            "若缺口只是引用编号或表述问题，直接修订正文；只有确有必要才补充检索。"
+        )
     lines.append(
         "\n## 执行要求\n"
         "只完成本步骤目标；不要提前执行后续步骤（例如本步骤是检索/分析时，不要生成最终 Word、PDF、压缩包或发送邮件）。\n"
+        "浏览器 / 检索工具总调用不超过 40 次；信息足够就立即整理本步骤结果，不要为“更完整”反复打开来源。\n"
         "只有本步骤的 deliverables 明确声明文件交付时，才写入 /workspace/ 并在最终回答中说明实际路径。\n"
+        "引用来源必须是本步骤真实读取过的网页 URL 或用户提供的资料；"
+        "不得把本步骤自己生成的文件路径（如 /workspace/xxx.docx）当作引用来源。\n"
         "不要声称未实际执行或未实际生成的内容已完成。"
     )
     return "\n".join(lines)

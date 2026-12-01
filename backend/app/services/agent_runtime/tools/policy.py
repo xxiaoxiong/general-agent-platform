@@ -147,6 +147,30 @@ def _bootstrap_builtin_profiles() -> None:
         ToolRiskProfile("get_service_status", ToolRisk.READ, **read_only),
         ToolRiskProfile("get_service_logs", ToolRisk.READ, **read_only),
         ToolRiskProfile("get_preview_url", ToolRisk.READ, **read_only),
+        # Browser Automation Runtime：读取 / 导航只读（网络访问），
+        # 点击/填写/按键/选择/标签页属于外部写操作（不可幂等、禁止自动重放）；
+        # 上传与高风险确认进入 HITL（browser_confirm_action 本身是审批入口）
+        ToolRiskProfile("browser_search", ToolRisk.NETWORK, network_access=True, **read_only),
+        ToolRiskProfile("browser_open", ToolRisk.NETWORK, network_access=True, **read_only),
+        ToolRiskProfile("browser_navigate", ToolRisk.NETWORK, network_access=True, **read_only),
+        ToolRiskProfile("browser_snapshot", ToolRisk.READ, **read_only),
+        ToolRiskProfile("browser_screenshot", ToolRisk.READ, **read_only),
+        ToolRiskProfile("browser_tabs", ToolRisk.READ, **read_only),
+        ToolRiskProfile("browser_wait", ToolRisk.READ, **read_only),
+        ToolRiskProfile("browser_scroll", ToolRisk.READ, **read_only),
+        ToolRiskProfile("browser_click", ToolRisk.WRITE, **non_idem),
+        ToolRiskProfile("browser_fill", ToolRisk.WRITE, **non_idem),
+        ToolRiskProfile("browser_press", ToolRisk.WRITE, **non_idem),
+        ToolRiskProfile("browser_select", ToolRisk.WRITE, **non_idem),
+        ToolRiskProfile("browser_switch_tab", ToolRisk.WRITE, **non_idem),
+        ToolRiskProfile("browser_close_tab", ToolRisk.WRITE, **non_idem),
+        ToolRiskProfile("browser_batch", ToolRisk.WRITE, **non_idem),
+        ToolRiskProfile("browser_upload", ToolRisk.DANGEROUS, requires_approval=True,
+                        file_access=True, **non_idem),
+        ToolRiskProfile("browser_download", ToolRisk.NETWORK, network_access=True,
+                        file_access=True, **read_only),
+        ToolRiskProfile("browser_confirm_action", ToolRisk.DANGEROUS,
+                        requires_approval=True, **non_idem),
     ]
     for p in entries:
         register_tool_risk(p)

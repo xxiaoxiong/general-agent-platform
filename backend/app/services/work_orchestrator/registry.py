@@ -17,6 +17,11 @@ RESEARCH_TOOLS = frozenset({"web_search", "fetch_webpage", "http_get", "knowledg
 DATABASE_TOOLS = frozenset({"db_schema", "db_query", "db_count", "db_aggregate"})
 BUSINESS_TOOLS = frozenset({"http_post", "send_email_tool", "webhook_notify"})
 CODING_TOOLS = frozenset({"python_exec", "execute", "execute_command", "start_service"})
+BROWSER_TOOLS = frozenset({
+    "browser_search", "browser_open", "browser_navigate", "browser_snapshot", "browser_click",
+    "browser_fill", "browser_press", "browser_select", "browser_tabs",
+    "browser_download", "browser_upload", "browser_confirm_action",
+})
 
 
 @dataclass(frozen=True)
@@ -37,7 +42,9 @@ _REGISTRY: dict[str, ExecutorSpec] = {
     "research": ExecutorSpec(
         "research", "deep_agent", "资料检索与研究",
         "联网搜索、网页读取、来源整理与事实核验",
-        requires_tools=RESEARCH_TOOLS,
+        # 用户明确要求内置浏览器时 web_search/fetch_webpage 会被收窄，
+        # 研究步骤改用 browser_search/browser_open 完成，仍属于同一执行器。
+        requires_tools=RESEARCH_TOOLS | BROWSER_TOOLS,
     ),
     "data_analysis": ExecutorSpec(
         "data_analysis", "deep_agent", "数据分析",
@@ -56,6 +63,12 @@ _REGISTRY: dict[str, ExecutorSpec] = {
         "business_action", "deep_agent", "受控业务操作",
         "发邮件、Webhook、通知等外部副作用操作，继续遵守 ToolPolicy 与 HITL 审批",
         requires_tools=BUSINESS_TOOLS,
+    ),
+    "browser_automation": ExecutorSpec(
+        "browser_automation", "deep_agent", "浏览器自动化",
+        "打开公网网站、读取页面结构、语义化操作页面、下载/上传文件；"
+        "继续遵守 SSRF / 控制租约 / HITL 与 Tool Ledger",
+        requires_tools=BROWSER_TOOLS,
     ),
     "document_docx": ExecutorSpec(
         "document_docx", "document_graph", "Word 文档",
@@ -121,7 +134,11 @@ class ExecutorRegistry:
         if spec.requires_tools and not (available & set(spec.requires_tools)):
             missing = "、".join(sorted(spec.requires_tools))
             return ResolvedExecutor(spec, False, f"当前助手缺少该执行器所需工具（{missing}）")
-        if spec.profile in {"research"} and not self.web_enabled:
+        if (
+            spec.profile in {"research"}
+            and not self.web_enabled
+            and not (available & BROWSER_TOOLS)
+        ):
             return ResolvedExecutor(spec, False, "本轮已关闭联网检索")
         return ResolvedExecutor(spec, True)
 

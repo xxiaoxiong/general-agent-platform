@@ -35,6 +35,7 @@ from app.models.goal import GoalContract, GoalIteration
 from app.models.research import (
     ResearchClaim, ResearchEvidence, ResearchPlan, ResearchSource,
 )
+from app.models.browser import BrowserDownload, BrowserProfile, BrowserSession
 
 __all__ = [
     "User", "Role", "Permission", "UserRole", "RolePermission",
@@ -60,4 +61,5 @@ __all__ = [
     "SandboxCommandOperation", "SandboxEvent", "SandboxResourceProfile",
     "GoalContract", "GoalIteration",
     "ResearchPlan", "ResearchSource", "ResearchEvidence", "ResearchClaim",
+    "BrowserSession", "BrowserProfile", "BrowserDownload",
 ]

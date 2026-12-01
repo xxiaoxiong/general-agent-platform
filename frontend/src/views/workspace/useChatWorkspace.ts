@@ -143,11 +143,14 @@ export function useChatWorkspace(st: WorkspaceState, scroll: ReturnType<typeof u
 
   // ── 消息加载与历史回放 ─────────────────────────────────────────────────────
 
-  function replayConversationRun(convId: number, runId: string, content = '', messageId?: string) {
+  function replayConversationRun(
+    convId: number, runId: string, content = '', messageId?: string,
+    options: { live?: boolean } = {},
+  ) {
     const msg = st.pushMsg(convId, {
       role: 'assistant', content, blocks: [], runId, streaming: true, pendingActions: [],
       lastActivity: 'other', lastEventAt: Date.now(), liveStatus: '正在恢复执行进度…',
-      messageId,
+      messageId, replay: true, liveReconnect: options.live === true,
     })
     const controller = new AbortController()
     st.historyStreams.set(runId, controller)
@@ -235,7 +238,9 @@ export function useChatWorkspace(st: WorkspaceState, scroll: ReturnType<typeof u
             typeof m.message_id === 'string' ? m.message_id : undefined)
         }
       }
-      if (c.active_run_id && !assistantRuns.has(c.active_run_id)) replayConversationRun(c.id, c.active_run_id)
+      if (c.active_run_id && !assistantRuns.has(c.active_run_id)) {
+        replayConversationRun(c.id, c.active_run_id, '', undefined, { live: true })
+      }
     } catch {
       st.convMessages.delete(c.id)
       st.failedMessagesFor.add(c.id)

@@ -539,6 +539,33 @@ async def test_truncated_but_valid_json_retries_with_compact_prompt():
 
 
 @pytest.mark.asyncio
+async def test_model_json_ignores_extra_metadata_fields():
+    """模型附带 request_id 等元数据时直接忽略，不应触发整轮重试。"""
+    from types import SimpleNamespace
+
+    from langchain_core.messages import AIMessage
+
+    from app.services.documents.graphs import SectionContent
+    from app.services.documents.workflow_support import model_json
+
+    prompts, steps = [], []
+
+    async def invoke(messages, config):
+        prompts.append(messages[0].content)
+        return AIMessage(content=(
+            '{"request_id":"req-123","blocks":[{"type":"paragraph","text":"完整内容。"}]}'
+        ))
+
+    async def step(operation):
+        steps.append(operation)
+
+    context = SimpleNamespace(model=SimpleNamespace(ainvoke=invoke), step=step)
+    section = await model_json(context, {}, "write_section", "编写章节", {}, SectionContent)
+    assert [block.text for block in section.blocks] == ["完整内容。"]
+    assert len(prompts) == 1 and steps == []
+
+
+@pytest.mark.asyncio
 async def test_model_json_reports_progress_during_slow_calls(monkeypatch):
     """长模型调用期间必须周期性上报进度，避免前端长时间没有任何事件。"""
     import asyncio
