@@ -8,8 +8,14 @@
     </button>
   </div>
 
+  <!-- 降级预览说明（扩展名与内容不符 / 版式转换失败等） -->
+  <div v-if="data?.notice" class="fp-notice">
+    <Info :size="14" />
+    <span>{{ data.notice }}</span>
+  </div>
+
   <!-- 内容体（预览面板与工作目录文件面板共用） -->
-  <div class="fp-body" :class="{ 'no-pad': data?.kind === 'image' || data?.kind === 'pdf' }">
+  <div class="fp-body" :class="{ 'no-pad': ['image', 'pdf', 'audio', 'video'].includes(data?.kind || '') }">
     <!-- 加载态 -->
     <div v-if="loading" class="fp-state" role="status">
       <LoaderCircle class="mini-spin" :size="16" />
@@ -44,6 +50,14 @@
         :src="data.objectUrl"
         :title="data.name"
       ></iframe>
+
+      <!-- 音频 / 视频：浏览器原生播放器 -->
+      <div v-else-if="data.kind === 'audio' && data.objectUrl" class="fp-media">
+        <audio :src="data.objectUrl" controls :title="data.name"></audio>
+      </div>
+      <div v-else-if="data.kind === 'video' && data.objectUrl" class="fp-media">
+        <video :src="data.objectUrl" controls :title="data.name"></video>
+      </div>
 
       <!-- Markdown -->
       <MessageMarkdown
@@ -197,6 +211,15 @@ const originalName = computed(() => {
 }
 .fp-link-btn:hover { background: var(--ui-accent-soft); }
 
+/* 降级预览说明 */
+.fp-notice {
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  padding: 6px 12px; font-size: 11.5px; line-height: 1.5;
+  color: var(--ui-warning); background: var(--ui-warning-soft);
+  border-bottom: 1px solid var(--ui-border);
+}
+.fp-notice svg { flex: none; }
+
 /* 内容体 */
 .fp-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
 .fp-body.no-pad { padding: 0; overflow: hidden; display: flex; }
@@ -217,6 +240,14 @@ const originalName = computed(() => {
 
 /* PDF */
 .fp-pdf { flex: 1; width: 100%; height: 100%; border: none; display: block; background: var(--ui-code-bg); }
+
+/* 音视频 */
+.fp-media {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: var(--ui-code-bg);
+}
+.fp-media audio { width: min(520px, 100%); }
+.fp-media video { max-width: 100%; max-height: 100%; border-radius: var(--ui-radius-sm); background: #000; }
 
 /* 代码：行号槽 + 高亮 */
 .fp-code-wrap {

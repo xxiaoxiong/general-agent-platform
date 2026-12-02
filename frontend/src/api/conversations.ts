@@ -35,6 +35,8 @@ export interface FilePreview {
   /** 表格二维数组（csv / xlsx） */
   rows?: string[][]
   truncated?: boolean
+  /** 降级预览说明（例如扩展名与实际内容不符、版式转换失败） */
+  notice?: string
 }
 
 /** 预览内容 = 元数据 + 图片/PDF 的本地 objectURL（前端解析后附加） */
@@ -97,8 +99,10 @@ export const conversationApi = {
       `/conversations/${id}/files/${encodeURIComponent(filename)}`, { responseType: 'blob' },
     ),
   /** 通用工作区文件预览元数据（path 可为 uploads/xx 或 Agent 产物相对路径） */
-  filePreview: (id: number, path: string) =>
-    inlineRequest.get<unknown, FilePreview>(`/conversations/${id}/file-preview`, { params: { path, layout_only: true } }),
+  filePreview: (id: number, path: string, layoutOnly = true) =>
+    inlineRequest.get<unknown, FilePreview>(`/conversations/${id}/file-preview`, {
+      params: { path, layout_only: layoutOnly },
+    }),
   filePreviewPdf: (id: number, path: string, signal?: AbortSignal) =>
     inlineRequest.get<unknown, Blob>(`/conversations/${id}/file-preview-pdf`, {
       params: { path }, responseType: 'blob', signal,

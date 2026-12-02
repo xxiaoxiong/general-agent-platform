@@ -20,7 +20,9 @@
         <component :is="meta.icon" />
       </span>
       <div class="fp-title">
-        <span class="fp-name" :title="data?.path || name">{{ data?.name || name }}</span>
+        <el-tooltip :content="data?.path || name || ''" placement="bottom" :show-after="300">
+          <span class="fp-name" :title="data?.path || name">{{ data?.name || name }}</span>
+        </el-tooltip>
         <span class="fp-kind" :style="{ color: meta.color, background: meta.bg }">{{ meta.label }}</span>
       </div>
       <div class="fp-actions">
@@ -42,6 +44,13 @@
         </button>
       </div>
     </header>
+
+    <PreviewTabStrip
+      v-if="tabs && tabs.length"
+      :tabs="tabs || []" :active-path="activePath || data?.path || ''"
+      @select="emit('select-tab', $event)" @close="emit('close-tab', $event)"
+      @action="onTabAction"
+    />
 
     <!-- 完整相对路径（防同名混淆） -->
     <div v-if="data?.path" class="fp-path" :title="data.path">{{ data.path }}</div>
@@ -66,6 +75,7 @@ import { computed, ref } from 'vue'
 import { Download, Maximize, Minimize, X } from '@lucide/vue'
 import type { PreviewContent } from '@/api/conversations'
 import FilePreviewBody from './FilePreviewBody.vue'
+import PreviewTabStrip, { type PreviewTabItem } from './PreviewTabStrip.vue'
 import { KIND_META, type FileKindMeta } from './fileKinds'
 import { useResizablePanel } from './useResizablePanel'
 
@@ -75,20 +85,36 @@ const props = defineProps<{
   name?: string
   loading?: boolean
   error?: string
+  /** 多文件页签（独立预览面板传入；文档产物预览不传） */
+  tabs?: PreviewTabItem[]
+  activePath?: string
 }>()
 
-const emit = defineEmits<{ close: []; download: []; 'open-original': [path: string] }>()
+const emit = defineEmits<{
+  close: []
+  download: []
+  'open-original': [path: string]
+  'select-tab': [path: string]
+  'close-tab': [path: string]
+  'tab-action': [action: string, path: string]
+}>()
 
 const panel = ref<HTMLElement>()
 const separator = ref<HTMLElement>()
 const {
   visibleWidth, minWidth, availableWidth, maximized, resizing,
   startResize, moveResize, releaseResize, resizeWithKeyboard,
-} = useResizablePanel(panel, separator, { width: 460, minWidth: 320 })
+} = useResizablePanel(panel, separator, {
+  width: 620, minWidth: 320, storageKey: 'workspace-side-panel-width',
+})
 
 function closeOverlay() {
   if (maximized.value) maximized.value = false
   else emit('close')
+}
+
+function onTabAction(action: string, path: string) {
+  emit('tab-action', action, path)
 }
 
 /** 类型 -> 图标 / 标签 / 配色（头部视觉锚点，映射表与文件面板共用） */

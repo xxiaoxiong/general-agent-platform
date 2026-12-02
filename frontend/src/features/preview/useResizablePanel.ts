@@ -1,15 +1,31 @@
 /**
- * 右侧面板宽度拖动 / 键盘调整 + 放大（FilePreviewPanel 与 WorkspaceFilesPanel 共用）。
+ * 右侧面板宽度拖动 / 键盘调整 + 放大（浏览器 / 文件预览 / 文件面板共用）。
  * 左缘分隔条拖动改宽；方向键微调；放大为覆盖式大面板。
+ * 传入 storageKey 可让多个面板共用同一宽度，切换面板时不闪回默认宽度。
  */
 import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
 
 export function useResizablePanel(
   panel: Ref<HTMLElement | undefined>,
   separator: Ref<HTMLElement | undefined>,
-  options: { width?: number; minWidth?: number } = {},
+  options: { width?: number; minWidth?: number; storageKey?: string } = {},
 ) {
-  const panelWidth = ref(options.width ?? 460)
+  function storedWidth(): number | undefined {
+    if (!options.storageKey) return undefined
+    try {
+      const value = Number(localStorage.getItem(options.storageKey))
+      return Number.isFinite(value) && value > 0 ? value : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  function persistWidth() {
+    if (!options.storageKey) return
+    try { localStorage.setItem(options.storageKey, String(visibleWidth.value)) } catch { /* 忽略隐私模式写入失败 */ }
+  }
+
+  const panelWidth = ref(storedWidth() ?? options.width ?? 460)
   const availableWidth = ref(panelWidth.value)
   const minWidth = computed(() => Math.min(options.minWidth ?? 320, availableWidth.value))
   const visibleWidth = computed(() => clampWidth(panelWidth.value))
@@ -56,6 +72,7 @@ export function useResizablePanel(
     document.body.style.userSelect = userSelect
     window.removeEventListener('blur', stopResize)
     if (separator.value?.hasPointerCapture(pointerId)) separator.value.releasePointerCapture(pointerId)
+    persistWidth()
   }
 
   function resizeWithKeyboard(event: KeyboardEvent) {
@@ -68,6 +85,7 @@ export function useResizablePanel(
     if (typeof size !== 'number') return
     event.preventDefault()
     panelWidth.value = clampWidth(size)
+    persistWidth()
   }
 
   onMounted(() => {

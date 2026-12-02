@@ -2,7 +2,7 @@
  * 预览类型 -> 图标 / 标签 / 配色（文件面板列表与预览头部共用的视觉锚点）。
  */
 import type { Component } from 'vue'
-import { CodeXml, FileText, Folder, Image as ImageIcon, Notebook, Table } from '@lucide/vue'
+import { CodeXml, FileText, Film, Folder, Image as ImageIcon, Music, Notebook, Table } from '@lucide/vue'
 import type { PreviewContent } from '@/api/conversations'
 
 export interface FileKindMeta {
@@ -14,6 +14,8 @@ export interface FileKindMeta {
 
 export const KIND_META: Record<PreviewContent['kind'], FileKindMeta> = {
   image: { label: '图片', icon: ImageIcon, color: 'var(--ui-success)', bg: 'var(--ui-success-soft)' },
+  audio: { label: '音频', icon: Music, color: 'var(--ui-info)', bg: 'var(--ui-info-soft)' },
+  video: { label: '视频', icon: Film, color: 'var(--ui-info)', bg: 'var(--ui-info-soft)' },
   pdf: { label: 'PDF', icon: FileText, color: 'var(--ui-danger)', bg: 'var(--ui-danger-soft)' },
   markdown: { label: 'Markdown', icon: Notebook, color: 'var(--ui-info)', bg: 'var(--ui-info-soft)' },
   code: { label: '代码', icon: CodeXml, color: 'var(--ui-accent)', bg: 'var(--ui-accent-soft)' },

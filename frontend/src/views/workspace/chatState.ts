@@ -232,11 +232,14 @@ export function useWorkspaceState() {
     previewUrl?: string
   }>>([])
   const attachmentUrls = new Set<string>()
-  const preview = ref<PreviewState | null>(null)
-  const previewState = {
-    generation: 0,
-    controller: undefined as AbortController | undefined,
-  }
+  /** 右侧文件预览页签（点击多个文件时逐页签打开；path 为稳定标识） */
+  const previewTabs = ref<PreviewState[]>([])
+  const activePreviewPath = ref('')
+  /** 当前激活页签（模板与下载入口使用） */
+  const preview = computed<PreviewState | null>(() =>
+    previewTabs.value.find((tab) => tab.path === activePreviewPath.value) ?? null)
+  /** 预览请求中断控制器（按文件路径；关闭页签 / 切换会话时取消在途请求） */
+  const previewRequests = new Map<string, AbortController>()
 
   // ── 右侧文件面板状态（当前会话工作目录文件清单）────────────────────────────
   const filesPanelOpen = ref(false)
@@ -282,14 +285,45 @@ export function useWorkspaceState() {
     attachments.value = []
   }
 
-  /** 关闭右侧预览（回收 objectURL，防内存泄漏） */
+  function releasePreviewTab(tab: PreviewState) {
+    previewRequests.get(tab.path)?.abort()
+    previewRequests.delete(tab.path)
+    if (tab.data?.objectUrl) URL.revokeObjectURL(tab.data.objectUrl)
+  }
+
+  /** 关闭单个预览页签；关闭当前页签后激活相邻页签 */
+  function closePreviewTab(path: string) {
+    const index = previewTabs.value.findIndex((tab) => tab.path === path)
+    if (index < 0) return
+    const [removed] = previewTabs.value.splice(index, 1)
+    if (removed) releasePreviewTab(removed)
+    if (activePreviewPath.value === path) {
+      const next = previewTabs.value[Math.min(index, previewTabs.value.length - 1)]
+      activePreviewPath.value = next?.path ?? ''
+    }
+    if (!previewTabs.value.length) documentPreview.value = null
+  }
+
+  /** 关闭除指定页签外的所有预览页签 */
+  function closeOtherPreviewTabs(path: string) {
+    for (const tab of [...previewTabs.value]) {
+      if (tab.path !== path) closePreviewTab(tab.path)
+    }
+    if (previewTabs.value.some((tab) => tab.path === path)) activePreviewPath.value = path
+  }
+
+  /** 关闭指定页签右侧的所有预览页签 */
+  function closePreviewTabsRight(path: string) {
+    const index = previewTabs.value.findIndex((tab) => tab.path === path)
+    if (index < 0) return
+    for (const tab of previewTabs.value.slice(index + 1)) closePreviewTab(tab.path)
+  }
+
+  /** 关闭全部预览（回收 objectURL，防内存泄漏） */
   function closePreview() {
-    ++previewState.generation
-    previewState.controller?.abort()
-    previewState.controller = undefined
-    const url = preview.value?.data?.objectUrl
-    if (url) URL.revokeObjectURL(url)
-    preview.value = null
+    for (const tab of previewTabs.value) releasePreviewTab(tab)
+    previewTabs.value = []
+    activePreviewPath.value = ''
     documentPreview.value = null
   }
 
@@ -350,11 +384,11 @@ export function useWorkspaceState() {
     creating, historyRevision, requestedHistoryPages,
     documentTask, documentContext, documentPreview, downloadingDocuments,
     documentInputsBusy, documentInputErrors,
-    attachments, attachmentUrls, preview, previewState,
+    attachments, attachmentUrls, preview, previewTabs, activePreviewPath, previewRequests,
     filesPanelOpen, fileList, filesLoading, filesError, filesTruncated,
     workspaceVersion, noteWorkspaceChange, browserPaneOpen,
     isImageName, attachmentUrl, releaseAttachmentUrl, loadFilePreview, clearAttachments,
-    closePreview, resetDocumentTask,
+    closePreview, closePreviewTab, closeOtherPreviewTabs, closePreviewTabsRight, resetDocumentTask,
     numericQuery, syncConversationUrl, openHistory, closeHistory, syncHistoryVisibility,
   }
 }

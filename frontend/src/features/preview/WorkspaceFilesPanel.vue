@@ -16,15 +16,15 @@
 
     <!-- 头部：标题 + 文件数 + 刷新/打包下载/放大/关闭 -->
     <header class="wf-head">
-      <component :is="tab === 'preview' ? Globe : tab === 'services' ? Server : FolderOpen" :size="16" aria-hidden="true" />
-      <strong>{{ tabTitle }}</strong>
-      <span v-if="tab === 'files' && displayCount" class="wf-count">{{ displayCount }} 个文件</span>
+      <FolderOpen :size="16" aria-hidden="true" />
+      <strong>工作目录</strong>
+      <span v-if="displayCount" class="wf-count">{{ displayCount }} 个文件</span>
       <div class="wf-actions">
-        <button v-if="tab === 'files'" type="button" class="wf-icon-btn" title="刷新" aria-label="刷新文件列表" :disabled="loading" @click="$emit('refresh')">
+        <button type="button" class="wf-icon-btn" title="刷新" aria-label="刷新文件列表" :disabled="loading" @click="$emit('refresh')">
           <LoaderCircle v-if="loading" class="mini-spin" :size="15" />
           <RefreshCw v-else :size="15" />
         </button>
-        <button v-if="tab === 'files'" type="button" class="wf-icon-btn" title="打包下载（ZIP）" aria-label="打包下载全部文件"
+        <button type="button" class="wf-icon-btn" title="打包下载（ZIP）" aria-label="打包下载全部文件"
           :disabled="downloading || !files.length" @click="$emit('download-zip')">
           <LoaderCircle v-if="downloading" class="mini-spin" :size="15" />
           <Download v-else :size="15" />
@@ -39,25 +39,9 @@
       </div>
     </header>
 
-    <!-- Files / Preview / Services 切换（仅 Sandbox 启用时显示） -->
-    <div v-if="sandboxEnabled" class="wf-tabs" role="tablist" aria-label="工作区面板">
-      <button type="button" role="tab" class="wf-tab" :class="{ active: tab === 'files' }"
-        :aria-selected="tab === 'files'" @click="setTab('files')">
-        <FolderOpen :size="14" />文件
-      </button>
-      <button type="button" role="tab" class="wf-tab" :class="{ active: tab === 'preview' }"
-        :aria-selected="tab === 'preview'" @click="setTab('preview')">
-        <Globe :size="14" />预览
-      </button>
-      <button type="button" role="tab" class="wf-tab" :class="{ active: tab === 'services' }"
-        :aria-selected="tab === 'services'" @click="setTab('services')">
-        <Server :size="14" />服务
-      </button>
-    </div>
-
-    <div v-show="tab === 'files'" class="wf-body">
+    <div ref="body" class="wf-body">
       <!-- 左：项目文件树（层级索引） -->
-      <ul class="wf-tree" aria-label="工作目录文件树">
+      <ul class="wf-tree" :style="{ '--wf-tree-width': treeWidth + 'px' }" aria-label="工作目录文件树">
         <li v-if="treeLoadingView && !rows.length" class="wf-state" role="status">
           <LoaderCircle class="mini-spin" :size="16" />
           <span>正在加载文件列表…</span>
@@ -100,11 +84,28 @@
         <li v-if="!lazy && truncated" class="wf-truncated">文件较多，仅显示前 {{ files.length }} 个</li>
       </ul>
 
-      <!-- 右：文件内容（点文件名原位预览，树保持可见） -->
+      <!-- 树 / 预览分隔线：拖动调整文件树宽度 -->
+      <div ref="treeSeparator" class="wf-splitter" role="separator" tabindex="0"
+        aria-label="调整文件树宽度" aria-orientation="vertical" title="拖动调整文件树宽度"
+        @pointerdown="startTreeResize" @pointermove="moveTreeResize"
+        @pointerup="endTreeResize" @pointercancel="endTreeResize"
+        @lostpointercapture="endTreeResize" @dblclick="resetTreeWidth"
+        @keydown="treeResizeWithKeyboard"
+      ></div>
+
+      <!-- 右：文件内容（多文件页签；点文件名原位预览，树保持可见） -->
       <section class="wf-content" aria-label="文件内容">
+        <PreviewTabStrip
+          v-if="tabs && tabs.length"
+          :tabs="tabs || []" :active-path="preview?.path || ''"
+          @select="$emit('select-tab', $event)" @close="$emit('close-tab', $event)"
+          @action="onTabAction"
+        />
         <div class="wf-content-head">
           <template v-if="preview">
-            <span class="wf-content-name" :title="preview.path">{{ preview.name }}</span>
+            <el-tooltip :content="preview.path" placement="bottom" :show-after="300">
+              <span class="wf-content-name" :title="preview.path">{{ preview.name }}</span>
+            </el-tooltip>
             <span v-if="preview.data?.size != null" class="wf-size">{{ formatSize(preview.data.size) }}</span>
             <button type="button" class="wf-icon-btn" title="下载" aria-label="下载当前文件" @click="$emit('download')">
               <Download :size="15" />
@@ -126,15 +127,6 @@
         </div>
       </section>
     </div>
-
-    <SandboxPreviewPane
-      v-if="sandboxEnabled && tab === 'preview'"
-      :project-id="projectId ?? null" :active="tab === 'preview'"
-    />
-    <SandboxServicesPane
-      v-else-if="sandboxEnabled && tab === 'services'"
-      :project-id="projectId ?? null" :active="tab === 'services'"
-    />
   </aside>
 </template>
 
@@ -144,17 +136,16 @@
  * 左侧项目文件树作层级索引（目录在前、可展开折叠），点文件名 → 右侧原位预览内容；
  * 支持手动刷新、打包下载（ZIP）、拖动调宽与放大。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
-  ChevronRight, CircleAlert, Download, FileSearch, Folder, FolderOpen, Globe,
-  LoaderCircle, Maximize, Minimize, RefreshCw, Server, X,
+  ChevronRight, CircleAlert, Download, FileSearch, Folder, FolderOpen,
+  LoaderCircle, Maximize, Minimize, RefreshCw, X,
 } from '@lucide/vue'
 import {
   conversationApi, type PreviewContent, type WorkspaceFile,
 } from '@/api/conversations'
 import FilePreviewBody from './FilePreviewBody.vue'
-import SandboxPreviewPane from './SandboxPreviewPane.vue'
-import SandboxServicesPane from './SandboxServicesPane.vue'
+import PreviewTabStrip, { type PreviewTabItem } from './PreviewTabStrip.vue'
 import { fileKindMeta } from './fileKinds'
 import {
   buildFileTree, flattenFileTree, type FileTreeNode, type FileTreeRowView,
@@ -178,10 +169,8 @@ const props = defineProps<{
     error: string
     data: PreviewContent | null
   } | null
-  /** Sandbox 是否启用（启用后显示 Files / Preview / Services Tab） */
-  sandboxEnabled?: boolean
-  /** 当前会话所属项目（Preview / Services 作用于该项目 Workspace） */
-  projectId?: number | null
+  /** 已打开的文件页签（点击多个文件逐页签打开） */
+  tabs?: PreviewTabItem[]
 }>()
 
 const emit = defineEmits<{
@@ -192,25 +181,14 @@ const emit = defineEmits<{
   download: []
   'open-original': [path: string]
   'close-preview': []
+  'select-tab': [path: string]
+  'close-tab': [path: string]
+  'tab-action': [action: string, path: string]
 }>()
 
-// ── Files / Preview / Services Tab ─────────────────────────────────────────
-const TAB_KEY = 'workspace-dock-tab'
-const tab = ref<'files' | 'preview' | 'services'>(
-  (localStorage.getItem(TAB_KEY) as 'files' | 'preview' | 'services') || 'files',
-)
-const tabTitle = computed(() => (
-  tab.value === 'preview' ? '页面预览' : tab.value === 'services' ? '项目服务' : '工作目录'
-))
-
-function setTab(next: 'files' | 'preview' | 'services') {
-  tab.value = next
-  localStorage.setItem(TAB_KEY, next)
+function onTabAction(action: string, path: string) {
+  emit('tab-action', action, path)
 }
-
-watch(() => props.sandboxEnabled, (enabled) => {
-  if (!enabled) tab.value = 'files'
-})
 
 // ── 文件树 ────────────────────────────────────────────────────────────────
 // 会话可用时按目录懒加载（任意数量文件均可展开查看）；旧数据回退到扁平清单。
@@ -354,13 +332,99 @@ function formatSize(size: number): string {
   return `${(size / 1024 / 1024).toFixed(1)} MB`
 }
 
-// ── 面板宽度拖动 / 放大 ─────────────────────────────────────────────────────
+// ── 文件树 / 预览分隔线拖动 ─────────────────────────────────────────────────
+const TREE_WIDTH_KEY = 'workspace-tree-width'
+const body = ref<HTMLElement>()
+const treeSeparator = ref<HTMLElement>()
+const treeWidth = ref(readTreeWidth())
+let treeDrag: { pointerId: number; startX: number; startWidth: number } | undefined
+
+function readTreeWidth(): number {
+  try {
+    const value = Number(localStorage.getItem(TREE_WIDTH_KEY))
+    return Number.isFinite(value) && value >= 160 ? value : 236
+  } catch {
+    return 236
+  }
+}
+
+function persistTreeWidth() {
+  try { localStorage.setItem(TREE_WIDTH_KEY, String(Math.round(treeWidth.value))) } catch { /* 忽略写入失败 */ }
+}
+
+function maxTreeWidth(): number {
+  return Math.max(220, (body.value?.clientWidth || 800) - 220)
+}
+
+function startTreeResize(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0 || !body.value) return
+  event.preventDefault()
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  treeDrag = { pointerId: event.pointerId, startX: event.clientX, startWidth: treeWidth.value }
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+}
+
+function moveTreeResize(event: PointerEvent) {
+  if (!treeDrag || event.pointerId !== treeDrag.pointerId) return
+  treeWidth.value = Math.min(
+    maxTreeWidth(),
+    Math.max(160, treeDrag.startWidth + event.clientX - treeDrag.startX),
+  )
+}
+
+function endTreeResize(event: PointerEvent) {
+  if (!treeDrag || event.pointerId !== treeDrag.pointerId) return
+  treeDrag = undefined
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+  persistTreeWidth()
+}
+
+function resetTreeWidth() {
+  treeWidth.value = 236
+  persistTreeWidth()
+}
+
+function treeResizeWithKeyboard(event: KeyboardEvent) {
+  const step = event.shiftKey ? 48 : 16
+  const sizes: Record<string, number> = {
+    ArrowLeft: treeWidth.value - step, ArrowRight: treeWidth.value + step,
+    Home: 160, End: maxTreeWidth(),
+  }
+  const size = sizes[event.key]
+  if (typeof size !== 'number') return
+  event.preventDefault()
+  treeWidth.value = Math.min(maxTreeWidth(), Math.max(160, size))
+  persistTreeWidth()
+}
+
+let bodyObserver: ResizeObserver | undefined
+onMounted(() => {
+  if (!body.value) return
+  bodyObserver = new ResizeObserver(() => {
+    const max = maxTreeWidth()
+    if (treeWidth.value > max) treeWidth.value = max
+  })
+  bodyObserver.observe(body.value)
+})
+
+onBeforeUnmount(() => {
+  treeDrag = undefined
+  bodyObserver?.disconnect()
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+})
+
+// ── 面板宽度拖动 / 放大（与浏览器、文件预览共用同一宽度记忆）────────────────
 const panel = ref<HTMLElement>()
 const separator = ref<HTMLElement>()
 const {
   visibleWidth, minWidth, availableWidth, maximized, resizing,
   startResize, moveResize, releaseResize, resizeWithKeyboard,
-} = useResizablePanel(panel, separator, { width: 620, minWidth: 360 })
+} = useResizablePanel(panel, separator, {
+  width: 620, minWidth: 320, storageKey: 'workspace-side-panel-width',
+})
 
 function closeOverlay() {
   if (maximized.value) maximized.value = false
@@ -418,19 +482,6 @@ function closeOverlay() {
 .wf-head > svg { flex: none; color: var(--ui-accent); }
 .wf-count { color: var(--ui-muted); font-size: 11px; }
 .wf-actions { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; }
-.wf-tabs {
-  flex: none; display: flex; gap: 2px; padding: 4px 8px;
-  border-bottom: 1px solid var(--ui-border); background: var(--ui-bg);
-}
-.wf-tab {
-  display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px;
-  border: 1px solid transparent; border-radius: var(--ui-radius-sm);
-  background: transparent; color: var(--ui-secondary); font-size: 12px; cursor: pointer;
-}
-.wf-tab:hover { background: var(--ui-hover); color: var(--ui-text); }
-.wf-tab.active {
-  color: var(--ui-accent); background: var(--ui-accent-soft); border-color: var(--ui-accent);
-}
 .wf-icon-btn {
   width: 28px; height: 28px; padding: 0; border: none; border-radius: var(--ui-radius-sm);
   background: transparent; color: var(--ui-secondary); cursor: pointer;
@@ -442,9 +493,18 @@ function closeOverlay() {
 /* 主体：左树右内容 */
 .wf-body { flex: 1; min-height: 0; display: flex; }
 .wf-tree {
-  flex: 0 0 236px; min-width: 0; margin: 0; padding: 4px; list-style: none;
-  overflow: auto; border-right: 1px solid var(--ui-border);
+  flex: 0 0 var(--wf-tree-width, 236px); min-width: 0; margin: 0; padding: 4px; list-style: none;
+  overflow: auto;
 }
+.wf-splitter {
+  position: relative; flex: none; width: 9px; margin-inline: -4px;
+  cursor: col-resize; touch-action: none; outline-offset: -2px; z-index: 2;
+}
+.wf-splitter::before {
+  content: ''; position: absolute; inset: 0 auto 0 4px; width: 1px;
+  background: var(--ui-border);
+}
+.wf-splitter:hover::before, .wf-splitter:focus-visible::before { background: var(--ui-accent); }
 .wf-row {
   width: 100%; display: flex; align-items: center; gap: 5px; padding: 3px 6px;
   border: 0; border-radius: var(--ui-radius-sm); background: transparent; cursor: pointer;
@@ -507,8 +567,8 @@ function closeOverlay() {
     border-left: 1px solid var(--ui-border); border-radius: 0; box-shadow: var(--ui-shadow-md);
   }
   .wf-backdrop { display: block; }
-  .wf-resize, .wf-actions .wf-icon-btn:nth-of-type(3) { display: none; }
+  .wf-resize, .wf-splitter, .wf-actions .wf-icon-btn:nth-of-type(3) { display: none; }
   .wf-body { flex-direction: column; }
-  .wf-tree { flex: 0 0 45%; border-right: none; border-bottom: 1px solid var(--ui-border); }
+  .wf-tree { flex: 0 0 45%; border-bottom: 1px solid var(--ui-border); }
 }
 </style>

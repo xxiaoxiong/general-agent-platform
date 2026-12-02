@@ -72,7 +72,6 @@
           <button type="button" class="button-icon" :disabled="locked" aria-label="上传附件" title="上传附件，也可粘贴文件或图片" @click="picker?.click()">
             <Paperclip :size="18" />
           </button>
-          <slot name="document-task" />
           <button
             type="button" class="selector team-switch" role="switch" aria-label="智能体团队"
             :aria-checked="teamMode" :disabled="locked || sending || stoppable || Boolean(blockedReason) || uploading > 0"

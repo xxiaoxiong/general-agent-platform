@@ -1,5 +1,17 @@
 <template>
-  <aside class="browser-task-pane" aria-label="Agent 浏览器">
+  <aside
+    ref="panel"
+    class="browser-task-pane"
+    :class="{ resizing }"
+    :style="{ '--btp-width': visibleWidth + 'px' }"
+    aria-label="Agent 浏览器"
+  >
+    <div ref="separator" class="btp-resize" role="separator" tabindex="0"
+      aria-label="调整浏览器面板宽度" aria-orientation="vertical" title="拖动调整面板宽度"
+      :aria-valuemin="minWidth" :aria-valuemax="availableWidth" :aria-valuenow="visibleWidth"
+      @pointerdown="startResize" @pointermove="moveResize" @pointerup="releaseResize"
+      @pointercancel="releaseResize" @lostpointercapture="releaseResize" @keydown="resizeWithKeyboard"
+    ></div>
     <header class="btp-head">
       <span class="btp-title"><Globe :size="15" /> Agent 浏览器</span>
       <button type="button" class="btp-refresh" title="刷新状态" aria-label="刷新状态"
@@ -92,6 +104,7 @@ import { Globe } from '@lucide/vue'
 
 import { browserApi, type BrowserDownloadInfo } from '@/api/browser'
 import type { ToolBlock } from '@/features/run/blocks'
+import { useResizablePanel } from '@/features/preview/useResizablePanel'
 import BrowserActionTimeline, { type BrowserTimelineEntry } from './BrowserActionTimeline.vue'
 import BrowserSessionStatus from './BrowserSessionStatus.vue'
 import BrowserTabs from './BrowserTabs.vue'
@@ -115,6 +128,16 @@ const {
   () => props.conversationId,
   () => props.runId,
 )
+
+// 面板宽度与文件预览 / 文件面板共用记忆，切换面板时不闪回不同宽度。
+const panel = ref<HTMLElement>()
+const separator = ref<HTMLElement>()
+const {
+  visibleWidth, minWidth, availableWidth, resizing,
+  startResize, moveResize, releaseResize, resizeWithKeyboard,
+} = useResizablePanel(panel, separator, {
+  width: 620, minWidth: 320, storageKey: 'workspace-side-panel-width',
+})
 
 const urlInput = ref('')
 const url = ref('')
@@ -381,11 +404,24 @@ onUnmounted(() => {
 
 <style scoped>
 .browser-task-pane {
+  position: relative;
   display: flex; flex-direction: column; min-width: 0; height: 100%;
-  flex: 0 0 clamp(340px, 44%, 760px);
+  flex: none; width: var(--btp-width, 520px); max-width: 100%;
   border-left: 1px solid var(--ui-border, #e4e7ed);
   background: var(--ui-surface, #fff);
 }
+/* 左缘拖拽调宽 */
+.btp-resize {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 12px; z-index: 5;
+  cursor: col-resize; touch-action: none; outline-offset: -2px;
+}
+.btp-resize::after {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 2px; background: transparent;
+}
+.btp-resize:hover::after, .btp-resize:focus-visible::after, .resizing .btp-resize::after {
+  background: var(--ui-accent, #409eff);
+}
+.browser-task-pane.resizing :deep(iframe) { pointer-events: none; }
 .btp-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 10px; border-bottom: 1px solid var(--ui-border, #e4e7ed);

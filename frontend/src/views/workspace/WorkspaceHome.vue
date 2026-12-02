@@ -301,9 +301,6 @@
               <button type="button" @click="resetDocumentTask" aria-label="清除文档任务"><X :size="14" /></button>
             </div>
           </template>
-          <template #document-task>
-            <DocumentTaskPicker v-model="documentTask" :disabled="!!blockedReason || loadingMessages || messagesFailed" />
-          </template>
         </ConversationComposer>
       </div>
     </section>
@@ -315,21 +312,11 @@
       v-else-if="filesPanelOpen"
       :files="fileList" :conversation-id="currentConversation?.id ?? null"
       :loading="filesLoading" :error="filesError" :truncated="filesTruncated"
-      :downloading="workspaceZipBusy" :preview="preview"
-      :sandbox-enabled="sandboxEnabled" :project-id="currentConversation?.project_id ?? null"
+      :downloading="workspaceZipBusy" :preview="preview" :tabs="previewTabs"
       @open="openPreview" @refresh="refreshFileList(true)" @close="closeFilesPanel"
       @download-zip="downloadWorkspaceZip" @download="downloadPreview"
       @open-original="openPreview" @close-preview="closePreview"
-    />
-    <FilePreviewPanel
-      v-else-if="preview"
-      :data="preview.data"
-      :name="preview.name"
-      :loading="preview.loading"
-      :error="preview.error"
-      @close="closePreview"
-      @download="downloadPreview"
-      @open-original="openPreview"
+      @select-tab="activatePreviewTab" @close-tab="closePreviewTab" @tab-action="previewTabAction"
     />
     <BrowserTaskPane
       v-else-if="browserPaneOpen"
@@ -337,6 +324,18 @@
       :run-id="activeRunId"
       :tools="activeBrowserTools"
       :run-streaming="browserRunStreaming"
+    />
+    <FilePreviewPanel
+      v-else-if="preview"
+      :data="preview.data"
+      :name="preview.name"
+      :loading="preview.loading"
+      :error="preview.error"
+      :tabs="previewTabs" :active-path="activePreviewPath"
+      @close="closePreview"
+      @download="downloadPreview"
+      @open-original="openPreview"
+      @select-tab="activatePreviewTab" @close-tab="closePreviewTab" @tab-action="previewTabAction"
     />
   </section>
 </template>
@@ -386,7 +385,6 @@ import BrowserTaskPane from '@/features/browser/BrowserTaskPane.vue'
 import DocumentArtifactCard from '@/features/documents/DocumentArtifactCard.vue'
 import DocumentEditReviewCard from '@/features/documents/DocumentEditReviewCard.vue'
 import DocumentPreviewPanel from '@/features/documents/DocumentPreviewPanel.vue'
-import DocumentTaskPicker from '@/features/documents/DocumentTaskPicker.vue'
 import InputRequestCard from '@/features/documents/InputRequestCard.vue'
 import ProfileDraftCard from '@/features/documents/ProfileDraftCard.vue'
 import ConversationComposer from './ConversationComposer.vue'
@@ -419,10 +417,12 @@ const {
   attachments, uploading, sending, streaming, historyRun, blockedReason, steerTarget,
   pendingDecisions, documentContext, documentTask, documentInputsBusy,
   documentInputErrors, repairingProject, projectRepairErrors, downloadingDocuments,
+  previewTabs, activePreviewPath,
   filesPanelOpen, fileList, filesLoading, filesError, filesTruncated,
   browserPaneOpen,
   composer,
   openHistory, closeHistory, resetDocumentTask, closePreview,
+  closePreviewTab, closeOtherPreviewTabs, closePreviewTabsRight,
 } = st
 
 const {
@@ -441,7 +441,8 @@ const {
 } = doc
 
 const {
-  uploadAttachments, removeAttachment, openPreview, downloadPreview,
+  uploadAttachments, removeAttachment, openPreview, activatePreviewTab, downloadPreview,
+  previewTabAction,
   refreshFileList, closeFilesPanel, toggleFilesPanel, downloadWorkspaceZip, workspaceZipBusy,
 } = files
 
@@ -456,11 +457,11 @@ const activeRunId = computed(() => {
   return null
 })
 
-/** 右侧面板互斥：浏览器 / 文件 / 文档预览同屏只保留一个 */
+/** 右侧面板互斥：浏览器 / 文件 / 文档预览同屏只保留一个（文件页签保留，切回时不丢失） */
 function toggleBrowserPane() {
   const next = !browserPaneOpen.value
   if (next) {
-    closePreview()
+    documentPreview.value = null
     closeFilesPanel()
   }
   browserPaneOpen.value = next
@@ -503,7 +504,7 @@ watch(
     if (!runId || autoOpenedBrowserRuns.has(runId)) return
     autoOpenedBrowserRuns.add(runId)
     if (browserPaneOpen.value) return
-    closePreview()
+    documentPreview.value = null
     closeFilesPanel()
     browserPaneOpen.value = true
   },
@@ -611,7 +612,8 @@ async function copyAnswer(message: ChatMessage) {
 /** Esc 关闭预览 / 文件面板（仅打开时拦截） */
 function onGlobalKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape' || e.defaultPrevented) return
-  if (preview.value || documentPreview.value) closePreview()
+  if (preview.value && previewTabs.value.length > 1) closePreviewTab(activePreviewPath.value)
+  else if (preview.value || documentPreview.value) closePreview()
   else if (filesPanelOpen.value) closeFilesPanel()
   else if (historyOpen.value && !st.historyMedia.matches) closeHistory()
 }
@@ -673,8 +675,8 @@ onUnmounted(() => {
 .document-context > button { display: grid; place-items: center; min-width: 28px; height: 28px; border: 0; border-radius: var(--ui-radius-sm); background: none; color: inherit; cursor: pointer; }
 .document-context > button:hover { background: var(--ui-accent-soft); }
 .workspace-home {
-  --thread-gutter: clamp(16px, 4%, 48px);
-  --thread-line: 720px;
+  --thread-gutter: clamp(16px, 3%, 40px);
+  --thread-line: 960px;
   position: relative;
   display: flex;
   height: 100%;
@@ -745,7 +747,7 @@ onUnmounted(() => {
 
 .msg-user { display: flex; justify-content: end; min-width: 0; scroll-margin-top: 16px; }
 .msg-bubble {
-  max-width: min(85%, 580px); padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
+  max-width: min(85%, 680px); padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
   font-size: 14px; line-height: 1.7; color: var(--ui-text); background: var(--ui-subtle); border-radius: var(--ui-radius-lg);
 }
 .msg-files { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }

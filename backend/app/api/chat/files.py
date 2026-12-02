@@ -66,6 +66,7 @@ _CODE_LANG = {
     "kt": "kotlin", "scala": "scala", "r": "r", "m": "objectivec", "dart": "dart",
 }
 _IMAGE_EXTS = {"png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "ico"}
+_VIDEO_EXTS = {"mp4", "webm", "mov", "mkv", "avi"}
 _MD_EXTS = {"md", "markdown"}
 _TABLE_EXTS = {"csv", "xlsx"}
 _OFFICE_EXTS = _LEGACY_OFFICE_EXTS | {"docx", "pptx"}
@@ -86,6 +87,10 @@ def _classify(ext: str) -> tuple[str, str]:
     e = ext.lstrip(".").lower()
     if e in _IMAGE_EXTS:
         return "image", ""
+    if e in _VIDEO_EXTS:
+        return "video", ""
+    if e in _AUDIO_EXTS:
+        return "audio", ""
     if e == "pdf":
         return "pdf", ""
     if e in {"docm", "xlsm", "pptm"}:
@@ -94,8 +99,8 @@ def _classify(ext: str) -> tuple[str, str]:
         return "markdown", ""
     if e in _TABLE_EXTS:
         return "table", ""
-    if e in _OFFICE_EXTS or e in _AUDIO_EXTS:
-        return "office", ""  # Word/PPT/Excel(旧)/音频 -> 后端抽取文本预览
+    if e in _OFFICE_EXTS:
+        return "office", ""  # Word/PPT/Excel(旧) -> 后端抽取文本预览
     if e in _TEXT_EXTS:
         return "text", ""
     if e in _CODE_LANG:
@@ -133,6 +138,15 @@ def _looks_binary(path: str) -> bool:
         with open(path, "rb") as f:
             return b"\x00" in f.read(4096)
     except Exception:  # noqa: BLE001
+        return False
+
+
+def _zip_signature(path: str) -> bool:
+    """文件头是否为 ZIP 容器（DOCX/XLSX/PPTX 的最外层格式）。"""
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(4) == b"PK\x03\x04"
+    except OSError:
         return False
 
 
@@ -578,10 +592,23 @@ def _preview_payload(target: str, name: str, rel: str, layout_only: bool) -> dic
         kind = "binary"
         language = ""
 
+    notice = ""
+    # 扩展名与实际内容不符（常见于 Agent 把 Markdown/文本直接保存为 .docx）：
+    # 不报错，按文本或下载兜底预览，避免用户只能看到“无法准备 Word 版式预览”。
+    if kind == "office" and ext.lower() == ".docx" and not _zip_signature(target):
+        if _looks_binary(target):
+            kind, language = "binary", ""
+            notice = "文件扩展名为 .docx，但内容不是 Word 文档，暂不支持在线预览，可下载查看。"
+        else:
+            kind, language = "text", ""
+            notice = "文件扩展名为 .docx，但内容不是 Word 文档，已按文本预览。"
+
     data: dict = {
         "name": name, "path": rel, "kind": kind, "size": size,
         "mime": mime, "language": language, "truncated": False,
     }
+    if notice:
+        data["notice"] = notice
     try:
         if kind in ("text", "code", "markdown"):
             data["text"], data["truncated"] = _read_text_capped(target)

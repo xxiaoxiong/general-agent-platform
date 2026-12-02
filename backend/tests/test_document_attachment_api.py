@@ -140,6 +140,22 @@ async def test_rejects_invalid_office_upload_and_revalidates_legacy_preview(appl
 
 
 @pytest.mark.asyncio
+async def test_preview_mislabeled_docx_falls_back_to_text(application, tmp_path):
+    """扩展名为 .docx 的文本文件按文本预览，不再报“无法准备 Word 版式预览”。"""
+    (tmp_path / "uploads").mkdir()
+    (tmp_path / "uploads" / "notes.docx").write_text("# 标题\n\n正文内容", encoding="utf-8")
+    async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+        preview = await client.get("/api/v2/conversations/1/file-preview", params={
+            "path": "uploads/notes.docx", "layout_only": True,
+        })
+    assert preview.status_code == 200
+    payload = preview.json()
+    assert payload["kind"] == "text"
+    assert "正文内容" in payload["text"]
+    assert "不是 Word 文档" in payload["notice"]
+
+
+@pytest.mark.asyncio
 async def test_plain_files_legacy_extraction_and_sidecar_collision(application, monkeypatch):
     legacy = AsyncMock(return_value="音频识别结果。")
     monkeypatch.setattr(KnowledgeService, "extract_text", legacy)
