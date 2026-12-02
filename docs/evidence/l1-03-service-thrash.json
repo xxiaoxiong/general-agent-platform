@@ -1,0 +1,771 @@
+{
+  "message": "请在一个新的 Web 项目中实现「多步骤表单」（纯前端即可）：\n\n1. 至少 3 步，例如「基本信息 → 地址信息 → 确认提交」，支持上一步/下一步切换，并有步骤指示；\n2. 必填项为空或格式错误（如邮箱/手机号）时阻止进入下一步，并在对应字段显示明确的错误提示；\n3. 从后一步返回上一步时，之前填写的数据必须保留；\n4. 最后一步展示已填写内容的摘要，确认提交后显示成功状态与提交内容；\n5. 页面刷新后允许重置表单，不得出现脚本错误。\n\n请在项目工作区创建文件并启动服务，然后用内置浏览器真实执行：进入下一步、触发必填/格式错误、正确填写后返回检查数据保留、完成提交，并报告页面标题、URL、关键文本与操作结果。必须基于真实浏览器操作与 Snapshot 证据，不要只描述代码。",
+  "team_mode": false,
+  "browser_enabled": true,
+  "started_at": 1796148939.6747873,
+  "project_id": 34,
+  "project_name": "L1-03 多步骤表单",
+  "conversation_id": 367,
+  "run_id": "4c562e9f1fff41758dff48a855a7dfda",
+  "last_status_payload": {
+    "run_id": "4c562e9f1fff41758dff48a855a7dfda",
+    "status": "cancelled",
+    "agent_id": 6,
+    "session_id": 367,
+    "thread_id": "agent-6-session-367",
+    "error": null,
+    "cancel_requested": true,
+    "goal_mode": false,
+    "created_at": "2026-12-01T18:15:40",
+    "finished_at": "2026-12-01T18:25:38",
+    "last_event_seq": 160,
+    "pending_input": null,
+    "document_retryable": false,
+    "execution_context": {
+      "reason": "用户显式选择任务模式",
+      "task_mode": "chat",
+      "task_type": "general_chat",
+      "work_plan": {
+        "mode": "auto",
+        "plan": {
+          "steps": [
+            {
+              "id": "create_project",
+              "title": "创建多步骤表单Web项目",
+              "objective": "在工作区创建纯前端多步骤表单项目，包含HTML/CSS/JS文件，实现3步表单、校验、数据保留、摘要展示、提交成功状态、刷新重置功能",
+              "depends_on": [],
+              "input_refs": [
+                "message_current"
+              ],
+              "deliverables": [
+                "index.html",
+                "styles.css",
+                "app.js"
+              ],
+              "executor_profile": "coding",
+              "acceptance_criteria": [
+                "项目结构完整",
+                "实现所有功能需求",
+                "代码无语法错误",
+                "支持本地服务启动"
+              ],
+              "required_capabilities": [
+                "general"
+              ]
+            },
+            {
+              "id": "start_server",
+              "title": "启动本地开发服务器",
+              "objective": "在项目目录启动HTTP服务，确保页面可通过localhost访问",
+              "depends_on": [
+                "create_project"
+              ],
+              "input_refs": [
+                "step:create_project"
+              ],
+              "deliverables": [
+                "服务器运行地址"
+              ],
+              "executor_profile": "general_agent",
+              "acceptance_criteria": [
+                "服务成功启动",
+                "页面可正常访问",
+                "无端口冲突错误"
+              ],
+              "required_capabilities": [
+                "general"
+              ]
+            },
+            {
+              "id": "browser_test",
+              "title": "浏览器自动化验证完整交互流程",
+              "objective": "使用内置浏览器真实执行：访问页面→检查步骤指示→触发必填/格式错误验证→正确填写并前进→返回上一步验证数据保留→完成提交验证成功状态→页面刷新验证重置功能→报告标题/URL/关键文本/操作结果",
+              "depends_on": [
+                "start_server"
+              ],
+              "input_refs": [
+                "step:start_server"
+              ],
+              "deliverables": [
+                "浏览器验证报告"
+              ],
+              "executor_profile": "browser_automation",
+              "acceptance_criteria": [
+                "访问页面成功",
+                "步骤指示器正常显示",
+                "错误验证正常工作",
+                "数据保留正常工作",
+                "提交成功显示正确",
+                "刷新重置无错误"
+              ],
+              "required_capabilities": [
+                "general"
+              ]
+            }
+          ],
+          "plan_id": "63ac54c275fa41a2b57b54f4",
+          "revision": 1,
+          "objective": "在新 Web 项目中实现多步骤表单并通过真实浏览器验证完整交互流程",
+          "created_at": "2026-12-01T18:16:02.128946",
+          "constraints": [
+            "纯前端实现，无后端依赖",
+            "至少3步：基本信息→地址信息→确认提交",
+            "必填校验与格式校验（邮箱/手机号）阻止进入下一步并显示错误提示",
+            "返回上一步时数据保留",
+            "最后一步展示摘要，提交后显示成功状态与内容",
+            "页面刷新后可重置，无脚本错误",
+            "基于真实浏览器操作与Snapshot证据验证",
+            "报告页面标题、URL、关键文本与操作结果"
+          ],
+          "context_refs": [
+            "message_current"
+          ],
+          "deliverables": [
+            "可运行的Web项目文件",
+            "浏览器自动化验证报告",
+            "关键交互截图/快照"
+          ],
+          "schema_version": "v1",
+          "planner_metadata": {
+            "error": "",
+            "fallback": false,
+            "model_id": "kimi-k3.1-pro",
+            "latency_ms": 22357,
+            "input_tokens": 4805,
+            "output_tokens": 1848,
+            "planner_version": "v1",
+            "repair_attempted": true
+          },
+          "acceptance_criteria": [
+            "项目文件创建完成且服务启动成功",
+            "浏览器能正常访问页面",
+            "步骤指示器正常显示3步",
+            "必填/格式错误时阻止跳转并显示错误提示",
+            "正确填写后可前进，返回上一步数据保留",
+            "最后一步显示填写摘要",
+            "提交成功显示成功状态与内容",
+            "页面刷新后可重置，无JS错误"
+          ]
+        },
+        "steps": {
+          "browser_test": {
+            "status": "pending",
+            "summary": "",
+            "attempts": 0,
+            "error_code": "",
+            "started_at": null,
+            "finished_at": null,
+            "verification": null,
+            "artifact_refs": [],
+            "evidence_refs": []
+          },
+          "start_server": {
+            "status": "pending",
+            "summary": "",
+            "attempts": 0,
+            "error_code": "",
+            "started_at": null,
+            "finished_at": null,
+            "verification": null,
+            "artifact_refs": [],
+            "evidence_refs": []
+          },
+          "create_project": {
+            "status": "running",
+            "summary": "",
+            "attempts": 1,
+            "error_code": "",
+            "started_at": "2026-12-01T18:16:02.155271",
+            "finished_at": null,
+            "verification": null,
+            "artifact_refs": [],
+            "evidence_refs": []
+          }
+        },
+        "status": "running",
+        "repairs": 0,
+        "created_at": "2026-12-01T18:16:02.133743",
+        "updated_at": "2026-12-01T18:16:02.133744",
+        "diagnostics": [],
+        "completed_at": null,
+        "current_step_id": "create_project",
+        "final_verification": null
+      },
+      "confidence": 1.0,
+      "style_edit": false,
+      "document_id": null,
+      "intent_source": "rules",
+      "router_version": 3,
+      "deliverable_format": null,
+      "document_profile_id": null
+    },
+    "langfuse_trace_id": "2d5eea6ac9e5a1e6c28a11a0bba45e98",
+    "langfuse_trace_url": "http://localhost:3100/project/cmwllvwjz0006pc07n87i3tm6/traces/2d5eea6ac9e5a1e6c28a11a0bba45e98"
+  },
+  "duration_seconds": 601.3,
+  "final_status": "cancelled",
+  "status": "cancelled",
+  "error": null,
+  "finished_at": "2026-12-01T18:25:38",
+  "final_text": "",
+  "summary": {
+    "verification": {
+      "checks": [
+        {
+          "id": "answer_present",
+          "detail": "最终回答为空，任务未产出结论",
+          "passed": false,
+          "severity": "blocking"
+        },
+        {
+          "id": "artifact_produced",
+          "detail": "当前任务尚未在会话工作区保存可读取的交付文件",
+          "passed": false,
+          "severity": "blocking"
+        },
+        {
+          "id": "execution_interrupted",
+          "detail": "任务中断，最终交付尚未完成",
+          "passed": false,
+          "severity": "blocking"
+        }
+      ],
+      "status": "failed",
+      "version": 2,
+      "artifacts": [],
+      "task_type": "doc",
+      "fix_rounds": 0,
+      "repairable": true,
+      "stop_reason": "cancelled",
+      "missing_items": [
+        "最终回答为空，任务未产出结论",
+        "当前任务尚未在会话工作区保存可读取的交付文件",
+        "任务中断，最终交付尚未完成"
+      ],
+      "verifier_version": "verification/v2"
+    },
+    "delivery_report": {
+      "cost": {
+        "reason": "平台未接入计费账单",
+        "available": false
+      },
+      "goal": "请在一个新的 Web 项目中实现「多步骤表单」（纯前端即可）：\n\n1. 至少 3 步，例如「基本信息 → 地址信息 → 确认提交」，支持上一步/下一步切换，并有步骤指示；\n2. 必填项为空或格式错误（如邮箱/手机号）时阻止进入下一步，并在对应字段显示明确的错误提示；\n3. 从后一步返回上一步时，之前填写的数据必须保留；\n4. 最后一步展示已填写内容的摘要，确认提交后显示成功状态与提交内容；\n5. ",
+      "usage": {
+        "budget": {
+          "max_steps": 1000,
+          "max_tool_calls": 1000,
+          "max_model_calls": 1000
+        },
+        "tool_calls": 74,
+        "model_calls": 81,
+        "input_tokens": 2657739,
+        "elapsed_seconds": 597.84,
+        "tokens_generated": 14644
+      },
+      "checks": [
+        {
+          "id": "answer_present",
+          "detail": "最终回答为空，任务未产出结论",
+          "passed": false,
+          "severity": "blocking"
+        },
+        {
+          "id": "artifact_produced",
+          "detail": "当前任务尚未在会话工作区保存可读取的交付文件",
+          "passed": false,
+          "severity": "blocking"
+        },
+        {
+          "id": "execution_interrupted",
+          "detail": "任务中断，最终交付尚未完成",
+          "passed": false,
+          "severity": "blocking"
+        }
+      ],
+      "repairs": 0,
+      "warnings": [],
+      "unresolved": [
+        "最终回答为空，任务未产出结论",
+        "当前任务尚未在会话工作区保存可读取的交付文件",
+        "任务中断，最终交付尚未完成"
+      ],
+      "constraints": [],
+      "stop_reason": "cancelled",
+      "deliverables": [],
+      "final_status": "failed",
+      "missing_items": [
+        "最终回答为空，任务未产出结论",
+        "当前任务尚未在会话工作区保存可读取的交付文件",
+        "任务中断，最终交付尚未完成"
+      ],
+      "schema_version": "delivery/v1",
+      "missing_metrics": [
+        "model_call_duration",
+        "tool_call_duration",
+        "project_verifier_duration",
+        "sandbox_duration",
+        "actual_cost"
+      ],
+      "verifier_version": "verification/v2",
+      "acceptance_criteria": [
+        {
+          "id": "answer_present",
+          "status": "failed",
+          "required": true,
+          "description": "answer_present"
+        },
+        {
+          "id": "artifact_produced",
+          "status": "failed",
+          "required": true,
+          "description": "artifact_produced"
+        }
+      ],
+      "verification_status": "failed"
+    },
+    "working_context": {
+      "goal": "请在一个新的 Web 项目中实现「多步骤表单」（纯前端即可）：\n\n1. 至少 3 步，例如「基本信息 → 地址信息 → 确认提交」，支持上一步/下一步切换，并有步骤指示；\n2. 必填项为空或格式错误（如邮箱/手机号）时阻止进入下一步，并在对应字段显示明确的错误提示；\n3. 从后一步返回上一步时，之前填写的数据必须保留；\n4. 最后一步展示已填写内容的摘要，确认提交后显示成功状态与提交内容；\n5.",
+      "plan": [
+        {
+          "status": "completed",
+          "content": "创建项目目录结构和基础文件 (index.html, styles.css, app.js)"
+        },
+        {
+          "status": "completed",
+          "content": "实现多步骤表单逻辑 (3步: 基本信息→地址信息→确认提交)"
+        },
+        {
+          "status": "completed",
+          "content": "实现表单校验 (必填项、邮箱/手机号格式校验)"
+        },
+        {
+          "status": "completed",
+          "content": "实现数据保留 (返回上一步时保留已填数据)"
+        },
+        {
+          "status": "completed",
+          "content": "实现摘要展示与提交成功状态"
+        },
+        {
+          "status": "completed",
+          "content": "实现刷新重置功能"
+        },
+        {
+          "status": "completed",
+          "content": "启动服务并用浏览器验证完整交互流程"
+        },
+        {
+          "status": "in_progress",
+          "content": "生成验证报告 (标题、URL、关键文本、操作结果)"
+        }
+      ],
+      "digest": "443800e91da4b161cccef3b83aa210de2e5fb41e84b748d9b9918d18ec4bb335",
+      "changes": [
+        "首次生成结构化工作上下文"
+      ],
+      "version": 1,
+      "failures": [
+        "最终回答为空，任务未产出结论",
+        "当前任务尚未在会话工作区保存可读取的交付文件",
+        "任务中断，最终交付尚未完成",
+        "工具 start_service（failed）：端口 8080 已被服务 'multistep-form' 占用",
+        "工具 stop_service（unknown）：服务 'multistep-form-server' 不存在",
+        "工具 get_preview_url（failed）：服务 'multistep-form-server' 不存在",
+        "工具 browser_open（failed）：项目预览地址不可用（service_stopped），请重新调用 get_preview_url 获取新的预览地址"
+      ],
+      "progress": {
+        "running": [
+          "生成验证报告 (标题、URL、关键文本、操作结果)"
+        ],
+        "commands": [
+          "ps aux | grep -E \"python3.*http\" | grep -v grep",
+          "ps aux | grep \"python3 -m http\" | grep -v grep",
+          "ls /workspace",
+          "sleep 1; curl -s http://localhost:8080/index.html 2>/dev/null | head -3",
+          "sleep 2; cat /workspace/.sandbox/services/multistep-form.log",
+          "find /workspace -name \"index.html\" -o -name \"styles.css\" -o -name \"app.js\" 2>/dev/null"
+        ],
+        "completed": [
+          "创建项目目录结构和基础文件 (index.html, styles.css, app.js)",
+          "实现多步骤表单逻辑 (3步: 基本信息→地址信息→确认提交)",
+          "实现表单校验 (必填项、邮箱/手机号格式校验)",
+          "实现数据保留 (返回上一步时保留已填数据)",
+          "实现摘要展示与提交成功状态",
+          "实现刷新重置功能",
+          "启动服务并用浏览器验证完整交互流程"
+        ],
+        "tool_calls": 53
+      },
+      "artifacts": [],
+      "decisions": [],
+      "constraints": [],
+      "next_actions": [
+        "最终回答为空，任务未产出结论",
+        "当前任务尚未在会话工作区保存可读取的交付文件",
+        "任务中断，最终交付尚未完成",
+        "生成验证报告 (标题、URL、关键文本、操作结果)",
+        "核对/重试 start_service",
+        "核对/重试 stop_service",
+        "核对/重试 get_preview_url",
+        "核对/重试 browser_open"
+      ],
+      "schema_version": 1,
+      "verified_facts": [],
+      "previous_digest": ""
+    }
+  },
+  "event_counts": {
+    "run_cancelled": 1,
+    "verification_completed": 1,
+    "tool_started": 74,
+    "tool_completed": 67,
+    "plan_updated": 4,
+    "tool_failed": 7,
+    "run_retrying": 2,
+    "work_step_started": 1,
+    "work_plan_updated": 1,
+    "work_plan_created": 1,
+    "run_started": 1
+  },
+  "event_samples": {
+    "run_cancelled": "{\"summary\": {\"verification\": {\"checks\": [{\"id\": \"answer_present\", \"detail\": \"最终回答为空，任务未产出结论\", \"passed\": false, \"severity\": \"blocking\"}, {\"id\": \"artifact_produced\", \"detail\": \"当前任务尚未在会话工作区保存可读取的交付文件\", \"passed\": false, \"severity\": \"blocking\"}, {\"id\": \"execution_interrupted\", \"detail\": \"任务中断，最终交付尚未完成\", \"passed\": false, \"severity\": \"blocking\"}], \"status\": \"failed\", \"version\": 2, \"artifacts\": [], \"task",
+    "verification_completed": "{\"checks\": [{\"id\": \"answer_present\", \"detail\": \"最终回答为空，任务未产出结论\", \"passed\": false, \"severity\": \"blocking\"}, {\"id\": \"artifact_produced\", \"detail\": \"当前任务尚未在会话工作区保存可读取的交付文件\", \"passed\": false, \"severity\": \"blocking\"}, {\"id\": \"execution_interrupted\", \"detail\": \"任务中断，最终交付尚未完成\", \"passed\": false, \"severity\": \"blocking\"}], \"status\": \"failed\", \"version\": 2, \"artifacts\": [], \"task_type\": \"doc\", \"fix_rounds\": ",
+    "tool_started": "{\"tool\": \"execute_command\", \"input\": {\"command\": \"sleep 2; curl -s http://localhost:8080/index.html 2>/dev/null\", \"wait_seconds\": 30, \"timeout_seconds\": 600, \"working_directory\": \"/workspace/multistep-form\"}, \"tool_call_id\": \"call-dc6aa1bf-59b1-4988-aac8-39f95aff57c3\", \"work_step_id\": \"create_project\"}",
+    "tool_completed": "{\"tool\": \"execute_command\", \"output\": \"命令: python3 -m http.server 8080 --directory /workspace/multistep-form &\\n状态: succeeded\\n退出码: 0\\nstdout:\\n(空)\\nstderr:\\n\\n[平台] 命令结束后已清理残留的后台进程；长期运行的服务请使用 start_service（可被停止/重启/自动恢复，并生成预览地址）。\\n\", \"tool_call_id\": \"call-e64210df-8e0b-4661-8b27-d70a35ed8a5b\", \"work_step_id\": \"create_project\"}",
+    "plan_updated": "{\"todos\": [{\"status\": \"completed\", \"content\": \"创建项目目录结构和基础文件 (index.html, styles.css, app.js)\"}, {\"status\": \"completed\", \"content\": \"实现多步骤表单逻辑 (3步: 基本信息→地址信息→确认提交)\"}, {\"status\": \"completed\", \"content\": \"实现表单校验 (必填项、邮箱/手机号格式校验)\"}, {\"status\": \"completed\", \"content\": \"实现数据保留 (返回上一步时保留已填数据)\"}, {\"status\": \"completed\", \"content\": \"实现摘要展示与提交成功状态\"}, {\"status\": \"completed\", \"content\": \"实现刷新重置功能\"}, {\"status",
+    "tool_failed": "{\"tool\": \"browser_open\", \"error\": \"策略拒绝: 禁止访问内网/回环地址: localhost -> ::1\", \"tool_call_id\": \"call-ce84c228-1878-4871-89f0-8598d168a52d\", \"work_step_id\": \"create_project\"}",
+    "run_retrying": "{\"tool\": \"get_preview_url\", \"reason\": \"服务 'multistep-form-server' 不存在\", \"attempt\": 2, \"max_retries\": 2}",
+    "work_step_started": "{\"title\": \"创建多步骤表单Web项目\", \"status\": \"running\", \"attempt\": 1, \"plan_id\": \"63ac54c275fa41a2b57b54f4\", \"step_id\": \"create_project\", \"revision\": 1, \"depends_on\": [], \"executor_profile\": \"coding\"}",
+    "work_plan_updated": "{\"mode\": \"auto\", \"steps\": [{\"id\": \"create_project\", \"title\": \"创建多步骤表单Web项目\", \"status\": \"running\", \"depends_on\": [], \"artifact_count\": 0, \"executor_profile\": \"coding\"}, {\"id\": \"start_server\", \"title\": \"启动本地开发服务器\", \"status\": \"pending\", \"depends_on\": [\"create_project\"], \"artifact_count\": 0, \"executor_profile\": \"general_agent\"}, {\"id\": \"browser_test\", \"title\": \"浏览器自动化验证完整交互流程\", \"status\": \"pending\", \"d",
+    "work_plan_created": "{\"mode\": \"auto\", \"steps\": [{\"id\": \"create_project\", \"title\": \"创建多步骤表单Web项目\", \"status\": \"pending\", \"depends_on\": [], \"artifact_count\": 0, \"executor_profile\": \"coding\"}, {\"id\": \"start_server\", \"title\": \"启动本地开发服务器\", \"status\": \"pending\", \"depends_on\": [\"create_project\"], \"artifact_count\": 0, \"executor_profile\": \"general_agent\"}, {\"id\": \"browser_test\", \"title\": \"浏览器自动化验证完整交互流程\", \"status\": \"pending\", \"d",
+    "run_started": "{}"
+  },
+  "tools": [
+    {
+      "name": "execute_command",
+      "status": "executing",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_search",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_search",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_search",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "list_services",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_preview_url",
+      "status": "failed",
+      "error": "服务 'multistep-form-server' 不存在"
+    },
+    {
+      "name": "browser_open",
+      "status": "failed",
+      "error": "项目预览地址不可用（service_stopped），请重新调用 get_preview_url 获取新的预览地址"
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "stop_service",
+      "status": "unknown",
+      "error": "服务 'multistep-form-server' 不存在"
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "failed",
+      "error": "端口 8080 已被服务 'multistep-form' 占用"
+    },
+    {
+      "name": "stop_service",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "failed",
+      "error": "端口 8080 已被服务 'multistep-form' 占用"
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_preview_url",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "failed",
+      "error": "端口 8080 已被服务 'multistep-form' 占用"
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_preview_url",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_service_status",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    }
+  ],
+  "browser_sessions": [
+    {
+      "id": "br3a88925afa994bfd8518b011618fd5",
+      "mode": "agent",
+      "status": "ready",
+      "url": "https://www.php.cn/faq/1453360.html",
+      "title": "HTML表单如何实现多步骤表单？怎样分步提交表单数据？-html教程-PHP中文网"
+    },
+    {
+      "id": "brad98703860904b3297785561d1e882",
+      "mode": "preview",
+      "status": "closed",
+      "url": "http://dt8f2bcxajhwhvda3x2ytnjeq74ibnz8.preview.internal:8081/index.html",
+      "title": "Error response"
+    }
+  ],
+  "workspace_files": [
+    "/workspace/.sandbox",
+    "/workspace/multistep-form"
+  ],
+  "services": [
+    {
+      "id": 26,
+      "workspace_id": 34,
+      "sandbox_id": 26,
+      "name": "multistep-form",
+      "port": 8080,
+      "protocol": "http",
+      "working_directory": "/workspace/multistep-form",
+      "health_check_type": "http",
+      "health_check_path": "/",
+      "health_check_timeout": 60,
+      "desired_state": "stopped",
+      "observed_state": "stopped",
+      "auto_restart": true,
+      "auto_start_on_sandbox_start": true,
+      "process_id": "41",
+      "exit_code": -15,
+      "last_started_at": "2026-12-01T18:18:48",
+      "last_exited_at": "2026-12-01T18:21:48",
+      "created_at": "2026-12-01T18:18:48",
+      "updated_at": "2026-12-01T18:22:02",
+      "command": "python3 -m http.server 8080"
+    }
+  ],
+  "sandbox": {
+    "id": 26,
+    "generation": 1,
+    "desired_state": "running",
+    "observed_state": "ready",
+    "failure_code": null,
+    "failure_message": null,
+    "cpu_request_millis": 500,
+    "cpu_limit_millis": 1000,
+    "memory_request_bytes": 536870912,
+    "memory_limit_bytes": 1073741824,
+    "disk_quota_bytes": 5368709120,
+    "pid_limit": 256,
+    "created_at": "2026-12-01T18:16:10",
+    "last_observed_at": "2026-12-01T18:25:38"
+  }
+}

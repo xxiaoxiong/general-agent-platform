@@ -45,6 +45,8 @@ class BrowserElement(BaseModel):
     filled: Optional[bool] = None       # 是否已有值（不回传具体值，防敏感信息泄露）
     options: list[str] = Field(default_factory=list, max_length=40)
     frame: str = Field(default="main", max_length=40)
+    # 元素在页面中的 CSS 像素坐标（用于坐标映射/性能探针；不含敏感值）
+    rect: dict[str, Any] = Field(default_factory=dict)
 
 
 class BrowserSnapshot(BaseModel):
@@ -63,6 +65,9 @@ class BrowserSnapshot(BaseModel):
     truncated: bool = False
     content_kind: str = "untrusted_web_content"
     notice: str = UNTRUSTED_NOTICE
+    # 视口与布局尺寸：用于响应式/移动端验收（横向溢出是常见缺陷）
+    viewport: dict[str, Any] = Field(default_factory=dict)
+    layout: dict[str, Any] = Field(default_factory=dict)
 
 
 class BrowserActionRequest(BaseModel):

@@ -46,6 +46,7 @@ from pydantic import BaseModel, Field, create_model
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
+from app.services.sandbox.common import SandboxError
 from app.services.tools import BUILTIN_TOOLS, get_tool_by_name
 from app.services.tools import ToolExecutor
 from app.services.tools.result import (
@@ -101,8 +102,14 @@ _TYPE_MAP: Dict[str, Type] = {
     "object": dict,
 }
 
-# 本地确定性错误（未触达外部副作用）-> failed；其余异常对副作用工具按结果未知处理
-_DEFINITIVE_ERRORS = (ToolPolicyError, TypeError, KeyError, ValueError, LookupError, ArithmeticError)
+# 本地确定性错误（未触达外部副作用）-> failed；其余异常对副作用工具按结果未知处理。
+# SandboxError 及其子类（配额不足、无权限、项目缺失、启动失败等）都在提交任何
+# 外部操作之前被拒绝，属确定性失败；按 unknown 记账会让完成门禁误判为“未核对
+# 的外部副作用”，模型也会反复重试同一个注定失败的调用（L1-03 实录）。
+_DEFINITIVE_ERRORS = (
+    ToolPolicyError, SandboxError,
+    TypeError, KeyError, ValueError, LookupError, ArithmeticError,
+)
 
 _RESULT_PAYLOAD_LIMIT = 8000
 
@@ -548,6 +555,14 @@ class ToolAdapterFactory:
                 else:
                     target = str(raw)
                 try:
+                    if name == "browser_open":
+                        from app.services.browser.policy import preview_token
+
+                        if preview_token(target):
+                            # 平台项目预览地址：由 tool_open 校验 Grant 有效期与项目 ACL，
+                            # 并按 preview 模式创建会话；不能走 Agent 公网 URL 策略
+                            # （否则 *.localhost / *.preview.internal 会被拒绝）。
+                            continue
                     self.policy.check_url(target)
                 except ToolPolicyError as exc:
                     if not name.startswith("browser_"):

@@ -1,6 +1,8 @@
 """执行驱动：事件流/回放/_drive/预算/超限收尾（自 service.py 机械拆分，逻辑零改动）。"""
 from __future__ import annotations
 
+import re
+
 from ._common import *  # noqa: F401,F403 机械拆分共享依赖
 from ._common import (
     _AGENT_CONFIG_VERSION_KEYS,
@@ -17,6 +19,60 @@ from ._common import (
     compute_request_hash,
     is_resumable_stop,
 )
+
+
+def _browser_tool_limit_applies(agent_config: Dict[str, Any]) -> bool:
+    """浏览器工具总量限流是否适用：仅纯浏览器任务，项目会话受 Run/步骤预算约束。"""
+    return bool(
+        agent_config.get("_browser_required") and not agent_config.get("_project_id")
+    )
+
+
+def _browser_budget_applies(
+    agent_config: Dict[str, Any],
+    execution_context: Optional[Dict[str, Any]],
+    is_document_run: bool,
+) -> bool:
+    """是否把 240 秒浏览器总时限套到整个 Run。
+
+    仅纯浏览器检索任务需要该短预算，防止在搜索结果之间无限探索。文档/文件交付
+    任务以文档生成时长为准；带 WorkPlan 的工程任务由步骤级执行与验收控制，若仍套
+    240 秒会在写文件/启动服务阶段被提前截断（L1-02 实录），因此同样不套用。
+    """
+    if not agent_config.get("_browser_required"):
+        return False
+    # 项目会话是工程任务（编码 + 浏览器验收），执行预算由 Run/步骤预算控制；
+    # 不能套纯浏览器的 240 秒/40 次短预算（L1-02 实录：WorkPlan 在预算计算后
+    # 才生成，单靠 work_plan 判断会漏掉项目会话）。
+    if is_document_run or agent_config.get("_deliverable") or agent_config.get("_project_id"):
+        return False
+    plan = ((execution_context or {}).get("work_plan") or {}).get("plan") or {}
+    return not plan.get("steps")
+
+
+_CONTINUE_ONLY = re.compile(
+    r"^\s*(?:请\s*)?(?:继续(?:完成|处理)?(?:(?:刚才|上次|当前)(?:的)?任务)?|接着做|继续做|go on|continue)[吧。！!\s]*$",
+    re.I,
+)
+
+
+async def _previous_user_text(session_id: int) -> str:
+    """会话内最近一条非续做类用户消息（续做消息继承原任务要求）。"""
+    from sqlalchemy import select
+
+    from app.models.agent import AgentSession
+
+    async with AsyncSessionLocal() as db:
+        raw = await db.scalar(
+            select(AgentSession.messages).where(AgentSession.id == int(session_id))
+        )
+    for item in reversed(raw or []):
+        if isinstance(item, dict) and item.get("role") == "user":
+            text = str(item.get("content") or "").strip()
+            if text and not _CONTINUE_ONLY.fullmatch(text):
+                return text
+    return ""
+
 
 
 class StreamMixin:
@@ -330,6 +386,16 @@ class StreamMixin:
                 from app.services.browser.policy import browser_required, looks_like_browser_task
 
                 last_user_text = _last_user_input(messages)
+                # 续做消息（“继续完成刚才的任务”）本身不含浏览器关键词，但原任务
+                # 要求内置浏览器验收时，完成门禁必须继续要求真实浏览器证据；
+                # 否则续做轮会以“代码已实现”冒充通过（L1-02 实录）。
+                verify_text = last_user_text
+                if run.session_id and _CONTINUE_ONLY.fullmatch((last_user_text or "").strip()):
+                    verify_text = (
+                        await _previous_user_text(run.session_id) or last_user_text
+                    )
+                if browser_required(verify_text):
+                    agent_config["_browser_verify_required"] = True
                 # 用户明确要求“用内置浏览器完成本轮任务”：记录强约束，
                 # 后续工具面会收窄掉 web_search / fetch_webpage 等替代工具。
                 if browser_required(last_user_text):
@@ -585,20 +651,18 @@ class StreamMixin:
                     )
                     if doc_timeout > 0:
                         run_timeout = doc_timeout
-                if agent_config.get("_browser_required"):
-                    # 浏览器工具总量单独限流：文档任务不限制总时长，但研究/分析步骤
-                    # 不能无限 browser_search/browser_open（此前 11 分钟仍未收口）。
+                if _browser_tool_limit_applies(agent_config):
+                    # 纯浏览器任务的总量限流；项目会话的浏览器验收受 Run/步骤
+                    # 工具预算约束，不能再套 40 次浏览器上限，否则多步骤
+                    # “打开→移动→桌面→报告”会在第一步被截断（L1-02 实录）。
                     agent_config["_browser_tool_call_limit"] = max(
                         0, int(settings.BROWSER_TASK_MAX_TOOL_CALLS)
                     )
-                if (
-                    agent_config.get("_browser_required")
-                    and not is_document_run
-                    and not agent_config.get("_deliverable")
-                ):
+                if _browser_budget_applies(agent_config, execution_context, is_document_run):
                     # 纯浏览器检索任务才套用较小的浏览器预算：防止在搜索结果/工作区之间
-                    # 无限探索。文档/文件交付任务以文档生成时长为准，不能被 240 秒
-                    # 浏览器预算提前打断（用户明确要求“浏览器调研 + Word 交付”时尤其如此）。
+                    # 无限探索。文档/文件交付任务与带 WorkPlan 的工程任务以自身步骤预算
+                    # 与验收为准，不能被 240 秒浏览器预算提前打断（用户明确要求
+                    # “浏览器调研 + Word 交付”或“编码 + 浏览器验证”时尤其如此）。
                     agent_config["_browser_budget_applied"] = True
                     # 0 表示不限制，这里收紧为显式上限；达到后按预算暂停并保留已完成结果。
                     max_tool_calls = (
@@ -1524,6 +1588,21 @@ class StreamMixin:
                     )
                 except Exception:  # noqa: BLE001 研究状态同步失败不影响 Run 终态
                     logger.warning("run %s 研究计划状态同步失败", run.run_id, exc_info=True)
+            # 任务书 §3.4：失败 Run 的阻塞性验收失败自动转为 DefectRecord
+            # （仅 verification.status=failed；中断/预算暂停不记为产品缺陷）
+            if project_id and run.status == STATUS_FAILED:
+                try:
+                    from app.services.acceptance.defect_autogen import record_run_failures
+
+                    await record_run_failures(
+                        run_id=run.run_id, project_id=int(project_id),
+                        session_id=run.session_id,
+                        user_id=(ctx.scope.user_id if ctx is not None else None),
+                        verification=(run.summary or {}).get("verification"),
+                        error=run.error or "",
+                    )
+                except Exception:  # noqa: BLE001 缺陷登记失败不改变 Run 终态
+                    logger.warning("run %s 自动缺陷登记失败", run.run_id, exc_info=True)
             # Workspace 写租约释放：Run 结束后其他写任务可立即接管（任务书 §3.2）
             if settings.SANDBOX_ENABLED and project_id:
                 try:

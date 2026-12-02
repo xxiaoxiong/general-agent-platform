@@ -27,6 +27,7 @@ from app.services.assistant.verification import (
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.agent import AgentRun, AgentRunEvent, AgentSession, AgentToolExecution
+from app.models.browser import BrowserSession
 
 from .backends import RUN_ARTIFACT_FOLDER, workspace_root
 from .context import RuntimeContext
@@ -1129,6 +1130,132 @@ async def _collect_evidence(ctx: RuntimeContext) -> tuple[list[ToolEvidence], li
                       for path, (size, digest, _) in available.items()], external_handled
 
 
+_BROWSER_ACTION_TOOLS = frozenset({
+    "browser_click", "browser_fill", "browser_press", "browser_select",
+    "browser_confirm_action", "browser_batch", "browser_upload",
+})
+
+
+def _preview_session_usable(status: str, title: str, url: str) -> bool:
+    """预览会话是否真正打开了应用页面（目录列表/空白标题不算验收证据）。"""
+    if str(status) in ("failed", "expired"):
+        return False
+    normalized = (title or "").strip().lower()
+    if not normalized or "directory listing" in normalized or normalized.startswith("index of"):
+        return False
+    return str(url or "").startswith("http")
+
+
+def _browser_text(payload: Any) -> str:
+    """从浏览器工具结果里取页面可见文本（用于判断操作是否真的改变了页面）。"""
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except (ValueError, TypeError):
+            return ""
+    if not isinstance(payload, dict):
+        return ""
+    return str(payload.get("text_excerpt") or "").strip()
+
+
+def _browser_state_changed(texts: list[str]) -> bool:
+    """交互前后出现不同的页面文本，且最后一次快照不是空白页。
+
+    动作 succeeded 只代表事件已发送，不等于业务生效（L1-03 实录：点击“下一步”
+    全部返回 succeeded，但快照始终停在第 1 步，模型仍宣称验收通过）。
+    最后一次快照文本为空说明提交后页面被清空/隐藏，同样不能算验收通过。
+    """
+    distinct = {text for text in texts if text}
+    if len(distinct) < 2:
+        return False
+    return bool(texts and str(texts[-1]).strip())
+
+
+def _browser_verification_gap(
+    preview_ok: bool, interacted: bool, state_changed: bool,
+    blank_final: bool = False,
+) -> str:
+    """返回浏览器验收缺口说明；证据齐全时返回空字符串。"""
+    if preview_ok and interacted and state_changed and not blank_final:
+        return ""
+    if not preview_ok:
+        reason = "没有可用的项目预览会话（页面标题/URL 缺失或为目录列表）"
+    elif not interacted:
+        reason = "没有成功的页面操作"
+    elif blank_final:
+        reason = (
+            "最后一次浏览器快照没有任何可见文本（页面被清空或成功状态被隐藏）；"
+            "请确认提交后的成功提示与摘要真实可见"
+        )
+    else:
+        reason = (
+            "浏览器操作后页面内容没有任何可观察变化（快照文本完全相同）；"
+            "动作 succeeded 不等于业务生效，请检查页面是否真正切换/提交"
+        )
+    return (
+        f"用户要求使用内置浏览器验收项目，但本轮{reason}；"
+        "请 browser_open 预览地址后真实 click/fill 验证，并对比操作前后的页面快照，"
+        "不能用 curl、HTTP 200 或代码检查代替"
+    )
+
+
+async def _browser_verification_checks(
+    ctx: RuntimeContext, evidence: list[ToolEvidence],
+) -> list[CheckResult]:
+    """用户要求内置浏览器验收项目时，必须有真实预览会话与页面操作证据。
+
+    否则模型会在浏览器打不开时改用 curl / 代码检查，并把“服务 200”当成业务
+    验收通过（L1-02 实录）。步骤级执行不检查，只在最终完成时核对整个 Run 的
+    浏览器会话与工具账本。
+    """
+    if (
+        not ctx.project_id
+        or ctx.work_step_id
+        or not (ctx.agent_config or {}).get("_browser_verify_required")
+    ):
+        return []
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(
+            select(
+                BrowserSession.mode, BrowserSession.status,
+                BrowserSession.current_title, BrowserSession.current_url,
+            ).where(
+                BrowserSession.run_id == ctx.run_id,
+            )
+        )).all()
+        tool_rows = (await db.execute(
+            select(AgentToolExecution.tool_name, AgentToolExecution.status,
+                   AgentToolExecution.result_payload)
+            .where(
+                AgentToolExecution.run_id == ctx.run_id,
+                AgentToolExecution.tool_name.in_(
+                    _BROWSER_ACTION_TOOLS | {"browser_open", "browser_snapshot"}),
+            )
+            .order_by(AgentToolExecution.id.asc())
+        )).all()
+    preview_ok = any(
+        str(mode) == "preview" and _preview_session_usable(str(status), str(title or ""),
+                                                          str(url or ""))
+        for mode, status, title, url in rows
+    )
+    interacted = any(
+        item.tool_name in _BROWSER_ACTION_TOOLS and item.status == "succeeded"
+        for item in evidence
+    )
+    texts = [
+        _browser_text(payload) for name, status, payload in tool_rows
+        if str(status) == "succeeded" and name in ("browser_open", "browser_snapshot")
+    ]
+    state_changed = _browser_state_changed(texts)
+    blank_final = bool(texts) and not str(texts[-1]).strip()
+    if preview_ok and interacted and state_changed and not blank_final:
+        return [CheckResult("browser_verified", True,
+                            "已核对项目预览会话、真实页面操作与操作后的页面变化")]
+    return [CheckResult("browser_verified", False,
+                        _browser_verification_gap(preview_ok, interacted, state_changed,
+                                                  blank_final))]
+
+
 def bounded_answer(text: str) -> tuple[str, bool]:
     raw = text.encode()
     if len(raw) <= _MAX_ANSWER_BYTES:
@@ -1458,17 +1585,24 @@ class CompletionMiddleware(AgentMiddleware[CompletionState]):
         # 项目会话里声称“已清空/已删除/已写入”等实际动作时，必须核对执行证据，
         # 防止模型直接复述历史回答而未真正执行。
         claimed_action = bool(self.ctx.project_id) and action_claim_present(text)
+        browser_verify = bool(
+            self.ctx.project_id
+            and not self.ctx.work_step_id
+            and self.ctx.agent_config.get("_browser_verify_required")
+        )
         if not (self.contract.is_complex or execution_checks or previous or claimed_action
-                or self.ctx.goal_mode):
+                or self.ctx.goal_mode or browser_verify):
             # 普通问答保留既有返回语义，也允许调用方明确要求不输出文本。
             return None
         evidence, artifacts, external = await _collect_evidence(self.ctx) if (
-            self.contract.is_complex or execution_checks or claimed_action or self.ctx.goal_mode
+            self.contract.is_complex or execution_checks or claimed_action
+            or self.ctx.goal_mode or browser_verify
         ) else ([], [], False)
         execution_checks.extend(delivery_path_checks(text, evidence, artifacts))
         if self.ctx.project_id:
             # 项目工作区会话：文件/命令操作必须留下真实执行证据。
             execution_checks.extend(action_claim_checks(text, evidence))
+        execution_checks.extend(await _browser_verification_checks(self.ctx, evidence))
         project = None
         if self.contract.project_scope:
             if external:

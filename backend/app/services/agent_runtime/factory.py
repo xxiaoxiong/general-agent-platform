@@ -105,6 +105,18 @@ def build_interrupt_config(policy: ToolPolicy) -> Dict[str, Any]:
     }
 
 
+def uses_sandbox_files(ctx: RuntimeContext) -> bool:
+    """项目会话的文件工具是否必须落到 Sandbox /workspace。
+
+    只要会话归属项目且 Sandbox 启用，`write_file`/`read_file` 就必须与
+    `execute_command` 看到同一份文件。不能因为用户要求“用内置浏览器验收”
+    就退回会话虚拟文件系统（StateBackend）：L1-03 实录中出现 write_file
+    返回 “Updated file /workspace/multistep-form/script.js”，但沙箱目录为空，
+    服务只能返回 Directory listing，模型随后陷入反复查找文件。
+    """
+    return bool(ctx.project_id and settings.SANDBOX_ENABLED)
+
+
 def build_agent(
     ctx: RuntimeContext,
     policy: ToolPolicy,
@@ -134,15 +146,7 @@ def build_agent(
     # 文件工具看不到真实磁盘工作区（上传附件 / tool-outputs 卸载文件都读不到）
     from deepagents.middleware.filesystem import FilesystemMiddleware
 
-    if (
-        ctx.project_id and settings.SANDBOX_ENABLED
-        and not (
-            # 纯浏览器检索任务使用会话隔离文件区：避免模型读到项目 /workspace 里的
-            # 旧报告并复用其中的已过期来源，造成“未实际打开却引用”的验收失败。
-            ctx.agent_config.get("_browser_required")
-            and not ctx.agent_config.get("_deliverable")
-        )
-    ):
+    if uses_sandbox_files(ctx):
         # 项目会话：文件工具走 Sandbox 的 /workspace（与 execute_command 同一份文件）
         from .sandbox_backend import build_sandbox_backend
 
@@ -314,7 +318,10 @@ def _compose_system_prompt(ctx: RuntimeContext, tool_specs: Any = None) -> str:
             "- Sandbox 已配置 CPU / 内存 / PID / 磁盘限制与只读 rootfs；不要在 `/workspace` 之外写文件，"
             "不要尝试访问 Docker Socket、其他项目或其他用户的数据。\n"
             "- 安装依赖请优先使用项目内包管理器（npm install / pip install --user），"
-            "以免写入系统目录失败。"
+            "以免写入系统目录失败。\n"
+            "- 前端页面请求自己的接口时使用相对路径（如 `api/expenses` 或 `/api/expenses`）；"
+            "不要 `API_BASE=\"/\"` 再拼接 `` `${API_BASE}/api/...` ``：结果 `//api/...` 会被浏览器"
+            "当作协议相对地址（主机名变成 api），预览页面会一直加载失败。"
         )
     if ctx.db_info and ctx.db_info.get("hint"):
         parts.append(ctx.db_info["hint"])
@@ -364,6 +371,9 @@ def _compose_system_prompt(ctx: RuntimeContext, tool_specs: Any = None) -> str:
             "页面已经能回答用户问题时立即结束，不要为了“更完整”反复截图或重复读取页面。\n"
             "- 元素引用必须使用最近一次 Snapshot 的 element_id + snapshot_id + tab_id；"
             "页面跳转或 DOM 变化后旧引用会返回 stale_element_ref，必须重新获取。\n"
+            "- 点击/提交返回成功但页面没有变化、元素迟迟不出现时，先调用 browser_console "
+            "查看 JavaScript 控制台与未捕获异常（如 SyntaxError / TypeError），"
+            "据此修复前端代码；不要反复盲目点击或改断言绕过。\n"
             "- 工具调用成功不等于业务任务成功：必须根据页面实际变化、URL、成功提示或下载文件"
             "确认结果；无法确认时如实说明“已尝试，结果未确认”，不得声称已完成。\n"
             "- 付款、转账、购买、下单、删除、发送、发布、提交不可撤销表单、上传敏感文件等高风险动作"

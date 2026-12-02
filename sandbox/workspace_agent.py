@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import base64
+import errno
 import fnmatch
 import json
 import mimetypes
@@ -132,7 +133,13 @@ def _port_owner(port: int) -> Optional[str]:
 
 
 def _port_conflict(port: int) -> Optional[str]:
-    """启动长期服务前检查端口；返回占用描述，未占用返回 None。"""
+    """启动长期服务前检查端口；返回占用描述，未占用返回 None。
+
+    先查 LISTEN inode；没有监听者时再用 bind 兜底。bind 必须设置
+    SO_REUSEADDR：服务刚停止时端口可能处于 TIME_WAIT，未设置复用会误报
+    “端口已被占用（未能识别占用进程）”，导致停止后无法立即用新命令重启
+    （L1-02 实录）。HTTP Server 自身也设置 SO_REUSEADDR，预检查必须一致。
+    """
     owner = _port_owner(port)
     if owner:
         return owner
@@ -140,10 +147,13 @@ def _port_conflict(port: int) -> Optional[str]:
         try:
             probe = socket.socket(family, socket.SOCK_STREAM)
             try:
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 probe.bind((address, int(port)))
             finally:
                 probe.close()
-        except OSError:
+        except OSError as exc:
+            if exc.errno in (errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL):
+                continue
             return "未能识别占用进程"
     return None
 

@@ -352,6 +352,15 @@ def test_validator_software_project_respects_auto_team_flag():
 
 # ── Apply ────────────────────────────────────────────────────────────────────
 
+def test_readme_filename_does_not_trigger_document_analyze():
+    """README.md 里的 read 子串不能把编码任务误判成文档分析（L1-01 实录）。"""
+    route = route_task(
+        "实现待办事项应用：交付 index.html、styles.css、app.js、README.md，"
+        "并用内置浏览器验收新增/编辑/删除/筛选与刷新后持久化"
+    )
+    assert route["task_type"] != "document_analyze"
+    assert route["task_type"] == "general_chat"
+
 def test_apply_chat_releases_stale_document_binding():
     rules = route_task("帮我解释一下这个方案的核心取舍", document_id=7, has_document_context=True)
     assert rules["task_type"] == "document_analyze"

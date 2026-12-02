@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CircleAlert, CircleCheck, Download, ListChecks, LoaderCircle } from '@lucide/vue'
 import { downloadRunZip } from '@/api/artifacts'
+import { acceptanceApi, type AcceptanceGate, type DefectBrief } from '@/api/acceptance'
 import UiButton from '@/components/ui/UiButton.vue'
 import type { VerificationBlock } from './blocks'
 
-const props = defineProps<{ report: VerificationBlock; runId?: string }>()
+const props = defineProps<{ report: VerificationBlock; runId?: string; projectId?: number | null }>()
 const failed = computed(() => props.report.checks.filter(check => !check.passed))
 const status = computed(() => {
   if (props.report.state === 'reworking') return '正在补齐'
@@ -20,6 +21,48 @@ const stateKey = computed(() => props.report.state === 'reworking'
 const downloading = ref(false)
 const error = ref('')
 let request: AbortController | undefined
+
+// 验收契约 / 缺陷（任务书 §3.6）：项目存在契约时在交付验收卡片内展示
+// 测试统计、质量门禁、源码版本与未关闭缺陷；失败不影响运行结果展示。
+const gate = ref<AcceptanceGate | null>(null)
+const defects = ref<DefectBrief[]>([])
+let loadedProjectId = 0
+const SEVERITY_ORDER: Record<string, number> = {
+  blocker: 0, critical: 1, major: 2, minor: 3, trivial: 4,
+}
+const visibleDefects = computed(() => [...defects.value]
+  .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9))
+  .slice(0, 6))
+const gateLabel = computed(() => {
+  const labels: Record<string, string> = { passed: '通过', blocked: '阻塞', failed: '未通过' }
+  return labels[gate.value?.status || ''] || gate.value?.status || ''
+})
+const countsText = computed(() => {
+  const counts = gate.value?.counts || {}
+  return `通过 ${counts.passed || 0} · 失败 ${counts.failed || 0} · 阻塞 ${counts.blocked || 0}`
+    + ` · 跳过 ${counts.skipped || 0} · 待执行 ${counts.pending || 0}`
+})
+const digestText = computed(() => gate.value?.source_digest?.slice(0, 12) || '')
+
+async function loadAcceptance(projectId?: number | null) {
+  if (!projectId || loadedProjectId === projectId) return
+  loadedProjectId = projectId
+  try {
+    const [contracts, defectList] = await Promise.all([
+      acceptanceApi.contracts(projectId),
+      acceptanceApi.defects(projectId),
+    ])
+    defects.value = (defectList.items || [])
+      .filter(item => !['verified', 'closed'].includes(item.status))
+    const contract = contracts.items?.[0]
+    if (contract) gate.value = await acceptanceApi.gate(contract.id)
+  } catch {
+    // 契约尚未建立、无权限或网络失败时保持静默，不干扰运行结果展示
+  }
+}
+
+onMounted(() => loadAcceptance(props.projectId))
+watch(() => props.projectId, id => loadAcceptance(id))
 
 /** 产出文件汇总为一个 ZIP 下载（单文件获取走右侧文件面板，不再逐个列出下载） */
 async function downloadZip() {
@@ -59,6 +102,27 @@ onBeforeUnmount(() => request?.abort())
     <p v-if="report.state === 'incomplete' && report.stopReason === 'external_operation'" class="verification-note">
       本次执行已有外部操作回执或待核对记录，请核对后再决定是否继续。
     </p>
+    <div v-if="gate || defects.length" class="acceptance-summary" aria-label="验收契约与缺陷">
+      <div class="acceptance-head">
+        <strong>验收契约</strong>
+        <span v-if="gate">{{ gate.task_key }}</span>
+        <span v-if="gate" class="acceptance-gate" :data-state="gate.status">{{ gateLabel }}</span>
+        <code v-if="digestText">源码 {{ digestText }}</code>
+      </div>
+      <p v-if="gate" class="acceptance-counts">
+        {{ countsText }} · 强制项 {{ gate.required_passed }}/{{ gate.required_total }}
+      </p>
+      <ul v-if="visibleDefects.length" class="acceptance-defects" aria-label="未关闭缺陷">
+        <li v-for="item in visibleDefects" :key="item.defect_id">
+          <span class="defect-severity" :data-severity="item.severity">{{ item.severity }}</span>
+          <span class="defect-status" :data-state="item.status">{{ item.status }}</span>
+          <span class="defect-title">{{ item.title }}</span>
+        </li>
+      </ul>
+      <p v-if="gate?.failures?.length" class="acceptance-failures" role="status">
+        {{ gate.failures.slice(0, 3).join('；') }}
+      </p>
+    </div>
     <div v-if="report.artifacts.length" class="verification-deliverables">
       <UiButton v-if="runId" size="sm" variant="primary" aria-label="打包下载全部产出文件"
         :loading="downloading" :disabled="downloading" @click="downloadZip">
@@ -88,6 +152,21 @@ onBeforeUnmount(() => request?.abort())
 .verification-list li + li { margin-top: 3px; }
 .verification-note { padding: 6px 12px; font-size: 12px; color: var(--ui-secondary); }
 .verification-note[role='alert'] { color: var(--ui-danger); }
+.acceptance-summary { padding: 8px 12px; border-top: var(--ui-line); font-size: 12px; color: var(--ui-secondary); }
+.acceptance-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--ui-text); }
+.acceptance-gate { padding: 0 6px; border-radius: var(--ui-radius-sm); background: var(--ui-subtle); }
+.acceptance-gate[data-state='passed'] { color: var(--ui-success); }
+.acceptance-gate[data-state='blocked'], .acceptance-gate[data-state='failed'] { color: var(--ui-warning); }
+.acceptance-head code { font-family: var(--ui-font-mono); font-size: 11px; color: var(--ui-secondary); }
+.acceptance-counts { margin: 4px 0 0; }
+.acceptance-defects { margin: 6px 0 0; padding: 0; list-style: none; }
+.acceptance-defects li { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+.defect-severity { flex: none; padding: 0 5px; border-radius: var(--ui-radius-sm); background: var(--ui-subtle); text-transform: uppercase; font-size: 10px; }
+.defect-severity[data-severity='blocker'], .defect-severity[data-severity='critical'] { color: var(--ui-danger); }
+.defect-severity[data-severity='major'] { color: var(--ui-warning); }
+.defect-status { flex: none; font-size: 11px; }
+.defect-title { overflow-wrap: anywhere; }
+.acceptance-failures { margin: 6px 0 0; color: var(--ui-warning); overflow-wrap: anywhere; }
 .verification-deliverables {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
   padding: 9px 12px; border-top: var(--ui-line);

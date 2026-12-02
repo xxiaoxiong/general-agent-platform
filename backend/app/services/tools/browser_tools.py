@@ -25,10 +25,11 @@ logger = logging.getLogger("ai_plat.browser.tools")
 
 BROWSER_TOOL_NAMES = (
     "browser_search", "browser_open", "browser_navigate", "browser_snapshot", "browser_screenshot",
+    "browser_console",
     "browser_click", "browser_fill", "browser_press", "browser_select",
     "browser_scroll", "browser_wait", "browser_tabs", "browser_switch_tab",
     "browser_close_tab", "browser_batch", "browser_upload", "browser_download",
-    "browser_confirm_action",
+    "browser_dialog_response", "browser_confirm_action",
 )
 
 # 需要 HITL 审批的浏览器工具（装配期加入 policy.hitl_tools）
@@ -77,6 +78,8 @@ TOOLS: List[Dict[str, Any]] = [
             "返回的 snapshot_id / element_id 可以直接用于下一步动作，"
             "不需要紧接着再调用 browser_snapshot。"
             "可以用它开始网页浏览任务，或切换到新网址（复用当前浏览器）。"
+            "viewport_width / viewport_height 在复用当前会话时会真实调整视口尺寸，"
+            "可用于桌面/移动端响应式验收。"
             "禁止访问内网、localhost、云元数据地址与平台内部服务。"
             + _BROWSER_NOTICE
         ),
@@ -107,7 +110,8 @@ TOOLS: List[Dict[str, Any]] = [
         "display_name": "🧭 页面结构",
         "category": "浏览器自动化",
         "description": (
-            "获取当前页面的可交互元素、标题、URL 与必要的可见正文摘要。"
+            "获取当前页面的可交互元素、标题、URL、可见正文摘要，以及 viewport/layout "
+            "（视口宽高、scrollWidth/clientWidth、horizontal_overflow）。"
             "browser_open 已经返回 Snapshot，只有页面跳转、动作返回 needs_snapshot=true "
             "或旧引用失效时才需要重新调用。"
             "返回的 element_id 只能配合同一个 snapshot_id 使用；页面变化后旧引用失效（stale_element_ref）。"
@@ -115,6 +119,23 @@ TOOLS: List[Dict[str, Any]] = [
         ),
         "parameters": {
             "tab_id": {"type": "string", "description": "Tab ID（默认当前活动 Tab）"},
+        },
+        "required": [],
+    },
+    {
+        "name": "browser_console",
+        "display_name": "🧾 控制台诊断",
+        "category": "浏览器自动化",
+        "description": (
+            "读取当前浏览器会话的控制台消息、未捕获页面异常与失败的网络请求（有界，只读）。"
+            "当点击/提交动作返回 succeeded 但页面没有变化、元素找不到、页面一直加载中或请求失败时，"
+            "必须调用本工具查看 JavaScript 报错（如 SyntaxError / TypeError）与失败请求的完整 URL"
+            "（例如 //api/expenses 这类协议相对地址错误），据此定位并修复前端代码，"
+            "而不是反复盲目点击。"
+        ),
+        "parameters": {
+            "tab_id": {"type": "string", "description": "Tab ID（默认当前活动 Tab）"},
+            "limit": {"type": "integer", "description": "返回最近多少条（默认 100，最多 300）"},
         },
         "required": [],
     },
@@ -285,12 +306,36 @@ TOOLS: List[Dict[str, Any]] = [
         "required": [],
     },
     {
+        "name": "browser_dialog_response",
+        "display_name": "💬 预置弹窗响应",
+        "category": "浏览器自动化",
+        "description": (
+            "预置下一次原生 alert/confirm/prompt 弹窗的响应（响应只生效一次）。"
+            "默认行为是自动接受；需要向 prompt() 输入文本或选择取消时，先调用本工具，"
+            "再触发会弹窗的动作（如点击编辑/删除），随后重新 Snapshot 验证页面变化。"
+        ),
+        "parameters": {
+            "action": {
+                "type": "string",
+                "enum": ["accept", "dismiss"],
+                "description": "接受或取消弹窗（默认 accept）",
+            },
+            "prompt_text": {
+                "type": "string",
+                "description": "prompt 弹窗输入文本（action=accept 时生效）",
+            },
+        },
+        "required": [],
+    },
+    {
         "name": "browser_confirm_action",
         "display_name": "✅ 确认高风险动作",
         "category": "浏览器自动化",
         "description": (
             "执行此前被拦截的高风险动作（付款 / 删除 / 发送 / 发布 / 提交表单等）。"
             "调用本工具会进入人工审批；用户批准后才真正执行。"
+            "必须紧接原动作直接调用，不要先 browser_snapshot（会让元素引用过期）；"
+            "若返回 stale_element_ref，请重新执行原动作并立即确认。"
             "不要通过换工具或改写参数绕过审批。"
         ),
         "parameters": {
@@ -411,6 +456,10 @@ async def browser_snapshot(ctx: Any, params: dict) -> ToolResult:
     return await _call(session_service.tool_snapshot, ctx, params)
 
 
+async def browser_console(ctx: Any, params: dict) -> ToolResult:
+    return await _call(session_service.tool_console, ctx, params)
+
+
 async def browser_screenshot(ctx: Any, params: dict) -> ToolResult:
     return await _call(session_service.tool_screenshot, ctx, params)
 
@@ -510,6 +559,10 @@ async def browser_download(ctx: Any, params: dict) -> ToolResult:
     return await _call(session_service.tool_download, ctx, params)
 
 
+async def browser_dialog_response(ctx: Any, params: dict) -> ToolResult:
+    return await _call(session_service.tool_dialog_response, ctx, params)
+
+
 async def browser_confirm_action(ctx: Any, params: dict) -> ToolResult:
     return await _call(session_service.tool_confirm, ctx, params, action=True)
 
@@ -519,6 +572,7 @@ HANDLERS: Dict[str, Any] = {
     "browser_open": browser_open,
     "browser_navigate": browser_navigate,
     "browser_snapshot": browser_snapshot,
+    "browser_console": browser_console,
     "browser_screenshot": browser_screenshot,
     "browser_click": browser_click,
     "browser_fill": browser_fill,
@@ -532,5 +586,6 @@ HANDLERS: Dict[str, Any] = {
     "browser_batch": browser_batch,
     "browser_upload": browser_upload,
     "browser_download": browser_download,
+    "browser_dialog_response": browser_dialog_response,
     "browser_confirm_action": browser_confirm_action,
 }

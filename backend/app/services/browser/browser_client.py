@@ -97,6 +97,15 @@ async def _request_json(
     return data if isinstance(data, dict) else {"data": data}
 
 
+async def dialog_response(session_id: str, *, action: str = "accept",
+                          prompt_text: str = "") -> dict:
+    """预置下一次原生 dialog 的响应（accept/dismiss，prompt 可带文本）。"""
+    return await _request_json(
+        "POST", f"/sessions/{session_id}/dialog-response",
+        json={"action": action, "prompt_text": prompt_text},
+    )
+
+
 async def _request_bytes(
     method: str, path: str, *, json: Optional[dict] = None, timeout: float = 60.0,
 ) -> tuple[bytes, httpx.Headers]:
@@ -121,7 +130,7 @@ async def _request_bytes(
 
 async def create_session(
     session_id: str, *, mode: str, url: str, width: int, height: int,
-    allowed_origins: Optional[list[str]] = None,
+    allowed_origins: Optional[list[str]] = None, persistent: bool = False,
 ) -> dict:
     return await _request_json(
         "POST", "/sessions",
@@ -131,6 +140,7 @@ async def create_session(
             "url": url,
             "viewport": {"width": int(width), "height": int(height)},
             "allowed_origins": allowed_origins or [],
+            "persistent": bool(persistent),
         },
         timeout=max(60.0, float(settings.BROWSER_NAVIGATION_TIMEOUT_SECONDS) + 30.0),
     )
@@ -170,6 +180,25 @@ async def snapshot(session_id: str, *, tab_id: str = "") -> dict:
         "POST", f"/sessions/{session_id}/snapshot",
         json={"tab_id": tab_id},
         timeout=max(20.0, float(settings.BROWSER_ACTION_TIMEOUT_SECONDS) + 10.0),
+    )
+
+
+async def resize_session(session_id: str, *, width: int, height: int) -> dict:
+    """调整会话视口（桌面/移动视口切换与响应式验收）。"""
+    return await _request_json(
+        "POST", f"/sessions/{session_id}/viewport",
+        json={"width": int(width), "height": int(height)},
+        timeout=max(15.0, float(settings.BROWSER_ACTION_TIMEOUT_SECONDS) + 5.0),
+    )
+
+
+async def console_entries(session_id: str, *, tab_id: str = "",
+                          limit: int = 100) -> dict:
+    """读取控制台消息与未捕获页面异常（只读诊断）。"""
+    return await _request_json(
+        "POST", f"/sessions/{session_id}/console",
+        json={"tab_id": tab_id, "limit": int(limit)},
+        timeout=10.0,
     )
 
 

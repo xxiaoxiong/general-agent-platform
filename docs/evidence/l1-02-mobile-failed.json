@@ -1,0 +1,828 @@
+{
+  "message": "请使用内置浏览器继续验证当前项目的响应式布局，必须真实操作浏览器并引用 Snapshot 返回的数据，不要只检查 CSS 代码：\n\n1. 获取当前项目预览地址并打开页面；\n2. 将浏览器视口调整为 390x844（移动端），刷新后重新获取 Snapshot；\n3. 报告 Snapshot 中的 viewport（宽/高/DPR）与 layout 字段（scroll_width、client_width、horizontal_overflow），确认窄屏为单列布局且 horizontal_overflow 为 false；\n4. 再将视口切回 1280x800（桌面端），刷新并获取 Snapshot，确认桌面布局恢复且 horizontal_overflow 为 false；\n5. 给出实际页面标题、两次视口尺寸、关键元素与操作结果。如果任一项达不到，请如实报告，不要用代码推断代替浏览器结果。",
+  "team_mode": false,
+  "browser_enabled": true,
+  "started_at": 1796145692.564735,
+  "project_id": 33,
+  "project_name": "L1-02 响应式数据仪表盘",
+  "conversation_id": 365,
+  "reused": true,
+  "run_id": "686de2d7842c4eb89998c212bc81a15c",
+  "last_status_payload": {
+    "run_id": "686de2d7842c4eb89998c212bc81a15c",
+    "status": "failed",
+    "agent_id": 6,
+    "session_id": 365,
+    "thread_id": "agent-6-session-365",
+    "error": "任务仍有交付项未通过验收，已保存当前结果。",
+    "cancel_requested": false,
+    "goal_mode": false,
+    "created_at": "2026-12-01T17:21:33",
+    "finished_at": "2026-12-01T17:24:49",
+    "last_event_seq": 612,
+    "pending_input": null,
+    "document_retryable": false,
+    "execution_context": {
+      "reason": "用户显式选择任务模式",
+      "task_mode": "chat",
+      "task_type": "general_chat",
+      "work_plan": {
+        "mode": "auto",
+        "plan": {
+          "steps": [
+            {
+              "id": "open",
+              "title": "打开项目预览页面",
+              "objective": "获取当前项目预览地址并打开页面",
+              "depends_on": [],
+              "input_refs": [],
+              "deliverables": [
+                "page_open"
+              ],
+              "executor_profile": "browser_automation",
+              "acceptance_criteria": [
+                "成功打开预览页面"
+              ],
+              "required_capabilities": [
+                "general"
+              ]
+            },
+            {
+              "id": "mobile",
+              "title": "移动端视口验证",
+              "objective": "将浏览器视口调整为 390x844（移动端），刷新后重新获取 Snapshot",
+              "depends_on": [
+                "open"
+              ],
+              "input_refs": [
+                "step:open"
+              ],
+              "deliverables": [
+                "snapshot_mobile"
+              ],
+              "executor_profile": "browser_automation",
+              "acceptance_criteria": [
+                "获取到 Snapshot 数据，包含 viewport 和 layout 字段"
+              ],
+              "required_capabilities": [
+                "general"
+              ]
+            },
+            {
+              "id": "desktop",
+              "title": "桌面端视口验证",
+              "objective": "将视口切回 1280x800（桌面端），刷新并获取 Snapshot，确认桌面布局恢复",
+              "depends_on": [
+                "mobile"
+              ],
+              "input_refs": [
+                "step:mobile"
+              ],
+              "deliverables": [
+                "snapshot_desktop"
+              ],
+              "executor_profile": "browser_automation",
+              "acceptance_criteria": [
+                "获取到 Snapshot 数据，horizontal_overflow 为 false"
+              ],
+              "required_capabilities": [
+                "general"
+              ]
+            },
+            {
+              "id": "report",
+              "title": "生成验证报告",
+              "objective": "报告 Snapshot 中的 viewport、layout 字段，给出实际页面标题、两次视口尺寸、关键元素与操作结果",
+              "depends_on": [
+                "desktop"
+              ],
+              "input_refs": [
+                "step:mobile",
+                "step:desktop"
+              ],
+              "deliverables": [
+                "final_report"
+              ],
+              "executor_profile": "general_agent",
+              "acceptance_criteria": [
+                "完整报告所有要求的数据"
+              ],
+              "required_capabilities": [
+                "general"
+              ]
+            }
+          ],
+          "plan_id": "31c75181ad9242a584ee73c2",
+          "revision": 1,
+          "objective": "验证项目响应式布局在移动端和桌面端的实际表现",
+          "created_at": "2026-12-01T17:21:40.810932",
+          "constraints": [
+            "必须使用内置浏览器真实操作，不能仅检查 CSS 代码",
+            "viewport 必须分别调整为 390x844 和 1280x800",
+            "必须引用 Snapshot 返回的数据"
+          ],
+          "context_refs": [
+            "message_4"
+          ],
+          "deliverables": [
+            "snapshot_data_1",
+            "snapshot_data_2",
+            "验证报告"
+          ],
+          "schema_version": "v1",
+          "planner_metadata": {
+            "error": "",
+            "fallback": false,
+            "model_id": "kimi-k3.1-pro",
+            "latency_ms": 7946,
+            "input_tokens": 3040,
+            "output_tokens": 780,
+            "planner_version": "v1",
+            "repair_attempted": false
+          },
+          "acceptance_criteria": [
+            "移动端视口 390x844 下 horizontal_overflow 为 false 且布局为单列",
+            "桌面端视口 1280x800 下 horizontal_overflow 为 false 且布局正常",
+            "报告实际页面标题和两次视口尺寸及 DPER"
+          ]
+        },
+        "steps": {
+          "open": {
+            "status": "failed",
+            "summary": "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+            "attempts": 2,
+            "error_code": "budget_exceeded",
+            "started_at": "2026-12-01T17:24:39.474972",
+            "finished_at": "2026-12-01T17:24:49.253923",
+            "verification": {
+              "checks": [
+                {
+                  "id": "step_execution_blocked",
+                  "detail": "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+                  "passed": false,
+                  "severity": "blocking"
+                }
+              ],
+              "status": "failed",
+              "repairable": false,
+              "stop_reason": "",
+              "artifact_refs": [],
+              "evidence_refs": [],
+              "missing_items": [
+                "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)"
+              ],
+              "verifier_version": "verification/v2"
+            },
+            "artifact_refs": [],
+            "evidence_refs": []
+          },
+          "mobile": {
+            "status": "skipped",
+            "summary": "前置步骤 open 失败，已跳过",
+            "attempts": 0,
+            "error_code": "",
+            "started_at": null,
+            "finished_at": null,
+            "verification": null,
+            "artifact_refs": [],
+            "evidence_refs": []
+          },
+          "report": {
+            "status": "skipped",
+            "summary": "前置步骤 open 失败，已跳过",
+            "attempts": 0,
+            "error_code": "",
+            "started_at": null,
+            "finished_at": null,
+            "verification": null,
+            "artifact_refs": [],
+            "evidence_refs": []
+          },
+          "desktop": {
+            "status": "skipped",
+            "summary": "前置步骤 open 失败，已跳过",
+            "attempts": 0,
+            "error_code": "",
+            "started_at": null,
+            "finished_at": null,
+            "verification": null,
+            "artifact_refs": [],
+            "evidence_refs": []
+          }
+        },
+        "status": "failed",
+        "repairs": 1,
+        "created_at": "2026-12-01T17:21:40.819048",
+        "updated_at": "2026-12-01T17:24:49.334697",
+        "diagnostics": [
+          "步骤 open 第 1 次有限修复"
+        ],
+        "completed_at": "2026-12-01T17:24:49.337547",
+        "current_step_id": null,
+        "final_verification": {
+          "checks": [
+            {
+              "id": "step_verification:open",
+              "detail": "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+              "passed": false,
+              "severity": "blocking"
+            },
+            {
+              "id": "all_steps_completed",
+              "detail": "存在未完成或失败的步骤",
+              "passed": false,
+              "severity": "blocking"
+            },
+            {
+              "id": "external_operation",
+              "detail": "",
+              "passed": true,
+              "severity": "blocking"
+            },
+            {
+              "id": "artifacts_present",
+              "detail": "",
+              "passed": true,
+              "severity": "blocking"
+            }
+          ],
+          "status": "failed",
+          "repairable": true,
+          "stop_reason": "step_failed",
+          "artifact_refs": [],
+          "evidence_refs": [],
+          "missing_items": [
+            "步骤 open 未完成（failed）",
+            "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+            "步骤 mobile 未完成（skipped）",
+            "步骤 desktop 未完成（skipped）",
+            "步骤 report 未完成（skipped）"
+          ],
+          "verifier_version": "verification/v2"
+        }
+      },
+      "confidence": 1.0,
+      "style_edit": false,
+      "document_id": null,
+      "intent_source": "rules",
+      "router_version": 3,
+      "deliverable_format": null,
+      "document_profile_id": null
+    },
+    "langfuse_trace_id": "4bf6ec7c3c1c785f69378ce630cb45c0",
+    "langfuse_trace_url": "http://localhost:3100/project/cmwllvwjz0006pc07n87i3tm6/traces/4bf6ec7c3c1c785f69378ce630cb45c0"
+  },
+  "duration_seconds": 200.8,
+  "final_status": "failed",
+  "status": "failed",
+  "error": "任务仍有交付项未通过验收，已保存当前结果。",
+  "finished_at": "2026-12-01T17:24:49",
+  "final_text": "",
+  "summary": {
+    "steps": 43,
+    "work_plan": {
+      "mode": "auto",
+      "steps": [
+        {
+          "id": "open",
+          "title": "打开项目预览页面",
+          "status": "failed",
+          "summary": "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+          "executor_profile": "browser_automation"
+        },
+        {
+          "id": "mobile",
+          "title": "移动端视口验证",
+          "status": "skipped",
+          "summary": "前置步骤 open 失败，已跳过",
+          "executor_profile": "browser_automation"
+        },
+        {
+          "id": "desktop",
+          "title": "桌面端视口验证",
+          "status": "skipped",
+          "summary": "前置步骤 open 失败，已跳过",
+          "executor_profile": "browser_automation"
+        },
+        {
+          "id": "report",
+          "title": "生成验证报告",
+          "status": "skipped",
+          "summary": "前置步骤 open 失败，已跳过",
+          "executor_profile": "general_agent"
+        }
+      ],
+      "status": "failed",
+      "plan_id": "31c75181ad9242a584ee73c2",
+      "repairs": 1,
+      "revision": 1,
+      "step_count": 4,
+      "completed_count": 0
+    },
+    "tool_calls": 41,
+    "model_calls": 43,
+    "input_tokens": 940185,
+    "verification": {
+      "checks": [
+        {
+          "id": "step_verification:open",
+          "detail": "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+          "passed": false,
+          "severity": "blocking"
+        },
+        {
+          "id": "all_steps_completed",
+          "detail": "存在未完成或失败的步骤",
+          "passed": false,
+          "severity": "blocking"
+        },
+        {
+          "id": "external_operation",
+          "detail": "",
+          "passed": true,
+          "severity": "blocking"
+        },
+        {
+          "id": "artifacts_present",
+          "detail": "",
+          "passed": true,
+          "severity": "blocking"
+        }
+      ],
+      "status": "failed",
+      "version": 2,
+      "artifacts": [],
+      "work_plan": {
+        "status": "failed",
+        "plan_id": "31c75181ad9242a584ee73c2",
+        "revision": 1,
+        "step_count": 4,
+        "completed_count": 0
+      },
+      "fix_rounds": 1,
+      "repairable": true,
+      "stop_reason": "step_failed",
+      "missing_items": [
+        "步骤 open 未完成（failed）",
+        "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+        "步骤 mobile 未完成（skipped）",
+        "步骤 desktop 未完成（skipped）",
+        "步骤 report 未完成（skipped）"
+      ],
+      "verifier_version": "verification/v2"
+    },
+    "delivery_report": {
+      "cost": {
+        "reason": "平台未接入计费账单",
+        "available": false
+      },
+      "goal": "请使用内置浏览器继续验证当前项目的响应式布局，必须真实操作浏览器并引用 Snapshot 返回的数据，不要只检查 CSS 代码：\n\n1. 获取当前项目预览地址并打开页面；\n2. 将浏览器视口调整为 390x844（移动端），刷新后重新获取 Snapshot；\n3. 报告 Snapshot 中的 viewport（宽/高/DPR）与 layout 字段（scroll_width、client_wid",
+      "usage": {
+        "budget": {
+          "max_steps": 80,
+          "max_tool_calls": 40,
+          "max_model_calls": 1000
+        },
+        "tool_calls": 41,
+        "model_calls": 43,
+        "input_tokens": 940185,
+        "elapsed_seconds": 196.6,
+        "tokens_generated": 4501
+      },
+      "checks": [
+        {
+          "id": "step_verification:open",
+          "detail": "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+          "passed": false,
+          "severity": "blocking"
+        },
+        {
+          "id": "all_steps_completed",
+          "detail": "存在未完成或失败的步骤",
+          "passed": false,
+          "severity": "blocking"
+        },
+        {
+          "id": "external_operation",
+          "detail": "",
+          "passed": true,
+          "severity": "blocking"
+        },
+        {
+          "id": "artifacts_present",
+          "detail": "",
+          "passed": true,
+          "severity": "blocking"
+        }
+      ],
+      "repairs": 1,
+      "warnings": [],
+      "unresolved": [
+        "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+        "存在未完成或失败的步骤"
+      ],
+      "constraints": [],
+      "stop_reason": "step_failed",
+      "deliverables": [],
+      "final_status": "failed",
+      "missing_items": [
+        "步骤 open 未完成（failed）",
+        "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+        "步骤 mobile 未完成（skipped）",
+        "步骤 desktop 未完成（skipped）",
+        "步骤 report 未完成（skipped）"
+      ],
+      "schema_version": "delivery/v1",
+      "missing_metrics": [
+        "model_call_duration",
+        "tool_call_duration",
+        "project_verifier_duration",
+        "sandbox_duration",
+        "actual_cost"
+      ],
+      "verifier_version": "verification/v2",
+      "acceptance_criteria": [
+        {
+          "id": "answer_present",
+          "status": "failed",
+          "required": true,
+          "description": "answer_present"
+        }
+      ],
+      "verification_status": "failed"
+    },
+    "elapsed_seconds": 196.6,
+    "model_node_runs": 42,
+    "working_context": {
+      "goal": "请使用内置浏览器继续验证当前项目的响应式布局，必须真实操作浏览器并引用 Snapshot 返回的数据，不要只检查 CSS 代码：\n\n1. 获取当前项目预览地址并打开页面；\n2. 将浏览器视口调整为 390x844（移动端），刷新后重新获取 Snapshot；\n3. 报告 Snapshot 中的 viewport（宽/高/DPR）与 layout 字段（scroll_width、client_wid",
+      "plan": [
+        {
+          "status": "completed",
+          "content": "获取当前项目预览地址并打开页面"
+        },
+        {
+          "status": "completed",
+          "content": "将浏览器视口调整为 390x844（移动端），刷新后重新获取 Snapshot"
+        },
+        {
+          "status": "in_progress",
+          "content": "报告移动端 Snapshot 中的 viewport 与 layout 字段，确认单列布局"
+        },
+        {
+          "status": "pending",
+          "content": "将视口切回 1280x800（桌面端），刷新并获取 Snapshot，确认桌面布局"
+        },
+        {
+          "status": "pending",
+          "content": "给出实际页面标题、两次视口尺寸、关键元素与操作结果"
+        }
+      ],
+      "digest": "2e194dc608e36c20b70eebe91fdbbf847fb98e408c582ccce518741251f85075",
+      "changes": [
+        "首次生成结构化工作上下文"
+      ],
+      "version": 1,
+      "failures": [
+        "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+        "存在未完成或失败的步骤",
+        "步骤 open 未完成（failed）",
+        "步骤 mobile 未完成（skipped）",
+        "步骤 desktop 未完成（skipped）",
+        "步骤 report 未完成（skipped）",
+        "工具 start_service（unknown）：Multiple rows were found when one or none was required",
+        "工具 start_service（failed）：端口 8080 已被服务 'dashboard' 占用",
+        "工具 browser_open（failed）：项目预览地址不可用（service_unavailable），请重新调用 get_preview_url 获取新的预览地址"
+      ],
+      "progress": {
+        "steps": 43,
+        "running": [
+          "报告移动端 Snapshot 中的 viewport 与 layout 字段，确认单列布局",
+          "将视口切回 1280x800（桌面端），刷新并获取 Snapshot，确认桌面布局",
+          "给出实际页面标题、两次视口尺寸、关键元素与操作结果"
+        ],
+        "commands": [
+          "python3 -m http.server 8081 &",
+          "ls -la /workspace/dashboard-project/",
+          "cat /workspace/dashboard-project/index.html",
+          "ls -la /workspace/",
+          "cat /workspace/dashboard-project/style.css | head -200",
+          "cat /workspace/server.sh"
+        ],
+        "completed": [
+          "获取当前项目预览地址并打开页面",
+          "将浏览器视口调整为 390x844（移动端），刷新后重新获取 Snapshot"
+        ],
+        "tool_calls": 32,
+        "model_calls": 43,
+        "input_tokens": 940185,
+        "elapsed_seconds": 196.6,
+        "tokens_generated": 4501
+      },
+      "artifacts": [],
+      "decisions": [],
+      "constraints": [],
+      "next_actions": [
+        "步骤 open 未完成（failed）",
+        "步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)",
+        "步骤 mobile 未完成（skipped）",
+        "步骤 desktop 未完成（skipped）",
+        "步骤 report 未完成（skipped）",
+        "报告移动端 Snapshot 中的 viewport 与 layout 字段，确认单列布局",
+        "将视口切回 1280x800（桌面端），刷新并获取 Snapshot，确认桌面布局",
+        "给出实际页面标题、两次视口尺寸、关键元素与操作结果",
+        "核对/重试 start_service",
+        "核对/重试 browser_open"
+      ],
+      "schema_version": 1,
+      "verified_facts": [],
+      "previous_digest": ""
+    },
+    "tokens_generated": 4501
+  },
+  "event_counts": {
+    "run_failed": 1,
+    "work_plan_completed": 1,
+    "work_plan_updated": 3,
+    "work_step_failed": 2,
+    "work_step_verification": 2,
+    "tool_failed": 2,
+    "tool_started": 3,
+    "tool_completed": 1,
+    "work_step_started": 1,
+    "model_delta": 384
+  },
+  "event_samples": {
+    "run_failed": "{\"error\": \"任务仍有交付项未通过验收，已保存当前结果。\", \"status\": \"failed\", \"summary\": {\"steps\": 43, \"work_plan\": {\"mode\": \"auto\", \"steps\": [{\"id\": \"open\", \"title\": \"打开项目预览页面\", \"status\": \"failed\", \"summary\": \"步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)\", \"executor_profile\": \"browser_automation\"}, {\"id\": \"mobile\", \"title\": \"移动端视口验证\", \"status\": \"skipped\", \"summary\": \"前置步骤 open 失败，已跳过\", \"executor_profile\": \"browser_automation\"},",
+    "work_plan_completed": "{\"mode\": \"auto\", \"steps\": [{\"id\": \"open\", \"title\": \"打开项目预览页面\", \"status\": \"failed\", \"depends_on\": [], \"artifact_count\": 0, \"executor_profile\": \"browser_automation\"}, {\"id\": \"mobile\", \"title\": \"移动端视口验证\", \"status\": \"skipped\", \"depends_on\": [\"open\"], \"artifact_count\": 0, \"executor_profile\": \"browser_automation\"}, {\"id\": \"desktop\", \"title\": \"桌面端视口验证\", \"status\": \"skipped\", \"depends_on\": [\"mobile\"], \"art",
+    "work_plan_updated": "{\"mode\": \"auto\", \"steps\": [{\"id\": \"open\", \"title\": \"打开项目预览页面\", \"status\": \"failed\", \"depends_on\": [], \"artifact_count\": 0, \"executor_profile\": \"browser_automation\"}, {\"id\": \"mobile\", \"title\": \"移动端视口验证\", \"status\": \"skipped\", \"depends_on\": [\"open\"], \"artifact_count\": 0, \"executor_profile\": \"browser_automation\"}, {\"id\": \"desktop\", \"title\": \"桌面端视口验证\", \"status\": \"skipped\", \"depends_on\": [\"mobile\"], \"art",
+    "work_step_failed": "{\"title\": \"打开项目预览页面\", \"status\": \"failed\", \"message\": \"步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)\", \"plan_id\": \"31c75181ad9242a584ee73c2\", \"step_id\": \"open\", \"revision\": 1, \"retryable\": false, \"error_code\": \"budget_exceeded\", \"executor_profile\": \"browser_automation\"}",
+    "work_step_verification": "{\"title\": \"打开项目预览页面\", \"checks\": [{\"id\": \"step_execution_blocked\", \"detail\": \"步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)\", \"passed\": false, \"severity\": \"blocking\"}], \"status\": \"failed\", \"plan_id\": \"31c75181ad9242a584ee73c2\", \"step_id\": \"open\", \"revision\": 1, \"repairable\": false, \"stop_reason\": \"\", \"artifact_refs\": [], \"evidence_refs\": [], \"missing_items\": [\"步骤被预算或安全策略终止：执行预算超限: 工具调用次数超过预算(40)\"], \"verifier",
+    "tool_failed": "{\"tool\": \"execute_command\", \"error\": \"工具调用次数超过预算(40)\", \"tool_call_id\": \"call-8b980e4d-cc05-4d92-bef3-f4002a55ea9c\", \"work_step_id\": \"open\"}",
+    "tool_started": "{\"tool\": \"execute_command\", \"input\": {\"command\": \"ls -la /workspace\", \"wait_seconds\": 30, \"timeout_seconds\": 600, \"working_directory\": \"/workspace\"}, \"tool_call_id\": \"call-8b980e4d-cc05-4d92-bef3-f4002a55ea9c\", \"work_step_id\": \"open\"}",
+    "tool_completed": "{\"tool\": \"list_services\", \"output\": \"服务列表：\\n- dashboard: healthy（desired=running，端口 8080，PID 271，退出码 -15）\\n- dashboard-server: healthy（desired=running，端口 8081，PID 587，退出码 -15）\\n- frontend: failed（desired=running，端口 5173，PID 444，退出码 254）\", \"tool_call_id\": \"call-eacc887c-1850-4ddb-b046-03cc80e7971b\", \"work_step_id\": \"open\"}",
+    "work_step_started": "{\"title\": \"打开项目预览页面\", \"status\": \"running\", \"attempt\": 2, \"plan_id\": \"31c75181ad9242a584ee73c2\", \"step_id\": \"open\", \"revision\": 1, \"depends_on\": [], \"executor_profile\": \"browser_automation\"}",
+    "model_delta": "{\"text\": \"：\\n\", \"work_step_id\": \"open\"}"
+  },
+  "tools": [
+    {
+      "name": "list_services",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "failed",
+      "error": "端口 8080 已被服务 'dashboard' 占用"
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_snapshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_screenshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_snapshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_preview_url",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_service_status",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "list_services",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "unknown",
+      "error": "Multiple rows were found when one or none was required"
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "unknown",
+      "error": "Multiple rows were found when one or none was required"
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "unknown",
+      "error": "Multiple rows were found when one or none was required"
+    },
+    {
+      "name": "get_service_logs",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_service_status",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "failed",
+      "error": "项目预览地址不可用（service_unavailable），请重新调用 get_preview_url 获取新的预览地址"
+    },
+    {
+      "name": "get_preview_url",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "failed",
+      "error": "项目预览地址不可用（service_unavailable），请重新调用 get_preview_url 获取新的预览地址"
+    },
+    {
+      "name": "get_preview_url",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "succeeded",
+      "error": ""
+    }
+  ],
+  "browser_sessions": [
+    {
+      "id": "br8d6e2ed8533746fcbef54a5a29f5b3",
+      "mode": "preview",
+      "status": "ready",
+      "url": "http://yyq-9jmrkkgig4rp3w6lqguskwccmj7k.preview.internal:8081/",
+      "title": "响应式数据仪表盘"
+    }
+  ],
+  "workspace_files": [
+    "/workspace/.sandbox",
+    "/workspace/dashboard-project"
+  ],
+  "services": [
+    {
+      "id": 23,
+      "workspace_id": 33,
+      "sandbox_id": 25,
+      "name": "dashboard",
+      "port": 8080,
+      "protocol": "http",
+      "working_directory": "/workspace",
+      "health_check_type": "http",
+      "health_check_path": "/",
+      "health_check_timeout": 60,
+      "desired_state": "running",
+      "observed_state": "healthy",
+      "auto_restart": true,
+      "auto_start_on_sandbox_start": true,
+      "process_id": "271",
+      "exit_code": -15,
+      "last_started_at": "2026-12-01T17:03:23",
+      "last_exited_at": "2026-12-01T17:03:21",
+      "created_at": "2026-12-01T16:27:13",
+      "updated_at": "2026-12-01T17:03:42",
+      "command": "python3 -m http.server 8080 --directory /workspace/dashboard-project"
+    },
+    {
+      "id": 24,
+      "workspace_id": 33,
+      "sandbox_id": 25,
+      "name": "dashboard-server",
+      "port": 8081,
+      "protocol": "http",
+      "working_directory": "/workspace/dashboard-project",
+      "health_check_type": "http",
+      "health_check_path": "/",
+      "health_check_timeout": 60,
+      "desired_state": "running",
+      "observed_state": "healthy",
+      "auto_restart": true,
+      "auto_start_on_sandbox_start": true,
+      "process_id": "587",
+      "exit_code": -15,
+      "last_started_at": "2026-12-01T17:23:13",
+      "last_exited_at": "2026-12-01T16:45:13",
+      "created_at": "2026-12-01T16:40:01",
+      "updated_at": "2026-12-01T17:23:23",
+      "command": "python3 -m http.server 8081"
+    },
+    {
+      "id": 25,
+      "workspace_id": 33,
+      "sandbox_id": 25,
+      "name": "frontend",
+      "port": 5173,
+      "protocol": "http",
+      "working_directory": "/workspace",
+      "health_check_type": "http",
+      "health_check_path": "/",
+      "health_check_timeout": 60,
+      "desired_state": "running",
+      "observed_state": "failed",
+      "auto_restart": true,
+      "auto_start_on_sandbox_start": true,
+      "process_id": "444",
+      "exit_code": 254,
+      "last_started_at": "2026-12-01T17:21:47",
+      "last_exited_at": null,
+      "created_at": "2026-12-01T17:21:47",
+      "updated_at": "2026-12-01T17:21:53",
+      "command": "npm run dev -- --host 0.0.0.0"
+    }
+  ],
+  "sandbox": {
+    "id": 25,
+    "generation": 1,
+    "desired_state": "running",
+    "observed_state": "ready",
+    "failure_code": null,
+    "failure_message": null,
+    "cpu_request_millis": 500,
+    "cpu_limit_millis": 1000,
+    "memory_request_bytes": 536870912,
+    "memory_limit_bytes": 1073741824,
+    "disk_quota_bytes": 5368709120,
+    "pid_limit": 256,
+    "created_at": "2026-12-01T16:16:20",
+    "last_observed_at": "2026-12-01T17:24:53"
+  }
+}

@@ -1,4 +1,4 @@
-﻿"""Browser 恢复语义：会话中断不伪造成功、可恢复页面地址、旧元素引用失效。"""
+"""Browser 恢复语义：会话中断不伪造成功、可恢复页面地址、旧元素引用失效。"""
 from __future__ import annotations
 
 import uuid
@@ -40,7 +40,8 @@ async def env(monkeypatch):
     monkeypatch.setattr(BrowserUrlPolicy, "check_navigation", _no_dns)
     alive = {"value": True}
 
-    async def _create(session_id, *, mode, url, width, height, allowed_origins=None):
+    async def _create(session_id, *, mode, url, width, height, allowed_origins=None,
+                      persistent=False):
         alive["value"] = True
         return {"id": session_id, "url": url, "title": "恢复页", "tab_id": "tab_1"}
 
@@ -134,7 +135,8 @@ async def test_concurrent_recovery_existing_session_counts_as_recovered(env, mon
             raise browser_client.BrowserServiceError("不存在", status_code=404)
         return {"id": session_id, "url": "https://example.com/", "active_tab_id": "tab_1"}
 
-    async def _create_exists(session_id, *, mode, url, width, height, allowed_origins=None):
+    async def _create_exists(session_id, *, mode, url, width, height,
+                                 allowed_origins=None, persistent=False):
         raise browser_client.BrowserServiceError("浏览器会话已存在", status_code=409)
 
     monkeypatch.setattr(browser_client, "get_session", _get_race)

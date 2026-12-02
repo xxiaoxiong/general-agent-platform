@@ -98,17 +98,37 @@ async def create_service(
     auto_restart: bool = True,
     auto_start_on_sandbox_start: bool = True,
 ) -> WorkspaceService:
-    await _check_limits(db, workspace)
-    existing = (await db.execute(
+    # 同名与同端口可能分别命中不同的服务记录（例如“按名称重启旧服务，但新端口
+    # 已被另一个服务占用”）。必须先取全部候选再按优先级判定，直接用
+    # scalar_one_or_none 会抛 MultipleResultsFound，表现为 start_service unknown。
+    candidates = (await db.execute(
         select(WorkspaceService).where(
             WorkspaceService.workspace_id == workspace.id,
             (WorkspaceService.name == name) | (WorkspaceService.port == int(port)),
         )
-    )).scalar_one_or_none()
+    )).scalars().all()
+    existing = next((row for row in candidates if row.name == name), None)
+    if existing is None and candidates:
+        occupied = candidates[0]
+        if (
+            occupied.desired_state == "stopped"
+            and occupied.observed_state in ("stopped", "failed", "exited")
+        ):
+            # 端口持有者已停止：允许复用该记录改名重启（等价于更新启动命令），
+            # 否则模型只能停服务却无法以新名称再次启动（L1-03 实录）。
+            existing = occupied
+        else:
+            raise SandboxQuotaError(f"端口 {port} 已被服务 '{occupied.name}' 占用")
     if existing is not None:
         if existing.name != name:
-            raise SandboxQuotaError(f"端口 {port} 已被服务 '{existing.name}' 占用")
-        if int(existing.port) != int(port):
+            if not (
+                existing.desired_state == "stopped"
+                and existing.observed_state in ("stopped", "failed", "exited")
+            ):
+                raise SandboxQuotaError(f"端口 {port} 已被服务 '{existing.name}' 占用")
+            # 已停止的端口持有者：允许改名后复用同一条记录重启
+            existing.name = name
+        elif int(existing.port) != int(port):
             raise SandboxQuotaError(
                 f"服务 '{name}' 已存在且端口为 {existing.port}，不能直接改端口；"
                 "请先停止后由管理员清理旧服务记录"
@@ -116,6 +136,17 @@ async def create_service(
         if existing.desired_state == "running" and existing.observed_state in (
             "starting", "healthy", "unhealthy",
         ):
+            same_command = (
+                str(existing.command or "").strip() == command.strip()
+                and (existing.working_directory or "/workspace")
+                == (working_directory or "/workspace")
+            )
+            if same_command:
+                # 幂等：同一服务、同一启动命令重复 start_service，直接返回当前状态，
+                # 不重复拉起进程。否则模型在“启动→验收→再启动”时会误判为失败并
+                # 放弃浏览器验收（L1-03 实录：把“正在运行”误读为“达到上限”）。
+                workspace.last_active_at = utcnow()
+                return existing
             raise SandboxQuotaError(
                 f"服务 '{name}' 正在运行；请先 stop_service，再以新命令重新启动")
         # 已停止/失败的同名同端口服务：更新启动命令后重试（例如补上 --host 0.0.0.0）
@@ -133,6 +164,9 @@ async def create_service(
         existing.last_started_at = utcnow()
         service = existing
     else:
+        # 只有真正新建服务记录时才校验服务数/端口配额；复用已停止的同名服务
+        # 不应因为“历史服务数已达上限”而无法重启。
+        await _check_limits(db, workspace)
         service = WorkspaceService(
             workspace_id=workspace.id,
             sandbox_id=sandbox.id,

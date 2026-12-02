@@ -1,0 +1,65 @@
+{
+  "project_id": 42,
+  "service": "ticket-app",
+  "preview_url": "http://s53jry7i-sbsgny6n7x_ewyhbti3wqgn.localhost:8081/",
+  "open": {
+    "session_id": "brf201653168ea44bd9fb101dd453bda",
+    "mode": "preview",
+    "url": "http://s53jry7i-sbsgny6n7x_ewyhbti3wqgn.preview.internal:8081/",
+    "title": "工单管理系统"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "工单管理系统",
+      "text": "📋 工单管理系统\n\n全栈工单管理系统 - 基于 Python3 http.server + sqlite3\n\n全部状态\n待处理\n处理中\n已完成\n全部优先级\n1 - 最高\n2 - 高\n3 - 普通\n4 - 低\n5 - 最低\n搜索\n重置\n📝 创建新工单\n标题 *\n描述\n优先级\n3 - 普通\n1 - 最高\n2 - 高\n4 - 低\n5 - 最低\n指派人\n创建工单\n📋 工单列表\n暂无工单数据"
+    },
+    {
+      "step": "create_tickets",
+      "text": "📋 工单管理系统\n\n全栈工单管理系统 - 基于 Python3 http.server + sqlite3\n\n全部状态\n待处理\n处理中\n已完成\n全部优先级\n1 - 最高\n2 - 高\n3 - 普通\n4 - 低\n5 - 最低\n搜索\n重置\n创建成功\n📝 创建新工单\n标题 *\n描述\n优先级\n3 - 普通\n1 - 最高\n2 - 高\n4 - 低\n5 - 最低\n指派人\n创建工单\n📋 工单列表\nID\t标题\t描述\t优先级\t状态\t指派人\t创建时间\t操作\n#2\t网络中断-验收B\t会议室网络不可用\t3 - 普通\t待处理\t-\t2026-12-01 22:46:03\t分派 流转\n#1\t打印机故障-验收A\t三楼打印机卡纸\t1 - 最高\t待处理\t张三\t2026-12-01 22:46:02\t分派 流转"
+    },
+    {
+      "step": "assign_ticket",
+      "text": "📋 工单管理系统\n\n全栈工单管理系统 - 基于 Python3 http.server + sqlite3\n\n全部状态\n待处理\n处理中\n已完成\n全部优先级\n1 - 最高\n2 - 高\n3 - 普通\n4 - 低\n5 - 最低\n搜索\n重置\n更新成功\n📝 创建新工单\n标题 *\n描述\n优先级\n3 - 普通\n1 - 最高\n2 - 高\n4 - 低\n5 - 最低\n指派人\n创建工单\n📋 工单列表\nID\t标题\t描述\t优先级\t状态\t指派人\t创建时间\t操作\n#2\t网络中断-验收B\t会议室网络不可用\t3 - 普通\t待处理\t李四\t2026-12-01 22:46:03\t分派 流转\n#1\t打印机故障-验收A\t三楼打印机卡纸\t1 - 最高\t待处理\t张三\t2026-12-01 22:46:02\t分派 流转"
+    }
+  ],
+  "error": "等待条件 第三次流转被拒 超时；当前页面：📋 工单管理系统\n\n全栈工单管理系统 - 基于 Python3 http.server + sqlite3\n\n全部状态\n待处理\n处理中\n已完成\n全部优先级\n1 - 最高\n2 - 高\n3 - 普通\n4 - 低\n5 - 最低\n搜索\n重置\n📝 创建新工单\n标题 *\n描述\n优先级\n3 - 普通\n1 - 最高\n2 - 高\n4 - 低\n5 - 最低\n指派人\n创建工单\n📋 工单列表\nID\t标题\t描述\t优先级\t状态\t指派人\t创建时间\t操作\n#2\t网络中断-验收B\t会议室网络不可用\t3 - 普通\t已完成\t李四\t2026-12-01 22:46:03\t分派 流转\n#1\t打印机故障-验收A\t三楼打印机卡纸\t1 - 最高\t处理中\t张三\t2026-12-01 22:46:02\t分派 流转",
+  "result": "failed",
+  "finished_at": 1796165177.3384867,
+  "console": {
+    "session_id": "brf201653168ea44bd9fb101dd453bda",
+    "tab_id": "tab_1",
+    "total": 0,
+    "error_count": 0,
+    "entries": [],
+    "failed_request_count": 0,
+    "failed_requests": [],
+    "dialog_count": 3,
+    "dialogs": [
+      {
+        "seq": 1,
+        "tab_id": "tab_1",
+        "type": "confirm",
+        "message": "确定将工单 #1 从 \"待处理\" 流转到 \"处理中\" 吗？",
+        "at": 1796165164.786431,
+        "accepted": true
+      },
+      {
+        "seq": 2,
+        "tab_id": "tab_1",
+        "type": "confirm",
+        "message": "确定将工单 #2 从 \"待处理\" 流转到 \"处理中\" 吗？",
+        "at": 1796165165.9704523,
+        "accepted": true
+      },
+      {
+        "seq": 3,
+        "tab_id": "tab_1",
+        "type": "confirm",
+        "message": "确定将工单 #2 从 \"处理中\" 流转到 \"已完成\" 吗？",
+        "at": 1796165167.236244,
+        "accepted": true
+      }
+    ]
+  }
+}

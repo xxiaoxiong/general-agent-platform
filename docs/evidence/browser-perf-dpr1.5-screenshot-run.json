@@ -1,0 +1,86 @@
+{
+  "environment": {
+    "frame_quality": 80,
+    "frame_interval_ms": 30.0,
+    "configured_scale": 1.5,
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    }
+  },
+  "targets": {
+    "click_p50_ms": 80,
+    "click_p95_ms": 150,
+    "scroll_fps": 25,
+    "frame_age_p95_ms": 150
+  },
+  "actual": {
+    "device_pixel_ratio": 1.5,
+    "inner_width": 1280,
+    "inner_height": 800,
+    "visual_viewport_scale": 1,
+    "frame_pixels": [
+      1920,
+      1200
+    ],
+    "frame_bytes": 59695,
+    "capture_timestamp_epoch": 1796181195.988033,
+    "rss_kb_start": 37992
+  },
+  "click_rounds": [
+    {
+      "samples": 3,
+      "failures": 0,
+      "p50_ms": 38.3,
+      "p95_ms": 38.5,
+      "p99_ms": 38.5,
+      "max_ms": 38.5
+    }
+  ],
+  "scroll": {
+    "seconds": 5.0,
+    "frames": 157,
+    "fps": 31.3,
+    "gap_p50_ms": 31.2,
+    "gap_p95_ms": 34.4,
+    "max_gap_ms": 51.1,
+    "frame_age_p50_ms": 16.6,
+    "frame_age_p95_ms": 37.1,
+    "frame_age_samples": 38,
+    "server_frames_sent": 161,
+    "server_frames_dropped": 0,
+    "probe_rss_kb_end": 38088,
+    "container_memory_bytes_end": 411414528,
+    "memory_samples": [
+      {
+        "t_s": 0.0,
+        "rss_kb": 38016,
+        "container_memory_bytes": 355815424,
+        "frames_total": 4,
+        "frames_sent": 4,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 60158
+      },
+      {
+        "t_s": 5.0,
+        "rss_kb": 38084,
+        "container_memory_bytes": 411414528,
+        "frames_total": 161,
+        "frames_sent": 161,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 120591
+      }
+    ]
+  },
+  "verdict": {
+    "click_p95_ok": true,
+    "click_p50_ok": true,
+    "scroll_fps_ok": true,
+    "frame_age_p95_ok": true
+  },
+  "screenshot_bytes": 136054
+}

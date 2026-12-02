@@ -73,6 +73,46 @@ def _mk_dataset(client, headers, name: str, inputs: list[str]) -> int:
 
 
 class TestSuiteCampaignApi:
+    def test_import_external_evidence(self, client, users):
+        """真实独立验收证据可导入 Evaluation，并保留 outcome/证据/run_id。"""
+        headers = _auth(users["admin_id"])
+        suffix = uuid.uuid4().hex[:6]
+        dataset_id = _mk_dataset(client, headers, f"证据导入-{suffix}", ["L1-01", "L5-02"])
+        agent_id = _mk_agent()
+        detail = client.get(f"/api/v2/evaluation/datasets/{dataset_id}", headers=headers)
+        assert detail.status_code == 200, detail.text
+        items = detail.json()["items"]
+        response = client.post("/api/v2/evaluation/runs/import-evidence", headers=headers,
+                               json={
+                                   "name": f"证据导入-{suffix}",
+                                   "dataset_id": dataset_id,
+                                   "agent_id": agent_id,
+                                   "task_set_version": "coding-e2e-v2",
+                                   "items": [
+                                       {"dataset_item_id": items[0]["id"], "outcome": "pass",
+                                        "score": 10, "run_id": "run-a",
+                                        "evidence": {"file": "docs/evidence/a.json"},
+                                        "stats": {"duration_s": 12.5, "tokens": 100}},
+                                       {"dataset_item_id": items[1]["id"], "outcome": "fail",
+                                        "score": 0, "run_id": "run-b",
+                                        "evidence": {"file": "docs/evidence/b.json"},
+                                        "stats": {"duration_s": 7.5, "tokens": 50}},
+                                   ],
+                               })
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["status"] == "completed"
+        assert data["aggregate"]["passed"] == 1
+        assert data["aggregate"]["failed"] == 1
+        assert data["aggregate"]["pass_rate"] == 0.5
+        assert data["config"]["imported"] is True
+        items_response = client.get(f"/api/v2/evaluation/runs/{data['id']}/items",
+                                    headers=headers)
+        assert items_response.status_code == 200, items_response.text
+        rows = items_response.json()["items"]
+        assert {row["outcome"] for row in rows} == {"pass", "fail"}
+        assert all(row["run_id"] for row in rows)
+
     def test_suite_publish_and_campaign(self, client, users, monkeypatch):
         from app.services.evaluation import runner as runner_mod
 

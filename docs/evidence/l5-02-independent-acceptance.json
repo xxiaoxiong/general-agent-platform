@@ -1,0 +1,46 @@
+{
+  "project_id": 45,
+  "service": "legacy-inventory",
+  "preview_url": "http://omkyjmd2rog0xq2h21vd22mbaci7thxt.localhost:8081/",
+  "open": {
+    "session_id": "bre062db0372df4deab467acc09136d1",
+    "mode": "preview",
+    "url": "http://omkyjmd2rog0xq2h21vd22mbaci7thxt.preview.internal:8081/",
+    "title": "存量库存系统"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "存量库存系统",
+      "text": "存量库存系统\n0\n商品总数\n0\n总库存\n0\n预警数量\n商品管理\n名称\nSKU\n预警阈值\n 创建商品\n入库\n商品\n数量\n 执行入库\n出库\n商品\n数量\n 执行出库"
+    },
+    {
+      "step": "create_product",
+      "text": "创建成功\n存量库存系统\n1\n商品总数\n0\n总库存\n1\n预警数量\n商品管理\n名称\nSKU\n预警阈值\n 创建商品\nL5 UI 验收商品 - L5-UI-1796173867887 - 库存 0 - 阈值 20\n入库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行入库\n出库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行出库"
+    },
+    {
+      "step": "inbound_without_reload",
+      "text": "入库成功\n存量库存系统\n1\n商品总数\n100\n总库存\n0\n预警数量\n商品管理\n名称\nSKU\n预警阈值\n 创建商品\nL5 UI 验收商品 - L5-UI-1796173867887 - 库存 100 - 阈值 20\n入库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行入库\n出库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行出库"
+    },
+    {
+      "step": "outbound_30",
+      "text": "出库成功\n存量库存系统\n1\n商品总数\n70\n总库存\n0\n预警数量\n商品管理\n名称\nSKU\n预警阈值\n 创建商品\nL5 UI 验收商品 - L5-UI-1796173867887 - 库存 70 - 阈值 20\n入库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行入库\n出库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行出库"
+    },
+    {
+      "step": "reject_insufficient",
+      "text": "库存不足\n存量库存系统\n1\n商品总数\n70\n总库存\n0\n预警数量\n商品管理\n名称\nSKU\n预警阈值\n 创建商品\nL5 UI 验收商品 - L5-UI-1796173867887 - 库存 70 - 阈值 20\n入库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行入库\n出库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行出库"
+    },
+    {
+      "step": "reload",
+      "text": "存量库存系统\n1\n商品总数\n70\n总库存\n0\n预警数量\n商品管理\n名称\nSKU\n预警阈值\n 创建商品\nL5 UI 验收商品 - L5-UI-1796173867887 - 库存 70 - 阈值 20\n入库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行入库\n出库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行出库"
+    },
+    {
+      "step": "after_restart",
+      "text": "存量库存系统\n1\n商品总数\n70\n总库存\n0\n预警数量\n商品管理\n名称\nSKU\n预警阈值\n 创建商品\nL5 UI 验收商品 - L5-UI-1796173867887 - 库存 70 - 阈值 20\n入库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行入库\n出库\n商品\nL5 UI 验收商品 (L5-UI-1796173867887)\n数量\n 执行出库"
+    }
+  ],
+  "reloaded_title": "存量库存系统",
+  "restart_title": "存量库存系统",
+  "result": "passed",
+  "finished_at": 1796173876.2540781
+}

@@ -407,3 +407,7 @@ async def test_sandbox_files_backend_maps_workspace_and_blocks_host_paths(monkey
     assert ls_result.entries and ls_result.entries[0]["path"] == "/workspace/a.py"
     blocked = await backend.awrite("/Users/alice/report.md", "x")
     assert blocked.error and "用户电脑" in blocked.error
+    duplicated = await backend.awrite(
+        "/workspace/workspace/app/index.html", "<html></html>")
+    assert duplicated.error and "重复包含 /workspace 前缀" in duplicated.error
+    assert "/workspace/app/index.html" in duplicated.error

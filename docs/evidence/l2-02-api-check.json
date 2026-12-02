@@ -1,0 +1,57 @@
+﻿{
+  "checks": [
+    {
+      "check": "list",
+      "code": 200,
+      "a": {
+        "id": 1,
+        "title": "打印机故障-验收A",
+        "description": "三楼打印机卡纸",
+        "priority": 1,
+        "status": "已完成",
+        "assignee": "张三",
+        "created_at": "2026-12-01 22:48:03"
+      },
+      "b": {
+        "id": 2,
+        "title": "网络中断-验收B",
+        "description": "会议室网络不可用",
+        "priority": 3,
+        "status": "待处理",
+        "assignee": "李四",
+        "created_at": "2026-12-01 22:48:03"
+      },
+      "passed": true
+    },
+    {
+      "check": "invalid_transition",
+      "code": 400,
+      "response": {
+        "error": "非法流转：'待处理' 只能流转到 处理中, 不能直接流转到 '已完成'"
+      },
+      "passed": true
+    },
+    {
+      "check": "invalid_transition_keeps_status",
+      "status": "待处理",
+      "passed": true
+    },
+    {
+      "check": "empty_title_rejected",
+      "code": 400,
+      "response": {
+        "error": "标题必填"
+      },
+      "passed": true
+    },
+    {
+      "check": "invalid_priority_rejected",
+      "code": 400,
+      "response": {
+        "error": "优先级必须是 1-5 中的一个，得到: 9"
+      },
+      "passed": true
+    }
+  ],
+  "result": "passed"
+}

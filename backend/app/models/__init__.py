@@ -36,6 +36,9 @@ from app.models.research import (
     ResearchClaim, ResearchEvidence, ResearchPlan, ResearchSource,
 )
 from app.models.browser import BrowserDownload, BrowserProfile, BrowserSession
+from app.models.acceptance import (
+    AcceptanceContract, AcceptanceRequirement, DefectRecord, DefectRepairAttempt,
+)
 
 __all__ = [
     "User", "Role", "Permission", "UserRole", "RolePermission",
@@ -62,4 +65,5 @@ __all__ = [
     "GoalContract", "GoalIteration",
     "ResearchPlan", "ResearchSource", "ResearchEvidence", "ResearchClaim",
     "BrowserSession", "BrowserProfile", "BrowserDownload",
+    "AcceptanceContract", "AcceptanceRequirement", "DefectRecord", "DefectRepairAttempt",
 ]

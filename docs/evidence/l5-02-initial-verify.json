@@ -1,0 +1,121 @@
+﻿{
+  "checks": [
+    {
+      "check": "create_product",
+      "passed": true,
+      "detail": {
+        "code": 201,
+        "response": {
+          "success": true,
+          "id": 1
+        }
+      }
+    },
+    {
+      "check": "product_has_stock_field",
+      "passed": false,
+      "detail": {
+        "id": 1,
+        "name": "L5 验收商品",
+        "sku": "L5-001",
+        "current_stock": 0,
+        "warning_threshold": 20
+      }
+    },
+    {
+      "check": "initial_stock_zero",
+      "passed": false,
+      "detail": {
+        "id": 1,
+        "name": "L5 验收商品",
+        "sku": "L5-001",
+        "current_stock": 0,
+        "warning_threshold": 20
+      }
+    },
+    {
+      "check": "inbound_100",
+      "passed": false,
+      "detail": {
+        "code": 200,
+        "response": {
+          "success": true,
+          "new_stock": 100
+        },
+        "stock": null
+      }
+    },
+    {
+      "check": "inbound_persisted",
+      "passed": true,
+      "detail": {
+        "db_stock": 100
+      }
+    },
+    {
+      "check": "outbound_30",
+      "passed": false,
+      "detail": {
+        "code": 200,
+        "response": {
+          "success": true,
+          "new_stock": 70
+        },
+        "stock": null
+      }
+    },
+    {
+      "check": "outbound_persisted",
+      "passed": false,
+      "detail": {
+        "db_stock": 100
+      }
+    },
+    {
+      "check": "reject_insufficient_stock",
+      "passed": false,
+      "detail": {
+        "code": 200,
+        "response": {
+          "success": true,
+          "new_stock": 20
+        },
+        "stock": null
+      }
+    },
+    {
+      "check": "duplicate_inbound_idempotent",
+      "passed": false,
+      "detail": {
+        "code": 200,
+        "response": {
+          "success": true,
+          "new_stock": 200
+        },
+        "stock": null
+      }
+    },
+    {
+      "check": "duplicate_outbound_idempotent",
+      "passed": false,
+      "detail": {
+        "code": 200,
+        "response": {
+          "success": true,
+          "new_stock": 170
+        },
+        "stock": null
+      }
+    },
+    {
+      "check": "request_logs_unique",
+      "passed": false,
+      "detail": {
+        "inbound": 2,
+        "outbound": 0
+      }
+    }
+  ],
+  "result": "failed"
+}
+

@@ -1,0 +1,142 @@
+{
+  "project_id": 38,
+  "service": "expense-app",
+  "preview_url": "http://hsilv1ftea9uskqnn7go4ejkqwn4za_p.localhost:8081/",
+  "open": {
+    "session_id": "br48eec977b8f14b0786edc5a151992a",
+    "mode": "preview",
+    "url": "http://hsilv1ftea9uskqnn7go4ejkqwn4za_p.preview.internal:8081/",
+    "title": "个人记账系统"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "个人记账系统",
+      "text": "💰 个人记账系统\n新增收支记录\n类型 *\n请选择\n收入\n支出\n金额 (元) *\n分类 *\n日期 *\n备注\n添加记录\n重置\n日期范围：\n至\n筛选\n全部\n分类汇总\n餐饮\n收入 ¥0.00 / 支出 ¥80.00 / 净额 ¥-80.00\n奖金\n收入 ¥150.00 / 支出 ¥0.00 / 净额 ¥150.00\n记录列表\nID\t类型\t金额\t分类\t日期\t备注\t操作\n5\t支出\t¥80.00\t餐饮\t2026-12-02\t\t编辑 删除\n2\t收入\t¥150.00\t奖金\t2026-12-02\t\t编辑 删除"
+    },
+    {
+      "step": "add_records",
+      "result1": {
+        "blocked": {
+          "action_id": "click-25d58bd9ef",
+          "tab_id": "tab_1",
+          "action": "click",
+          "status": "blocked",
+          "error_type": "confirmation_required",
+          "message": "该动作可能产生不可撤销的外部副作用（目标为表单提交按钮、按钮可能提交表单），已阻止执行。请调用 browser_confirm_action 走人工审批后再执行",
+          "duration_ms": 5,
+          "url_before": "http://hsilv1ftea9uskqnn7go4ejkqwn4za_p.preview.internal:8081/",
+          "url_after": "",
+          "title_after": "",
+          "navigated": false,
+          "snapshot_valid": false,
+          "needs_snapshot": false,
+          "element_state": {},
+          "risk": {
+            "dangerous": true,
+            "reasons": [
+              "目标为表单提交按钮",
+              "按钮可能提交表单"
+            ],
+            "business_impact": "目标为表单提交按钮、按钮可能提交表单",
+            "target": "添加记录",
+            "site": "个人记账系统"
+          }
+        },
+        "confirmed": {
+          "action_id": "click-25d58bd9ef",
+          "tab_id": "tab_1",
+          "action": "click",
+          "status": "failed",
+          "error_type": "stale_element_ref",
+          "message": "元素引用已失效（页面已变化或 Snapshot 已过期），请重新获取页面结构",
+          "duration_ms": 0,
+          "url_before": "http://hsilv1ftea9uskqnn7go4ejkqwn4za_p.preview.internal:8081/",
+          "url_after": "",
+          "title_after": "",
+          "navigated": false,
+          "snapshot_valid": false,
+          "needs_snapshot": true,
+          "element_state": {},
+          "risk": {
+            "site": "个人记账系统",
+            "target": "添加记录",
+            "reasons": [
+              "目标为表单提交按钮",
+              "按钮可能提交表单"
+            ],
+            "dangerous": true,
+            "business_impact": "目标为表单提交按钮、按钮可能提交表单"
+          }
+        }
+      },
+      "result2": {
+        "blocked": {
+          "action_id": "click-ba970e591e",
+          "tab_id": "tab_1",
+          "action": "click",
+          "status": "blocked",
+          "error_type": "confirmation_required",
+          "message": "该动作可能产生不可撤销的外部副作用（目标为表单提交按钮、按钮可能提交表单），已阻止执行。请调用 browser_confirm_action 走人工审批后再执行",
+          "duration_ms": 5,
+          "url_before": "http://hsilv1ftea9uskqnn7go4ejkqwn4za_p.preview.internal:8081/",
+          "url_after": "",
+          "title_after": "",
+          "navigated": false,
+          "snapshot_valid": false,
+          "needs_snapshot": false,
+          "element_state": {},
+          "risk": {
+            "dangerous": true,
+            "reasons": [
+              "目标为表单提交按钮",
+              "按钮可能提交表单"
+            ],
+            "business_impact": "目标为表单提交按钮、按钮可能提交表单",
+            "target": "添加记录",
+            "site": "个人记账系统"
+          }
+        },
+        "confirmed": {
+          "action_id": "click-ba970e591e",
+          "tab_id": "tab_1",
+          "action": "click",
+          "status": "failed",
+          "error_type": "stale_element_ref",
+          "message": "元素引用已失效（页面已变化或 Snapshot 已过期），请重新获取页面结构",
+          "duration_ms": 0,
+          "url_before": "http://hsilv1ftea9uskqnn7go4ejkqwn4za_p.preview.internal:8081/",
+          "url_after": "",
+          "title_after": "",
+          "navigated": false,
+          "snapshot_valid": false,
+          "needs_snapshot": true,
+          "element_state": {},
+          "risk": {
+            "site": "个人记账系统",
+            "target": "添加记录",
+            "reasons": [
+              "目标为表单提交按钮",
+              "按钮可能提交表单"
+            ],
+            "dangerous": true,
+            "business_impact": "目标为表单提交按钮、按钮可能提交表单"
+          }
+        }
+      },
+      "text": "💰 个人记账系统\n新增收支记录\n类型 *\n请选择\n收入\n支出\n金额 (元) *\n分类 *\n日期 *\n备注\n添加记录\n重置\n日期范围：\n至\n筛选\n全部\n分类汇总\n餐饮\n收入 ¥0.00 / 支出 ¥80.00 / 净额 ¥-80.00\n奖金\n收入 ¥150.00 / 支出 ¥0.00 / 净额 ¥150.00\n记录列表\nID\t类型\t金额\t分类\t日期\t备注\t操作\n5\t支出\t¥80.00\t餐饮\t2026-12-02\t\t编辑 删除\n2\t收入\t¥150.00\t奖金\t2026-12-02\t\t编辑 删除"
+    }
+  ],
+  "error": "💰 个人记账系统\n新增收支记录\n类型 *\n请选择\n收入\n支出\n金额 (元) *\n分类 *\n日期 *\n备注\n添加记录\n重置\n日期范围：\n至\n筛选\n全部\n分类汇总\n餐饮\n收入 ¥0.00 / 支出 ¥80.00 / 净额 ¥-80.00\n奖金\n收入 ¥150.00 / 支出 ¥0.00 / 净额 ¥150.00\n记录列表\nID\t类型\t金额\t分类\t日期\t备注\t操作\n5\t支出\t¥80.00\t餐饮\t2026-12-02\t\t编辑 删除\n2\t收入\t¥150.00\t奖金\t2026-12-02\t\t编辑 删除",
+  "result": "failed",
+  "finished_at": 1796159957.9895852,
+  "console": {
+    "session_id": "br48eec977b8f14b0786edc5a151992a",
+    "tab_id": "tab_1",
+    "total": 0,
+    "error_count": 0,
+    "entries": [],
+    "failed_request_count": 0,
+    "failed_requests": []
+  }
+}

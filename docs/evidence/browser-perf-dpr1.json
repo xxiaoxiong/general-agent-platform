@@ -1,0 +1,102 @@
+{
+  "environment": {
+    "frame_quality": 80,
+    "frame_interval_ms": 30.0,
+    "configured_scale": 1.0,
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    }
+  },
+  "targets": {
+    "click_p50_ms": 80,
+    "click_p95_ms": 150,
+    "scroll_fps": 25,
+    "frame_age_p95_ms": 150
+  },
+  "actual": {
+    "device_pixel_ratio": 1,
+    "inner_width": 1280,
+    "inner_height": 800,
+    "visual_viewport_scale": 1,
+    "frame_pixels": [
+      1280,
+      800
+    ],
+    "frame_bytes": 33377,
+    "capture_timestamp_epoch": 1796176333.186863,
+    "rss_kb_start": 38044
+  },
+  "click_rounds": [
+    {
+      "samples": 100,
+      "failures": 0,
+      "p50_ms": 23.6,
+      "p95_ms": 25.3,
+      "p99_ms": 26.4,
+      "max_ms": 29.5
+    },
+    {
+      "samples": 100,
+      "failures": 0,
+      "p50_ms": 23.7,
+      "p95_ms": 25.3,
+      "p99_ms": 25.5,
+      "max_ms": 25.6
+    },
+    {
+      "samples": 100,
+      "failures": 0,
+      "p50_ms": 23.4,
+      "p95_ms": 24.9,
+      "p99_ms": 25.3,
+      "max_ms": 25.3
+    }
+  ],
+  "scroll": {
+    "seconds": 60.0,
+    "frames": 1819,
+    "fps": 30.3,
+    "gap_p50_ms": 31.2,
+    "gap_p95_ms": 49.5,
+    "max_gap_ms": 51.9,
+    "frame_age_p50_ms": 12.3,
+    "frame_age_p95_ms": 26.4,
+    "frame_age_samples": 18,
+    "server_frames_sent": 2120,
+    "server_frames_dropped": 0,
+    "probe_rss_kb_end": 38848,
+    "container_memory_bytes_end": 291823616,
+    "memory_samples": [
+      {
+        "t_s": 0.0,
+        "rss_kb": 38260,
+        "container_memory_bytes": 245747712,
+        "frames_total": 301,
+        "frames_sent": 301,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 33922
+      },
+      {
+        "t_s": 60.0,
+        "rss_kb": 38792,
+        "container_memory_bytes": 291561472,
+        "frames_total": 2120,
+        "frames_sent": 2120,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 69817
+      }
+    ]
+  },
+  "verdict": {
+    "click_p95_ok": true,
+    "click_p50_ok": true,
+    "scroll_fps_ok": true,
+    "frame_age_p95_ok": true
+  },
+  "screenshot_bytes": 77811
+}

@@ -1,0 +1,98 @@
+{
+  "project_id": 32,
+  "service": "web",
+  "preview_url": "http://agvkqa4gkz_zzbuf26n58djulrolbhnz.localhost:8081/",
+  "open": {
+    "session_id": "br07c279b434214ca68e7dbc30eda90c",
+    "mode": "preview",
+    "url": "http://agvkqa4gkz_zzbuf26n58djulrolbhnz.preview.internal:8081/",
+    "title": "待办事项应用"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "待办事项应用",
+      "text": "待办事项\n 添加\n过滤： 全部 未完成 已完成"
+    },
+    {
+      "step": "clean",
+      "text": "待办事项\n 添加\n过滤： 全部 未完成 已完成"
+    },
+    {
+      "step": "add_two",
+      "text": "待办事项\n 添加\n买牛奶-1796175603\n编辑\n×\n买面包-1796175603\n编辑\n×\n过滤： 全部 未完成 已完成"
+    },
+    {
+      "step": "toggle_first",
+      "text": "待办事项\n 添加\n买牛奶-1796175603\n编辑\n×\n买面包-1796175603\n编辑\n×\n过滤： 全部 未完成 已完成"
+    },
+    {
+      "step": "filter_active",
+      "text": "待办事项\n 添加\n买面包-1796175603\n编辑\n×\n过滤： 全部 未完成 已完成"
+    },
+    {
+      "step": "filter_completed",
+      "text": "待办事项\n 添加\n买牛奶-1796175603\n编辑\n×\n过滤： 全部 未完成 已完成"
+    },
+    {
+      "step": "filter_all",
+      "text": "待办事项\n 添加\n买牛奶-1796175603\n编辑\n×\n买面包-1796175603\n编辑\n×\n过滤： 全部 未完成 已完成"
+    },
+    {
+      "step": "edit",
+      "text": "待办事项\n 添加\n买牛奶和面包-1796175603\n编辑\n×\n买面包-1796175603\n编辑\n×\n过滤： 全部 未完成 已完成",
+      "dialog": {
+        "session_id": "br07c279b434214ca68e7dbc30eda90c",
+        "tab_id": "tab_1",
+        "total": 0,
+        "error_count": 0,
+        "entries": [],
+        "failed_request_count": 0,
+        "failed_requests": [],
+        "dialog_count": 1,
+        "dialogs": [
+          {
+            "seq": 1,
+            "tab_id": "tab_1",
+            "type": "prompt",
+            "message": "编辑待办事项",
+            "at": 1796175604.992616,
+            "accepted": true,
+            "prompt_text": "买牛奶和面包-1796175603"
+          }
+        ]
+      }
+    },
+    {
+      "step": "delete",
+      "text": "待办事项\n 添加\n买牛奶和面包-1796175603\n编辑\n×\n过滤： 全部 未完成 已完成"
+    },
+    {
+      "step": "reload",
+      "text": "待办事项\n 添加\n买牛奶和面包-1796175603\n编辑\n×\n过滤： 全部 未完成 已完成"
+    }
+  ],
+  "console": {
+    "session_id": "br07c279b434214ca68e7dbc30eda90c",
+    "tab_id": "tab_1",
+    "total": 0,
+    "error_count": 0,
+    "entries": [],
+    "failed_request_count": 0,
+    "failed_requests": [],
+    "dialog_count": 1,
+    "dialogs": [
+      {
+        "seq": 1,
+        "tab_id": "tab_1",
+        "type": "prompt",
+        "message": "编辑待办事项",
+        "at": 1796175604.992616,
+        "accepted": true,
+        "prompt_text": "买牛奶和面包-1796175603"
+      }
+    ]
+  },
+  "result": "passed",
+  "finished_at": 1796175605.474947
+}

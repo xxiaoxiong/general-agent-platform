@@ -1,0 +1,58 @@
+{
+  "project_id": 43,
+  "service": "file-app",
+  "preview_url": "http://xnytf-pmsucs0-hz58x6nacvmi74r3nl.localhost:8081/",
+  "open": {
+    "session_id": "br98ef924953d04ab497e458e00fa80d",
+    "mode": "preview",
+    "url": "http://xnytf-pmsucs0-hz58x6nacvmi74r3nl.preview.internal:8081/",
+    "title": "文件管理系统"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "文件管理系统",
+      "text": "文件管理系统\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n暂无文件"
+    },
+    {
+      "step": "upload_text",
+      "text": "文件管理系统\n上传成功：912de13b-hello.txt\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 912de13b-hello.txt\t.TXT\t20 B\t2026-12-01 23:22:36\t预览 下载 重命名 删除"
+    },
+    {
+      "step": "reject_bad_type",
+      "text": "文件管理系统\n不支持的文件类型：.exe，仅允许 .txt / .png\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 912de13b-hello.txt\t.TXT\t20 B\t2026-12-01 23:22:36\t预览 下载 重命名 删除"
+    },
+    {
+      "step": "reject_oversize",
+      "text": "文件管理系统\n上传失败\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 912de13b-hello.txt\t.TXT\t20 B\t2026-12-01 23:22:36\t预览 下载 重命名 删除"
+    },
+    {
+      "step": "upload_image",
+      "text": "文件管理系统\n上传成功：8b6cc1ad-photo.png\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 8b6cc1ad-photo.png\t.PNG\t70 B\t2026-12-01 23:22:41\t预览 下载 重命名 删除\n\n 912de13b-hello.txt\t.TXT\t20 B\t2026-12-01 23:22:36\t预览 下载 重命名 删除"
+    },
+    {
+      "step": "preview_text",
+      "text": "文件管理系统\n上传成功：8b6cc1ad-photo.png\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 8b6cc1ad-photo.png\t.PNG\t70 B\t2026-12-01 23:22:41\t预览 下载 重命名 删除\n\n 912de13b-hello.txt\t.TXT\t20 B\t2026-12-01 23:22:36\t预览 下载 重命名 删除\n预览：912de13b-hello.txt\n关闭\nhello world from E2E"
+    },
+    {
+      "step": "rename",
+      "text": "文件管理系统\n重命名成功\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 8b6cc1ad-photo.png\t.PNG\t70 B\t2026-12-01 23:22:41\t预览 下载 重命名 删除\n\n hello-renamed.txt\t.TXT\t20 B\t2026-12-01 23:22:36\t预览 下载 重命名 删除"
+    },
+    {
+      "step": "delete",
+      "text": "文件管理系统\n删除成功\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 8b6cc1ad-photo.png\t.PNG\t70 B\t2026-12-01 23:22:41\t预览 下载 重命名 删除"
+    },
+    {
+      "step": "reload",
+      "text": "文件管理系统\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 8b6cc1ad-photo.png\t.PNG\t70 B\t2026-12-01 23:22:41\t预览 下载 重命名 删除"
+    },
+    {
+      "step": "after_restart",
+      "text": "文件管理系统\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n\n 8b6cc1ad-photo.png\t.PNG\t70 B\t2026-12-01 23:22:41\t预览 下载 重命名 删除"
+    }
+  ],
+  "reloaded_title": "文件管理系统",
+  "restart_title": "文件管理系统",
+  "result": "passed",
+  "finished_at": 1796167385.7675374
+}

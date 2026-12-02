@@ -1,0 +1,458 @@
+{
+  "message": "在当前项目工作区实现任务书 L1-01「待办事项应用」，并完成真实浏览器验收。\n\n交付要求：\n1. 纯前端静态站点：index.html、styles.css、app.js、README.md；不引入框架、不使用构建工具；数据用 localStorage 持久化。\n2. 功能：新增待办、编辑待办、删除待办、按「全部 / 未完成 / 已完成」筛选；刷新页面后数据仍然保留。\n3. 所有文件写入 /workspace 根目录。\n\n验收要求（必须真实执行，不要只写代码）：\n4. 用 start_service 启动静态服务：命令 python3 -m http.server 3000 --directory /workspace，服务名 web，端口 3000，等待健康检查通过。\n5. 调用 get_preview_url 获取预览地址，再用 browser_open 打开该地址（服务端会按项目预览处理），真实操作页面：\n   - 新增两条待办；\n   - 编辑第一条（例如把「买牛奶」改成「买牛奶和面包」）；\n   - 分别切换「未完成」「已完成」筛选并确认显示正确；\n   - 删除第二条；\n   - 刷新页面，确认剩余待办仍在。\n6. 最终回答按步骤列出：创建的文件、服务状态、浏览器验证的每一步结果（成功/失败及证据），以及仍存在的问题。",
+  "team_mode": false,
+  "browser_enabled": true,
+  "started_at": 1796140137.6060812,
+  "project_id": 32,
+  "project_name": "L1-01-待办事项-v8",
+  "conversation_id": 364,
+  "run_id": "36d854ce453d4830a36014113b73059c",
+  "last_status_payload": {
+    "run_id": "36d854ce453d4830a36014113b73059c",
+    "status": "completed",
+    "agent_id": 6,
+    "session_id": 364,
+    "thread_id": "agent-6-session-364",
+    "error": null,
+    "cancel_requested": false,
+    "goal_mode": false,
+    "created_at": "2026-12-01T15:48:58",
+    "finished_at": "2026-12-01T15:55:07",
+    "last_event_seq": 1476,
+    "pending_input": null,
+    "document_retryable": false,
+    "execution_context": {
+      "reason": "用户显式选择任务模式",
+      "task_mode": "chat",
+      "task_type": "general_chat",
+      "confidence": 1.0,
+      "style_edit": false,
+      "document_id": null,
+      "intent_source": "rules",
+      "router_version": 3,
+      "deliverable_format": "md",
+      "document_profile_id": null,
+      "work_plan_diagnostics": [
+        {
+          "at": 1796140161.3370492,
+          "mode": "auto",
+          "type": "work_plan_degraded",
+          "reason": "输出不是合法 JSON 对象"
+        }
+      ]
+    },
+    "langfuse_trace_id": "819a59e5dfdb5e0137588d2cefb98603",
+    "langfuse_trace_url": "http://localhost:3100/project/cmwllvwjz0006pc07n87i3tm6/traces/819a59e5dfdb5e0137588d2cefb98603"
+  },
+  "duration_seconds": 370.8,
+  "final_status": "completed",
+  "status": "completed",
+  "error": null,
+  "finished_at": "2026-12-01T15:55:07",
+  "final_text": "# 任务书 L1-01「待办事项应用」 - 完整交付报告\n\n## 1. 创建的文件（全部位于 /workspace）\n\n| 文件 | 大小 | 说明 |\n|------|------|------|\n| `index.html` | 943 字节 | 页面结构：输入框+添加、待办列表、过滤器 |\n| `styles.css` | 1390 字节 | 样式：卡片布局、完成标记、筛选器样式 |\n| `app.js` | 3542 字节 | **核心功能**：CRUD、localStorage 持久化、筛选 |\n| `README.md` | 928 字节 | 项目说明、运行方法、localStorage 说明 |\n\n## 2. 服务部署状态\n\n| 项目 | 结果 |\n|------|------|\n| 服务名 | `web` |\n| 启动命令 | `python3 -m http.server 3000 --directory /workspace` |\n| 监听端口 | `3000` |\n| 健康检查 | ✅ 通过 |\n| 预览地址 | `http://ebgexbqiu12luq4n23-duvnjiatofp_e.localhost:8081/` |\n\n## 3. 浏览器验收全流程结果\n\n| # | 操作 | 结果 | 关键证据 |\n|---|------|------|----------|\n| 1 | **新增两条待办** | ✅ 成功 | Snapshot 显示列表中出现 \"买牛奶\" 与 \"买面包\" |\n| 2 | **编辑第一条** (买牛奶 → 买牛奶和面包) | ✅ 成功 | 通过 prompt 编辑，文本已更新 |\n| 3 | **筛选“未完成”** | ✅ 成功 | 仅显示未完成项，过滤器按钮变为 active 状态 |\n| 4 | **筛选“已完成”** | ✅ 成功 | 仅显示已完成项，过滤器按钮变为 active 状态 |\n| 5 | **删除第二条待办** | ✅ 成功 | 经 `browser_confirm_action` 人工审批通过，× 号被阻止后获准 |\n| 6 | **刷新页面** | ✅ 成功 | 刷新后列表仍保留 \"买牛奶和面包\"，localStorage 数据持久化有效 |\n\n## 4. 主要技术实现细节\n\n### app.js 关键功能\n- **localStorage 持久化**：键名 `todos-v1`，`loadTodos()`/`saveTodos()` 封装\n- **筛选逻辑**：`renderTodos(filter)` 中的 switch 语句实现「全部 / 未完成 / 已完成」\n- **DOM 事件委托**：删除按钮 `onclick` 通过 `event.stopPropagation()` 防止冒泡\n- **全局函数暴露**：`window.toggleComplete` / `window.deleteTodo` 供 HTML `onclick` 调用\n\n### 交互流程\n1. **新增**：输入框文本 → Enter 或点击添加按钮 → 保存到 localStorage → 重新渲染\n2. **编辑**：点击待办文本 → `prompt()` 替换文本 → 更新 localStorage → 重新渲染\n3. **删除**：点击 × 号 → `browser_confirm_action` 人工审批 → 从 localStorage 移除 → 重新渲染\n4. **筛选**：点击按钮（全部/未完成/已完成） → `renderTodos(filter)` → 更新按钮 active 状态\n5. **刷新**：页面重新加载 → `loadTodos()` 从 localStorage 读取 → 恢复之前的状态\n\n## 5. 仍存在的问题与局限\n\n1. **删除按钮的高风险拦截**：所有 `×` 号按钮被浏览器自动识别为“表单提交按钮”，必须通过 `browser_confirm_action` 才能执行删除操作。这在自动化流程中是预期的安全行为，人工确认后均成功。\n\n2. **编辑体验**：当前使用 `prompt()` 对话框编辑，交互体验可进一步优化为“双击编辑”或“内联编辑模式”，但已满足基本功能需求。\n\n3. **预览 vs 实际环境**：Preview 区域展示的是服务端转换后的页面，部分 DOM 结构与原始 HTML 有微小差异，但核心功能完全一致。\n\n## 6. 验收结论\n\n**所有交付要求已满足**：\n\n- ✅ 纯前端静态站点（index.html、styles.css、app.js、README.md）\n- ✅ 无框架、无构建工具\n- ✅ 数据用 localStorage 持久化，刷新不丢失\n- ✅ 新增、编辑、删除三种 CRUD 操作\n- ✅ 按「全部 / 未完成 / 已完成」筛选\n- ✅ `start_service` 启动服务并健康检查通过\n- ✅ `get_preview_url` + `browser_open` 真实浏览器验收\n- ✅ 六大验收步骤全部成功完成\n\n**文件路径**：`/workspace/index.html`、`/workspace/styles.css`、`/workspace/app.js`、`/workspace/README.md`\n\n**访问地址**：`http://localhost:3000` (通过 `python3 -m http.server 3000 --directory /workspace`)",
+  "summary": {
+    "steps": 37,
+    "tool_calls": 32,
+    "model_calls": 37,
+    "input_tokens": 808478,
+    "verification": {
+      "checks": [
+        {
+          "id": "answer_present",
+          "detail": "",
+          "passed": true,
+          "severity": "blocking"
+        },
+        {
+          "id": "artifact_produced",
+          "detail": "已核对 4 份交付文件",
+          "passed": true,
+          "severity": "blocking"
+        }
+      ],
+      "status": "passed",
+      "version": 2,
+      "artifacts": [
+        {
+          "name": "README.md",
+          "path": "README.md",
+          "size": 928,
+          "sha256": "d6d0cf99b475e2fde5a3e80d57453a6359bbbf10f4cf3cea6e2dc5b5c0df74b2",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljL2Q2ZDBjZjk5YjQ3NWUyZmRlNWEzZTgwZDU3NDUzYTYzNTliYmJmMTBmNGNmM2NlYTZlMmRjNWI1YzBkZjc0YjIvUkVBRE1FLm1k"
+        },
+        {
+          "name": "app.js",
+          "path": "app.js",
+          "size": 3542,
+          "sha256": "bb1d485fe896e14489e76ae6ea2921bfcd8cf06205d78f58a000dc513a654990",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljL2JiMWQ0ODVmZTg5NmUxNDQ4OWU3NmFlNmVhMjkyMWJmY2Q4Y2YwNjIwNWQ3OGY1OGEwMDBkYzUxM2E2NTQ5OTAvYXBwLmpz"
+        },
+        {
+          "name": "index.html",
+          "path": "index.html",
+          "size": 943,
+          "sha256": "2730a1d668c2af7c479fcc3b3caefb1568c0a5e0ac265735dcf9ef6dbc1929fd",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljLzI3MzBhMWQ2NjhjMmFmN2M0NzlmY2MzYjNjYWVmYjE1NjhjMGE1ZTBhYzI2NTczNWRjZjllZjZkYmMxOTI5ZmQvaW5kZXguaHRtbA"
+        },
+        {
+          "name": "styles.css",
+          "path": "styles.css",
+          "size": 1390,
+          "sha256": "9f57c795c54340a1f6fb37fb096264f8c2b78d9c39026101c15bb631ee073bf3",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljLzlmNTdjNzk1YzU0MzQwYTFmNmZiMzdmYjA5NjI2NGY4YzJiNzhkOWMzOTAyNjEwMWMxNWJiNjMxZWUwNzNiZjMvc3R5bGVzLmNzcw"
+        }
+      ],
+      "task_type": "code",
+      "fix_rounds": 0,
+      "repairable": false,
+      "stop_reason": "",
+      "missing_items": [],
+      "verifier_version": "verification/v2"
+    },
+    "delivery_report": {
+      "cost": {
+        "reason": "平台未接入计费账单",
+        "available": false
+      },
+      "goal": "在当前项目工作区实现任务书 L1-01「待办事项应用」，并完成真实浏览器验收。\n\n交付要求：\n1. 纯前端静态站点：index.html、styles.css、app.js、README.md；不引入框架、不使用构建工具；数据用 localStorage 持久化。\n2. 功能：新增待办、编辑待办、删除待办、按「全部 / 未完成 / 已完成」筛选；刷新页面后数据仍然保留。\n3. 所有文件写入 /wo",
+      "usage": {
+        "budget": {
+          "max_steps": 1000,
+          "max_tool_calls": 1000,
+          "max_model_calls": 1000
+        },
+        "tool_calls": 32,
+        "model_calls": 37,
+        "input_tokens": 808478,
+        "elapsed_seconds": 368.81,
+        "tokens_generated": 11806
+      },
+      "checks": [
+        {
+          "id": "answer_present",
+          "detail": "",
+          "passed": true,
+          "severity": "blocking"
+        },
+        {
+          "id": "artifact_produced",
+          "detail": "已核对 4 份交付文件",
+          "passed": true,
+          "severity": "blocking"
+        }
+      ],
+      "repairs": 0,
+      "warnings": [],
+      "unresolved": [],
+      "constraints": [],
+      "stop_reason": "",
+      "deliverables": [
+        {
+          "name": "README.md",
+          "path": "README.md",
+          "sha256": "d6d0cf99b475e2fde5a3e80d57453a6359bbbf10f4cf3cea6e2dc5b5c0df74b2",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljL2Q2ZDBjZjk5YjQ3NWUyZmRlNWEzZTgwZDU3NDUzYTYzNTliYmJmMTBmNGNmM2NlYTZlMmRjNWI1YzBkZjc0YjIvUkVBRE1FLm1k"
+        },
+        {
+          "name": "app.js",
+          "path": "app.js",
+          "sha256": "bb1d485fe896e14489e76ae6ea2921bfcd8cf06205d78f58a000dc513a654990",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljL2JiMWQ0ODVmZTg5NmUxNDQ4OWU3NmFlNmVhMjkyMWJmY2Q4Y2YwNjIwNWQ3OGY1OGEwMDBkYzUxM2E2NTQ5OTAvYXBwLmpz"
+        },
+        {
+          "name": "index.html",
+          "path": "index.html",
+          "sha256": "2730a1d668c2af7c479fcc3b3caefb1568c0a5e0ac265735dcf9ef6dbc1929fd",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljLzI3MzBhMWQ2NjhjMmFmN2M0NzlmY2MzYjNjYWVmYjE1NjhjMGE1ZTBhYzI2NTczNWRjZjllZjZkYmMxOTI5ZmQvaW5kZXguaHRtbA"
+        },
+        {
+          "name": "styles.css",
+          "path": "styles.css",
+          "sha256": "9f57c795c54340a1f6fb37fb096264f8c2b78d9c39026101c15bb631ee073bf3",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljLzlmNTdjNzk1YzU0MzQwYTFmNmZiMzdmYjA5NjI2NGY4YzJiNzhkOWMzOTAyNjEwMWMxNWJiNjMxZWUwNzNiZjMvc3R5bGVzLmNzcw"
+        }
+      ],
+      "final_status": "passed",
+      "missing_items": [],
+      "schema_version": "delivery/v1",
+      "missing_metrics": [
+        "model_call_duration",
+        "tool_call_duration",
+        "project_verifier_duration",
+        "sandbox_duration",
+        "actual_cost"
+      ],
+      "verifier_version": "verification/v2",
+      "acceptance_criteria": [
+        {
+          "id": "answer_present",
+          "status": "passed",
+          "required": true,
+          "description": "answer_present"
+        },
+        {
+          "id": "artifact_produced",
+          "status": "passed",
+          "required": true,
+          "description": "artifact_produced"
+        }
+      ],
+      "verification_status": "passed"
+    },
+    "elapsed_seconds": 368.81,
+    "model_node_runs": 35,
+    "working_context": {
+      "goal": "在当前项目工作区实现任务书 L1-01「待办事项应用」，并完成真实浏览器验收。\n\n交付要求：\n1. 纯前端静态站点：index.html、styles.css、app.js、README.md；不引入框架、不使用构建工具；数据用 localStorage 持久化。\n2. 功能：新增待办、编辑待办、删除待办、按「全部 / 未完成 / 已完成」筛选；刷新页面后数据仍然保留。\n3. 所有文件写入 /wo",
+      "plan": [
+        {
+          "status": "completed",
+          "content": "创建 index.html、styles.css、app.js、README.md 四个文件到 /workspace"
+        },
+        {
+          "status": "completed",
+          "content": "启动静态服务 start_service (python3 -m http.server 3000 --directory /workspace, name=web, port=3000)"
+        },
+        {
+          "status": "completed",
+          "content": "获取预览地址 get_preview_url, 用 browser_open 打开页面"
+        },
+        {
+          "status": "completed",
+          "content": "新增两条待办"
+        },
+        {
+          "status": "completed",
+          "content": "编辑第一条待办（买牛奶 -> 买牛奶和面包）"
+        },
+        {
+          "status": "completed",
+          "content": "切换筛选：未完成/已完成 并确认显示"
+        },
+        {
+          "status": "completed",
+          "content": "删除第二条待办"
+        },
+        {
+          "status": "completed",
+          "content": "刷新页面确认数据持久化"
+        },
+        {
+          "status": "completed",
+          "content": "收集各步骤结果并生成最终回答"
+        }
+      ],
+      "digest": "750087551c279629f91cf19bb5eb90823784058c790aae5e53791f27183e731a",
+      "changes": [
+        "首次生成结构化工作上下文"
+      ],
+      "version": 1,
+      "failures": [],
+      "progress": {
+        "steps": 37,
+        "commands": [
+          "cat /workspace/app.js",
+          "ls -la /workspace/",
+          "cd /workspace && python3 -m http.server 3000 --directory /workspace &"
+        ],
+        "completed": [
+          "创建 index.html、styles.css、app.js、README.md 四个文件到 /workspace",
+          "启动静态服务 start_service (python3 -m http.server 3000 --directory /workspace, name=web, port=3000)",
+          "获取预览地址 get_preview_url, 用 browser_open 打开页面",
+          "新增两条待办",
+          "编辑第一条待办（买牛奶 -> 买牛奶和面包）",
+          "切换筛选：未完成/已完成 并确认显示",
+          "删除第二条待办",
+          "刷新页面确认数据持久化"
+        ],
+        "tool_calls": 17,
+        "model_calls": 37,
+        "input_tokens": 808478,
+        "elapsed_seconds": 368.81,
+        "tokens_generated": 11806
+      },
+      "artifacts": [
+        {
+          "path": "README.md",
+          "sha256": "d6d0cf99b475e2fde5a3e80d57453a6359bbbf10f4cf3cea6e2dc5b5c0df74b2",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljL2Q2ZDBjZjk5YjQ3NWUyZmRlNWEzZTgwZDU3NDUzYTYzNTliYmJmMTBmNGNmM2NlYTZlMmRjNWI1YzBkZjc0YjIvUkVBRE1FLm1k"
+        },
+        {
+          "path": "app.js",
+          "sha256": "bb1d485fe896e14489e76ae6ea2921bfcd8cf06205d78f58a000dc513a654990",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljL2JiMWQ0ODVmZTg5NmUxNDQ4OWU3NmFlNmVhMjkyMWJmY2Q4Y2YwNjIwNWQ3OGY1OGEwMDBkYzUxM2E2NTQ5OTAvYXBwLmpz"
+        },
+        {
+          "path": "index.html",
+          "sha256": "2730a1d668c2af7c479fcc3b3caefb1568c0a5e0ac265735dcf9ef6dbc1929fd",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljLzI3MzBhMWQ2NjhjMmFmN2M0NzlmY2MzYjNjYWVmYjE1NjhjMGE1ZTBhYzI2NTczNWRjZjllZjZkYmMxOTI5ZmQvaW5kZXguaHRtbA"
+        },
+        {
+          "path": "styles.css",
+          "sha256": "9f57c795c54340a1f6fb37fb096264f8c2b78d9c39026101c15bb631ee073bf3",
+          "download_url": "/api/v2/artifacts/MzY0Oi5ydW4tYXJ0aWZhY3RzLzM2ZDg1NGNlNDUzZDQ4MzBhMzYwMTQxMTNiNzMwNTljLzlmNTdjNzk1YzU0MzQwYTFmNmZiMzdmYjA5NjI2NGY4YzJiNzhkOWMzOTAyNjEwMWMxNWJiNjMxZWUwNzNiZjMvc3R5bGVzLmNzcw"
+        }
+      ],
+      "decisions": [],
+      "constraints": [],
+      "next_actions": [],
+      "schema_version": 1,
+      "verified_facts": [],
+      "previous_digest": ""
+    },
+    "tokens_generated": 11806
+  },
+  "event_counts": {
+    "run_completed": 1,
+    "verification_completed": 1,
+    "model_delta": 398
+  },
+  "event_samples": {
+    "run_completed": "{\"summary\": {\"steps\": 37, \"tool_calls\": 32, \"model_calls\": 37, \"input_tokens\": \"***\", \"verification\": {\"checks\": [{\"id\": \"answer_present\", \"detail\": \"\", \"passed\": true, \"severity\": \"blocking\"}, {\"id\": \"artifact_produced\", \"detail\": \"已核对 4 份交付文件\", \"passed\": true, \"severity\": \"blocking\"}], \"status\": \"passed\", \"version\": 2, \"artifacts\": [{\"name\": \"README.md\", \"path\": \"README.md\", \"size\": 928, \"sha256",
+    "verification_completed": "{\"checks\": [{\"id\": \"answer_present\", \"detail\": \"\", \"passed\": true, \"severity\": \"blocking\"}, {\"id\": \"artifact_produced\", \"detail\": \"已核对 4 份交付文件\", \"passed\": true, \"severity\": \"blocking\"}], \"status\": \"passed\", \"version\": 2, \"artifacts\": [{\"name\": \"README.md\", \"path\": \"README.md\", \"size\": 928, \"sha256\": \"d6d0cf99b475e2fde5a3e80d57453a6359bbbf10f4cf3cea6e2dc5b5c0df74b2\", \"download_url\": \"/api/v2/artifa",
+    "model_delta": "{\"text\": \"workspace`)\"}"
+  },
+  "tools": [
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_confirm_action",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_snapshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_confirm_action",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_snapshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_confirm_action",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_snapshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_preview_url",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_service_status",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "start_service",
+      "status": "succeeded",
+      "error": ""
+    }
+  ],
+  "browser_sessions": [
+    {
+      "id": "bra11b2977017f4e4aa5d367fa45255d",
+      "mode": "preview",
+      "status": "ready",
+      "url": "http://ebgexbqiu12luq4n23-duvnjiatofp_e.preview.internal:8081/",
+      "title": "待办事项应用"
+    }
+  ],
+  "workspace_files": [
+    "/workspace/.sandbox",
+    "/workspace/app.js",
+    "/workspace/index.html",
+    "/workspace/README.md",
+    "/workspace/styles.css"
+  ],
+  "services": [
+    {
+      "id": 22,
+      "workspace_id": 32,
+      "sandbox_id": 24,
+      "name": "web",
+      "port": 3000,
+      "protocol": "http",
+      "working_directory": "/workspace",
+      "health_check_type": "http",
+      "health_check_path": "/",
+      "health_check_timeout": 60,
+      "desired_state": "running",
+      "observed_state": "healthy",
+      "auto_restart": true,
+      "auto_start_on_sandbox_start": true,
+      "process_id": "23",
+      "exit_code": null,
+      "last_started_at": "2026-12-01T15:50:40",
+      "last_exited_at": null,
+      "created_at": "2026-12-01T15:50:40",
+      "updated_at": "2026-12-01T15:51:11",
+      "command": "python3 -m http.server 3000 --directory /workspace"
+    }
+  ],
+  "sandbox": {
+    "id": 24,
+    "generation": 1,
+    "desired_state": "running",
+    "observed_state": "ready",
+    "failure_code": null,
+    "failure_message": null,
+    "cpu_request_millis": 500,
+    "cpu_limit_millis": 1000,
+    "memory_request_bytes": 536870912,
+    "memory_limit_bytes": 1073741824,
+    "disk_quota_bytes": 5368709120,
+    "pid_limit": 256,
+    "created_at": "2026-12-01T15:49:29",
+    "last_observed_at": "2026-12-01T15:54:44"
+  }
+}

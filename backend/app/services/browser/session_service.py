@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.browser import BrowserDownload, BrowserSession
+from app.models.sandbox import Workspace
 from app.models.user import User
 
 from . import browser_client, control_lease
@@ -32,7 +34,7 @@ from .contracts import UNTRUSTED_NOTICE, BrowserActionRequest, BrowserSnapshot
 from .control_lease import (
     BrowserLeaseConflict, BrowserSessionClosed, BrowserStaleLease,
 )
-from .policy import BrowserUrlPolicy, is_dangerous_action_text
+from .policy import BrowserUrlPolicy, is_dangerous_action_text, preview_token
 
 logger = logging.getLogger("ai_plat.browser.session")
 
@@ -198,6 +200,9 @@ async def create_session(
     try:
         remote = await browser_client.create_session(
             session_id, mode=mode, url=url, width=width, height=height,
+            # Run 绑定的会话（含 Agent 的 preview 会话）在 Run 结束后保留，
+            # 便于用户查看最终页面并接管；只有显式 TTL 才回收。
+            persistent=bool(run_id),
         )
     except browser_client.BrowserServiceError as exc:
         row.status = "failed"
@@ -426,6 +431,7 @@ async def recover_session(db: AsyncSession, row: BrowserSession) -> BrowserSessi
     try:
         remote = await browser_client.create_session(
             row.id, mode=row.mode, url=last_url, width=width, height=height,
+            persistent=bool(row.run_id),
         )
     except browser_client.BrowserServiceError as exc:
         # 并发恢复：多个工具调用同时发现会话丢失时，只有一个能创建成功，
@@ -640,6 +646,8 @@ def _compact_element(item: Any) -> dict:
         entry["options"] = list(item.options)
     if item.frame and item.frame != "main":
         entry["frame"] = item.frame
+    if item.rect:
+        entry["rect"] = dict(item.rect)
     return entry
 
 
@@ -660,6 +668,8 @@ def _compact_snapshot(data: dict) -> dict:
         "elements": [_compact_element(item) for item in snapshot.elements],
         "text_excerpt": snapshot.text_excerpt,
         "content_kind": snapshot.content_kind,
+        "viewport": snapshot.viewport,
+        "layout": snapshot.layout,
         "notice": UNTRUSTED_NOTICE,
     }
 
@@ -697,16 +707,84 @@ async def _close_other_conversation_sessions(
             logger.info("关闭会话旧浏览器会话失败 session=%s", row.id)
 
 
+async def _preview_target(
+    db: AsyncSession, ctx: Any, raw_url: str,
+) -> Optional[dict]:
+    """把用户侧预览地址转换成 Agent 浏览器可访问的内部地址。
+
+    安全边界（任务书 §3.1）：
+    - Grant 必须有效（未撤销/未过期）且 Sandbox/Service 仍在运行；
+    - Grant 所属 Workspace 必须属于当前 Run 的项目，并再次复核用户项目 ACL；
+    - Agent 浏览器会话以 preview 模式创建，Browser Service 只允许
+      ``*.preview.internal``，不能借此访问任意内网地址。
+    返回 ``{"url", "workspace_id", "mode"}``；不是预览地址返回 None。
+    """
+    token = preview_token(raw_url)
+    if not token:
+        return None
+    from app.services.sandbox import acl as sandbox_acl
+    from app.services.sandbox import preview as preview_service
+
+    try:
+        grant, _sandbox, _service = await preview_service.resolve_grant(db, token)
+    except preview_service.PreviewDenied as exc:
+        raise BrowserSessionError(
+            f"项目预览地址不可用（{exc.reason}），请重新调用 get_preview_url 获取新的预览地址"
+        ) from exc
+    workspace = await db.get(Workspace, grant.workspace_id)
+    project_id = getattr(ctx, "project_id", None)
+    if (
+        workspace is None or workspace.deleted_at is not None
+        or not project_id or int(workspace.project_id or 0) != int(project_id)
+    ):
+        raise BrowserSessionError("项目预览地址不属于当前项目，已拒绝访问")
+    user = await db.get(User, int(ctx.scope.user_id))
+    if user is None:
+        raise BrowserSessionError("项目预览地址的访问用户已失效")
+    try:
+        await sandbox_acl.require_project_access(db, int(project_id), user, "viewer")
+    except Exception as exc:  # noqa: BLE001 成员被移除后不再允许预览
+        raise BrowserSessionError("当前用户已无该项目访问权限") from exc
+    parts = urlsplit(raw_url)
+    path = parts.path or "/"
+    prefix = f"/p/{token}"
+    if path == prefix or path.startswith(prefix + "/"):
+        path = path[len(prefix):] or "/"
+    internal = (settings.PREVIEW_INTERNAL_BASE_DOMAIN or "preview.internal").lower()
+    port = int(settings.PREVIEW_PROXY_PORT)
+    query = f"?{parts.query}" if parts.query else ""
+    return {
+        "url": f"http://{token}.{internal}:{port}{path}{query}",
+        "workspace_id": workspace.id,
+        "mode": "preview",
+    }
+
+
+
 async def tool_open(ctx: Any, params: dict) -> dict:
-    """browser_open：创建 / 复用当前 Run 的会话并打开网站。"""
+    """browser_open：创建 / 复用当前 Run 的会话并打开网站。
+
+    项目预览地址（``get_preview_url`` 返回的公开子域或 /p/{token}/ 兜底地址）
+    会转换为 preview 模式的内部地址：只允许 ``*.preview.internal``，并重新核验
+    Grant 有效期与项目 ACL；普通公网 URL 仍走 Agent 模式与现有 URL 策略。
+    """
     url = str(params.get("url") or "").strip()
     if not url:
         raise BrowserSessionError("browser_open 需要 url 参数")
-    policy = BrowserUrlPolicy.from_settings()
-    await policy.check_navigation(url)
     ttl = int(params.get("ttl_seconds") or 0)
     async with AsyncSessionLocal() as db:
+        target = await _preview_target(db, ctx, url)
+        mode = str((target or {}).get("mode") or "agent")
+        target_url = str((target or {}).get("url") or url)
+        if target is None:
+            policy = BrowserUrlPolicy.from_settings()
+            await policy.check_navigation(target_url)
         row = await _load_run_session(db, ctx)
+        if row is not None and row.mode != mode:
+            # 同一 Run 只保留一个浏览器会话；公网 / 项目预览切换时重建，
+            # 不复用另一模式的 Context（否则 URL 策略与页面状态会串）。
+            await close_session(db, row)
+            row = None
         if row is None:
             await _close_other_conversation_sessions(
                 db, user_id=int(ctx.scope.user_id),
@@ -720,8 +798,9 @@ async def tool_open(ctx: Any, params: dict) -> dict:
                 thread_id=ctx.thread_id,
                 chat_session_id=ctx.session_id,
                 project_id=ctx.project_id,
-                mode="agent",
-                url=url,
+                workspace_id=(target or {}).get("workspace_id"),
+                mode=mode,
+                url=target_url,
                 viewport={
                     "width": int(params.get("viewport_width") or 0),
                     "height": int(params.get("viewport_height") or 0),
@@ -740,11 +819,34 @@ async def tool_open(ctx: Any, params: dict) -> dict:
                 row = await recover_session(db, row)
                 recovered = True
             version = await _ensure_agent_lease(db, row, ctx)
+            # 复用会话时 viewport 参数必须真实生效：桌面/移动视口切换是响应式
+            # 验收的必要动作，只导航不改视口会让模型误以为已切换（L1-02 实录）。
+            want_w = int(params.get("viewport_width") or 0)
+            want_h = int(params.get("viewport_height") or 0)
+            if want_w or want_h:
+                checkpoint = dict(row.checkpoint_json or {})
+                current = checkpoint.get("viewport") or {}
+                target_w = max(320, min(
+                    3840, want_w or int(current.get("width") or settings.BROWSER_VIEWPORT_WIDTH),
+                ))
+                target_h = max(240, min(
+                    2160, want_h or int(current.get("height") or settings.BROWSER_VIEWPORT_HEIGHT),
+                ))
+                if (
+                    target_w != int(current.get("width") or 0)
+                    or target_h != int(current.get("height") or 0)
+                ):
+                    await browser_client.resize_session(
+                        row.id, width=target_w, height=target_h,
+                    )
+                    checkpoint["viewport"] = {"width": target_w, "height": target_h}
+                    row.checkpoint_json = checkpoint
+                    await db.commit()
             result = await _run_action(row, browser_client.action, {
                 "action_id": f"open-{uuid.uuid4().hex[:16]}",
                 "action": "navigate",
                 "tab_id": str(params.get("tab_id") or row.active_tab_id or ""),
-                "value": url,
+                "value": target_url,
                 "timeout_ms": int(settings.BROWSER_NAVIGATION_TIMEOUT_SECONDS * 1000),
                 "expected_lease_version": version,
             })
@@ -754,7 +856,7 @@ async def tool_open(ctx: Any, params: dict) -> dict:
                         "用户正在接管浏览器，Agent 操作已暂停"
                     )
                 raise BrowserSessionError(str(result.get("message") or "页面打开失败"))
-            row.current_url = str(result.get("url_after") or url)
+            row.current_url = str(result.get("url_after") or target_url)
             row.current_title = str(result.get("title_after") or "")
             row.last_active_at = _utcnow()
             checkpoint = dict(row.checkpoint_json or {})
@@ -776,6 +878,7 @@ async def tool_open(ctx: Any, params: dict) -> dict:
         payload.update({
             "session_id": row.id,
             "status": row.status,
+            "mode": row.mode,
             "control_owner": row.control_owner or "none",
             "note": (
                 "页面 Snapshot 已包含在本结果中（snapshot_id / elements / text_excerpt），"
@@ -921,6 +1024,21 @@ async def tool_snapshot(ctx: Any, params: dict) -> dict:
     return _compact_snapshot(snapshot)
 
 
+async def tool_console(ctx: Any, params: dict) -> dict:
+    """读取浏览器控制台与未捕获异常：诊断“动作成功但页面无变化”。"""
+    async with AsyncSessionLocal() as db:
+        row = await _require_run_session(db, ctx)
+        await ensure_remote_alive(db, row)
+        data = await browser_client.console_entries(
+            row.id,
+            tab_id=str(params.get("tab_id") or row.active_tab_id or ""),
+            limit=int(params.get("limit") or 100),
+        )
+        row.last_active_at = _utcnow()
+        await db.commit()
+    return data
+
+
 async def tool_action(ctx: Any, params: dict) -> dict:
     """受控动作统一入口（click / fill / press / select / scroll / wait / navigate）。"""
     action = str(params.get("action") or "").strip().lower()
@@ -930,13 +1048,27 @@ async def tool_action(ctx: Any, params: dict) -> dict:
         row = await _require_run_session(db, ctx)
         await ensure_remote_alive(db, row)
         version = await _ensure_agent_lease(db, row, ctx)
+        value = str(params.get("value") or "")
+        if action == "navigate" and value:
+            target = await _preview_target(db, ctx, value)
+            if row.mode == "preview":
+                if target is None:
+                    raise BrowserSessionError(
+                        "当前是项目预览会话，只能访问本项目的预览地址；"
+                        "如需访问公网请调用 browser_open"
+                    )
+                value = target["url"]
+            elif target is not None:
+                raise BrowserSessionError(
+                    "检测到项目预览地址，请改用 browser_open 打开（会切换到 preview 会话）"
+                )
         request = BrowserActionRequest(
             action_id=str(params.get("action_id") or f"a-{uuid.uuid4().hex[:16]}"),
             action=action,
             tab_id=str(params.get("tab_id") or row.active_tab_id or ""),
             snapshot_id=str(params.get("snapshot_id") or ""),
             element_id=str(params.get("element_id") or ""),
-            value=str(params.get("value") or ""),
+            value=value,
             key=str(params.get("key") or ""),
             option=str(params.get("option") or ""),
             direction=str(params.get("direction") or ""),
@@ -992,10 +1124,23 @@ async def tool_tab_action(ctx: Any, params: dict) -> dict:
         row = await _require_run_session(db, ctx)
         await ensure_remote_alive(db, row)
         version = await _ensure_agent_lease(db, row, ctx)
+        url = str(params.get("url") or "")
+        if action == "new" and url:
+            target = await _preview_target(db, ctx, url)
+            if row.mode == "preview":
+                if target is None:
+                    raise BrowserSessionError(
+                        "当前是项目预览会话，只能打开本项目的预览地址"
+                    )
+                url = target["url"]
+            elif target is not None:
+                raise BrowserSessionError(
+                    "检测到项目预览地址，请改用 browser_open 打开（会切换到 preview 会话）"
+                )
         data = await _run_action(row, browser_client.tab_action, {
             "action": action,
             "tab_id": str(params.get("tab_id") or ""),
-            "url": str(params.get("url") or ""),
+            "url": url,
             "expected_lease_version": version,
         })
         row.active_tab_id = str(data.get("active_tab_id") or row.active_tab_id or "")
@@ -1181,6 +1326,35 @@ async def tool_download(ctx: Any, params: dict) -> dict:
             "downloads": saved,
             "count": len(saved),
             "note": "下载文件已写入会话工作区 browser-downloads/，可在文件面板查看/下载",
+        }
+
+
+async def tool_dialog_response(ctx: Any, params: dict) -> dict:
+    """browser_dialog_response：预置下一次原生 dialog 的响应。
+
+    原生 confirm/prompt 默认自动接受；需要输入 prompt 文本或取消时，
+    先调用本工具再触发弹窗动作。响应只生效一次，导航后清空。
+    """
+    action = str(params.get("action") or "accept").lower()
+    if action not in ("accept", "dismiss"):
+        raise BrowserSessionError("dialog action 只能是 accept / dismiss")
+    async with AsyncSessionLocal() as db:
+        row = await _require_run_session(db, ctx)
+        await ensure_remote_alive(db, row)
+        result = await browser_client.dialog_response(
+            row.browser_service_session_id,
+            action=action,
+            prompt_text=str(params.get("prompt_text") or ""),
+        )
+        row.last_active_at = _utcnow()
+        await db.commit()
+        return {
+            "session_id": row.id,
+            "action": result.get("action") or action,
+            "queued": result.get("queued"),
+            "prompt_text": result.get("prompt_text") or "",
+            "error": result.get("error") or "",
+            "note": "响应只对下一次原生弹窗生效；随后触发弹窗动作并重新 Snapshot 验证页面变化",
         }
 
 

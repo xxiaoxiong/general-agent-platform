@@ -1,4 +1,4 @@
-﻿"""Browser Agent Tools：稳定 Action ID、HITL 拦截、上传/下载、批量限制。"""
+"""Browser Agent Tools：稳定 Action ID、HITL 拦截、上传/下载、批量限制。"""
 from __future__ import annotations
 
 import hashlib
@@ -42,7 +42,8 @@ async def env(monkeypatch):
     monkeypatch.setattr(BrowserUrlPolicy, "check_navigation", _no_dns)
     actions: list[dict] = []
 
-    async def _create(session_id, *, mode, url, width, height, allowed_origins=None):
+    async def _create(session_id, *, mode, url, width, height, allowed_origins=None,
+                      persistent=False):
         return {"id": session_id, "url": url, "title": "示例页面", "tab_id": "tab_1"}
 
     async def _get(session_id):
@@ -73,6 +74,16 @@ async def env(monkeypatch):
                 {"title": "Agent Swarm 官方", "url": "https://example.com/agent-swarm",
                  "host": "example.com"},
             ],
+        }
+
+    async def _console_entries(session_id, *, tab_id: str = "", limit: int = 100):
+        return {
+            "session_id": session_id, "tab_id": tab_id or "tab_1",
+            "total": 1, "error_count": 1,
+            "entries": [{
+                "seq": 1, "tab_id": "tab_1", "kind": "pageerror", "level": "error",
+                "text": "Uncaught SyntaxError: Unexpected token '<'", "at": 0,
+            }],
         }
 
     async def _action(session_id, payload):
@@ -124,6 +135,7 @@ async def env(monkeypatch):
     monkeypatch.setattr(browser_client, "delete_session", _delete)
     monkeypatch.setattr(browser_client, "snapshot", _snapshot)
     monkeypatch.setattr(browser_client, "search_results", _search_results)
+    monkeypatch.setattr(browser_client, "console_entries", _console_entries)
 
     async def _web_search(params):
         from app.services.tools.result import ToolResult
@@ -193,6 +205,19 @@ async def test_browser_search_builds_server_side_search_url(env, monkeypatch):
     assert "https://example.com/agent-swarm" in result.text
     empty = await browser_tools.browser_search(ctx, {"query": "  "})
     assert empty.status == STATUS_FAILED
+
+
+@pytest.mark.asyncio
+async def test_browser_console_surfaces_page_errors(env):
+    """点击无反应时必须能读控制台错误（L1-03：script.js 语法错误）。"""
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "tools_console")
+    ctx = await _ctx(user.id)
+    await browser_tools.browser_open(ctx, {"url": "https://example.com", "_tool_call_id": "c1"})
+    result = await browser_tools.browser_console(ctx, {"_tool_call_id": "c2"})
+    assert result.status == STATUS_SUCCEEDED
+    assert "SyntaxError" in result.text
+    assert '"error_count": 1' in result.text
 
 
 @pytest.mark.asyncio
@@ -377,6 +402,250 @@ def test_browser_ledger_payload_keeps_search_results_when_compact():
     assert payload["search_results"][0]["url"] == "https://example.com/0"
 
 
+def test_compact_snapshot_keeps_layout_metrics():
+    """Snapshot 必须保留视口与布局尺寸，供响应式/横向溢出验收。"""
+    from app.services.browser.session_service import _compact_snapshot
+
+    result = _compact_snapshot({
+        "session_id": "s1", "tab_id": "tab_1", "snapshot_id": "snap_1",
+        "url": "http://example/", "title": "示例", "elements": [], "element_count": 0,
+        "text_excerpt": "", "truncated": False,
+        "content_kind": "untrusted_web_content",
+        "viewport": {"width": 390, "height": 844, "dpr": 1.5},
+        "layout": {"scroll_width": 390, "client_width": 390,
+                   "scroll_height": 2000, "client_height": 844,
+                   "horizontal_overflow": False},
+    })
+    assert result["viewport"]["width"] == 390
+    assert result["viewport"]["dpr"] == 1.5
+    assert result["layout"]["horizontal_overflow"] is False
+
+
+def test_continuation_message_inherits_browser_requirement():
+    """“继续完成刚才的任务”必须继承原任务的内置浏览器验收要求。"""
+    from app.services.agent_runtime.service.stream import _CONTINUE_ONLY
+
+    assert _CONTINUE_ONLY.fullmatch("继续完成刚才的任务")
+    assert _CONTINUE_ONLY.fullmatch("继续")
+    assert not _CONTINUE_ONLY.fullmatch("继续实现一个登录页面并验证")
+
+
+def test_preview_session_must_be_app_page():
+    """目录列表/空白标题不能算作真实应用验收页面。"""
+    from app.services.agent_runtime.completion import _preview_session_usable
+
+    assert _preview_session_usable("ready", "多步骤表单", "http://x.preview.internal:8081/")
+    assert not _preview_session_usable(
+        "ready", "Directory listing for /", "http://x.preview.internal:8081/")
+    assert not _preview_session_usable("ready", "Index of /app", "http://x/")
+    assert not _preview_session_usable("failed", "多步骤表单", "http://x/")
+    assert not _preview_session_usable("ready", "", "http://x/")
+
+
+def test_browser_console_records_errors_and_bounds():
+    """Manager 控制台日志：记录 console/pageerror，错误计数与上限裁剪。"""
+    from types import SimpleNamespace
+
+    from app.browser_service.manager import BrowserManager
+
+    manager = BrowserManager()
+    session = SimpleNamespace(
+        closed=False, id="br-console", active_tab_id="tab_1",
+        console_log=[], console_seq=0, network_log=[], network_seq=0,
+    )
+    manager._record_console(
+        session, "tab_1",
+        SimpleNamespace(
+            text="Uncaught SyntaxError: Unexpected token '<'", type="error",
+            location=SimpleNamespace(url="http://x/app.js", line_number=10,
+                                     column_number=2),
+        ),
+    )
+    manager._record_console(session, "tab_1", ValueError("boom"), error=True)
+    manager._record_console(
+        session, "tab_2", SimpleNamespace(text="hello", type="log"),
+    )
+    manager._record_network(
+        session, "tab_1",
+        SimpleNamespace(url="http://api/expenses", method="GET",
+                        failure=lambda: "net::ERR_BLOCKED_BY_CLIENT"),
+    )
+    data = manager.console(session)
+    assert data["total"] == 3 and data["error_count"] == 2
+    assert "SyntaxError" in data["entries"][0]["text"]
+    assert data["entries"][0]["location"]["url"] == "http://x/app.js"
+    assert data["failed_request_count"] == 1
+    assert data["failed_requests"][0]["url"] == "http://api/expenses"
+    only_tab = manager.console(session, tab_id="tab_2")
+    assert only_tab["total"] == 1 and only_tab["entries"][0]["text"] == "hello"
+    for index in range(400):
+        manager._record_console(
+            session, "tab_1", SimpleNamespace(text=f"m{index}", type="log"),
+        )
+    assert len(session.console_log) == 300
+
+
+def test_click_risk_only_submit_buttons_inside_form():
+    """非表单内的 <button>（el.type 默认 submit）不能按提交按钮强制确认。"""
+    from app.browser_service.manager import _click_risk_reasons
+
+    assert _click_risk_reasons(
+        {"tag": "button", "type": "submit", "has_form": False}
+    ) == []
+    assert _click_risk_reasons(
+        {"tag": "button", "type": "submit", "has_form": True}
+    ) == ["目标为表单提交按钮", "按钮可能提交表单"]
+    assert _click_risk_reasons(
+        {"tag": "button", "type": "button", "has_form": True}
+    ) == []
+
+
+def test_browser_dialog_auto_accepted_and_recorded():
+    """原生 confirm/alert 必须被自动接受并记录，否则页面删除/确认逻辑不执行。"""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.browser_service.manager import BrowserManager
+
+    manager = BrowserManager()
+    session = SimpleNamespace(
+        closed=False, id="br-dialog", active_tab_id="tab_1",
+        console_log=[], console_seq=0, network_log=[], network_seq=0,
+        dialog_log=[], dialog_seq=0, dialog_responses=[],
+    )
+    accepted: list[str] = []
+
+    class _Dialog:
+        type = "confirm"
+        message = "确定要删除这条记录吗？"
+
+        async def accept(self) -> None:
+            accepted.append(self.message)
+
+    asyncio.run(manager._handle_dialog(session, "tab_1", _Dialog()))
+    assert accepted == ["确定要删除这条记录吗？"]
+    data = manager.console(session)
+    assert data["dialog_count"] == 1
+    assert data["dialogs"][0]["type"] == "confirm"
+    assert data["dialogs"][0]["accepted"] is True
+
+
+def test_browser_dialog_prompt_response_and_dismiss():
+    """预置 prompt 文本/取消必须只作用于下一次弹窗，并记录实际响应。"""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.browser_service.manager import BrowserManager
+
+    manager = BrowserManager()
+    session = SimpleNamespace(
+        closed=False, id="br-dialog-2", active_tab_id="tab_1",
+        console_log=[], console_seq=0, network_log=[], network_seq=0,
+        dialog_log=[], dialog_seq=0, dialog_responses=[],
+    )
+    accepted: list[str] = []
+    dismissed: list[str] = []
+
+    class _Dialog:
+        def __init__(self, kind: str, message: str) -> None:
+            self.type = kind
+            self.message = message
+
+        async def accept(self, text: str = "") -> None:
+            accepted.append(text)
+
+        async def dismiss(self) -> None:
+            dismissed.append(self.message)
+
+    queued = manager.queue_dialog_response(
+        session, action="accept", prompt_text="买牛奶和面包",
+    )
+    assert queued["queued"] == 1
+    asyncio.run(manager._handle_dialog(
+        session, "tab_1", _Dialog("prompt", "编辑待办"),
+    ))
+    assert accepted == ["买牛奶和面包"]
+    assert session.dialog_responses == []
+
+    manager.queue_dialog_response(session, action="dismiss")
+    asyncio.run(manager._handle_dialog(
+        session, "tab_1", _Dialog("confirm", "确定删除？"),
+    ))
+    assert dismissed == ["确定删除？"]
+    data = manager.console(session)
+    assert data["dialogs"][0]["prompt_text"] == "买牛奶和面包"
+    assert data["dialogs"][1]["accepted"] is False
+
+
+def test_browser_verification_requires_preview_and_action():
+    """仅有 HTTP 200 / 代码检查 / 无页面变化的点击不能算浏览器验收通过。"""
+    from app.services.agent_runtime.completion import (
+        _browser_state_changed, _browser_verification_gap,
+    )
+
+    assert _browser_verification_gap(True, True, True) == ""
+    assert "没有可用的项目预览会话" in _browser_verification_gap(False, True, True)
+    assert "没有成功的页面操作" in _browser_verification_gap(True, False, True)
+    assert "没有任何可观察变化" in _browser_verification_gap(True, True, False)
+    assert "没有任何可见文本" in _browser_verification_gap(True, True, True, blank_final=True)
+    assert _browser_state_changed(["第 1 步", "第 1 步"]) is False
+    assert _browser_state_changed(["第 1 步", "第 2 步"]) is True
+    assert _browser_state_changed(["第 1 步", "第 2 步", ""]) is False
+    assert _browser_state_changed(["第 1 步", "第 2 步", "第 2 步"]) is True
+    assert _browser_state_changed([]) is False
+
+
+def test_browser_tool_limit_only_for_pure_browser_tasks():
+    """项目会话的浏览器验收不受 40 次浏览器工具上限约束。"""
+    from app.services.agent_runtime.service.stream import _browser_tool_limit_applies
+
+    assert _browser_tool_limit_applies({"_browser_required": True}) is True
+    assert _browser_tool_limit_applies(
+        {"_browser_required": True, "_project_id": 3}) is False
+    assert _browser_tool_limit_applies({"_project_id": 3}) is False
+
+
+def test_browser_project_session_keeps_sandbox_files(monkeypatch):
+    """项目会话要求内置浏览器验收时，文件工具仍必须落到 Sandbox /workspace。
+
+    L1-03 实录：退回 StateBackend 后 write_file 报 “Updated file”，但沙箱目录
+    为空，http.server 只能返回 Directory listing，文件工具与命令工具分叉。
+    """
+    from types import SimpleNamespace
+
+    from app.core.config import settings
+    from app.services.agent_runtime.factory import uses_sandbox_files
+
+    monkeypatch.setattr(settings, "SANDBOX_ENABLED", True)
+    project_ctx = SimpleNamespace(
+        project_id=35, agent_config={"_browser_required": True},
+    )
+    assert uses_sandbox_files(project_ctx) is True
+    plain_ctx = SimpleNamespace(project_id=None, agent_config={"_browser_required": True})
+    assert uses_sandbox_files(plain_ctx) is False
+    monkeypatch.setattr(settings, "SANDBOX_ENABLED", False)
+    assert uses_sandbox_files(project_ctx) is False
+
+
+def test_work_plan_task_is_not_capped_by_browser_budget():
+    """带 WorkPlan 的工程任务不能被纯浏览器 240 秒总时限截断。"""
+    from app.services.agent_runtime.service.stream import _browser_budget_applies
+
+    config = {"_browser_required": True}
+    work_plan = {"work_plan": {"plan": {"steps": [
+        {"id": "impl", "executor_profile": "coding"},
+        {"id": "verify", "executor_profile": "browser_automation"},
+    ]}}}
+    assert _browser_budget_applies(config, work_plan, False) is False
+    assert _browser_budget_applies(config, {}, False) is True
+    assert _browser_budget_applies({**config, "_project_id": 3}, {}, False) is False
+    assert _browser_budget_applies(config, work_plan, True) is False
+    assert _browser_budget_applies(
+        {"_browser_required": True, "_deliverable": {"format": "zip"}}, work_plan, False,
+    ) is False
+    assert _browser_budget_applies({}, work_plan, False) is False
+
+
 def test_browser_budget_hint_only_near_deadline(monkeypatch):
     from types import SimpleNamespace
 
@@ -413,3 +682,146 @@ def test_browser_tool_budget_limits_document_task_research(monkeypatch):
     assert "已达上限" in blocked
     # 非浏览器工具不受该限制
     assert browser_tool_budget_error(ctx, "web_search") == ""
+
+
+async def _preview_fixture(db, user, *, name: str = "预览项目"):
+    """构造真实 Preview Grant（Sandbox 就绪 + 服务运行中）。"""
+    from app.models.sandbox import (
+        PreviewGrant, Project, SandboxInstance, Workspace, WorkspaceService,
+    )
+    from app.services.sandbox.common import new_id, new_token, sha256_text
+
+    project = Project(name=name, owner_id=user.id)
+    db.add(project)
+    await db.flush()
+    workspace = Workspace(
+        project_id=project.id, owner_user_id=user.id,
+        volume_id=f"vol-{uuid.uuid4().hex}", status="ready",
+    )
+    db.add(workspace)
+    await db.flush()
+    sandbox = SandboxInstance(
+        workspace_id=workspace.id, generation=1, observed_state="ready",
+        container_name=f"sbx-{uuid.uuid4().hex[:10]}",
+    )
+    db.add(sandbox)
+    await db.flush()
+    service = WorkspaceService(
+        workspace_id=workspace.id, sandbox_id=sandbox.id, name="web",
+        command="python -m http.server 3000", port=3000,
+        desired_state="running", observed_state="running",
+    )
+    db.add(service)
+    await db.flush()
+    token = new_token(24).lower()
+    grant = PreviewGrant(
+        id=new_id(), workspace_id=workspace.id, sandbox_id=sandbox.id,
+        service_id=service.id, port=3000, token_hash=sha256_text(token),
+        created_by_user_id=user.id,
+    )
+    db.add(grant)
+    await db.commit()
+    return project, workspace, token
+
+
+async def _cleanup_preview(db, workspace_ids: list[int], project_ids: list[int]) -> None:
+    from sqlalchemy import delete
+
+    from app.models.sandbox import (
+        PreviewGrant, Project, SandboxInstance, Workspace, WorkspaceService,
+    )
+
+    if workspace_ids:
+        await db.execute(delete(PreviewGrant).where(
+            PreviewGrant.workspace_id.in_(workspace_ids)))
+        await db.execute(delete(WorkspaceService).where(
+            WorkspaceService.workspace_id.in_(workspace_ids)))
+        await db.execute(delete(SandboxInstance).where(
+            SandboxInstance.workspace_id.in_(workspace_ids)))
+        await db.execute(delete(Workspace).where(Workspace.id.in_(workspace_ids)))
+    if project_ids:
+        await db.execute(delete(Project).where(Project.id.in_(project_ids)))
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_open_preview_url_uses_preview_mode_and_internal_target(env, monkeypatch):
+    """项目预览地址必须切到 preview 会话并翻译为 *.preview.internal。"""
+    monkeypatch.setattr(settings, "SANDBOX_ENABLED", True)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "tools_preview")
+        project, _workspace, token = await _preview_fixture(db, user)
+    created: dict = {}
+
+    async def _create(session_id, *, mode, url, width, height, allowed_origins=None,
+                      persistent=False):
+        created.update({"mode": mode, "url": url})
+        return {"id": session_id, "url": url, "title": "预览页面", "tab_id": "tab_1"}
+
+    monkeypatch.setattr(browser_client, "create_session", _create)
+    ctx = await _ctx(user.id, run_id=f"run-{uuid.uuid4().hex[:10]}")
+    ctx.project_id = project.id
+    result = await browser_tools.browser_open(ctx, {
+        "url": f"http://{token}.localhost:8081/todos?filter=open",
+        "_tool_call_id": "c1",
+    })
+    assert result.status == STATUS_SUCCEEDED, result.text
+    assert created["mode"] == "preview"
+    assert created["url"] == f"http://{token}.preview.internal:8081/todos?filter=open"
+    async with AsyncSessionLocal() as db:
+        await _cleanup_preview(db, [_workspace.id], [project.id])
+
+
+@pytest.mark.asyncio
+async def test_preview_viewport_change_resizes_existing_session(env, monkeypatch):
+    """复用 preview 会话时 viewport 参数必须真实调整视口（移动端验收）。"""
+    monkeypatch.setattr(settings, "SANDBOX_ENABLED", True)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "tools_preview_viewport")
+        project, _workspace, token = await _preview_fixture(db, user)
+    resized: dict = {}
+
+    async def _resize(session_id, *, width, height):
+        resized.update({"id": session_id, "width": width, "height": height})
+        return {"id": session_id, "viewport": {"width": width, "height": height}}
+
+    monkeypatch.setattr(browser_client, "resize_session", _resize)
+    ctx = await _ctx(user.id, run_id=f"run-{uuid.uuid4().hex[:10]}")
+    ctx.project_id = project.id
+    url = f"http://{token}.localhost:8081/"
+    first = await browser_tools.browser_open(ctx, {"url": url, "_tool_call_id": "c1"})
+    assert first.status == STATUS_SUCCEEDED, first.text
+    second = await browser_tools.browser_open(ctx, {
+        "url": url, "viewport_width": 390, "viewport_height": 844,
+        "_tool_call_id": "c2",
+    })
+    assert second.status == STATUS_SUCCEEDED, second.text
+    assert resized["width"] == 390
+    assert resized["height"] == 844
+    async with AsyncSessionLocal() as db:
+        await _cleanup_preview(db, [_workspace.id], [project.id])
+
+
+@pytest.mark.asyncio
+async def test_preview_url_from_other_project_is_rejected(env, monkeypatch):
+    """Grant 不属于当前 Run 的项目时必须拒绝（防止跨项目预览）。"""
+    monkeypatch.setattr(settings, "SANDBOX_ENABLED", True)
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "tools_preview_acl")
+        own_project, _workspace, _token = await _preview_fixture(db, user, name="自己的项目")
+        _other_project, _other_workspace, other_token = await _preview_fixture(
+            db, user, name="其他项目",
+        )
+    ctx = await _ctx(user.id, run_id=f"run-{uuid.uuid4().hex[:10]}")
+    ctx.project_id = own_project.id
+    result = await browser_tools.browser_open(ctx, {
+        "url": f"http://{other_token}.localhost:8081/",
+        "_tool_call_id": "c1",
+    })
+    assert result.status == STATUS_FAILED
+    assert "不属于当前项目" in result.text
+    async with AsyncSessionLocal() as db:
+        await _cleanup_preview(
+            db, [_workspace.id, _other_workspace.id],
+            [own_project.id, _other_project.id],
+        )

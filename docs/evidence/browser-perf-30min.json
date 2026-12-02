@@ -1,0 +1,405 @@
+{
+  "environment": {
+    "frame_quality": 80,
+    "frame_interval_ms": 30.0,
+    "configured_scale": 1.5,
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    }
+  },
+  "targets": {
+    "click_p50_ms": 80,
+    "click_p95_ms": 150,
+    "scroll_fps": 25,
+    "frame_age_p95_ms": 150
+  },
+  "actual": {
+    "device_pixel_ratio": 1.5,
+    "inner_width": 1280,
+    "inner_height": 800,
+    "visual_viewport_scale": 1,
+    "frame_pixels": [
+      1920,
+      1200
+    ],
+    "frame_bytes": 59695,
+    "capture_timestamp_epoch": 1796176663.687212,
+    "rss_kb_start": 38188
+  },
+  "click_rounds": [
+    {
+      "samples": 20,
+      "failures": 0,
+      "p50_ms": 40.0,
+      "p95_ms": 41.7,
+      "p99_ms": 42.0,
+      "max_ms": 42.0
+    }
+  ],
+  "scroll": {
+    "seconds": 1800.0,
+    "frames": 57246,
+    "fps": 31.8,
+    "gap_p50_ms": 31.0,
+    "gap_p95_ms": 34.0,
+    "max_gap_ms": 51.3,
+    "frame_age_p50_ms": 10.6,
+    "frame_age_p95_ms": 37.1,
+    "frame_age_samples": 87,
+    "server_frames_sent": 57267,
+    "server_frames_dropped": 0,
+    "probe_rss_kb_end": 54512,
+    "container_memory_bytes_end": 383401984,
+    "memory_samples": [
+      {
+        "t_s": 0.0,
+        "rss_kb": 38224,
+        "container_memory_bytes": 275304448,
+        "frames_total": 21,
+        "frames_sent": 21,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 59947
+      },
+      {
+        "t_s": 60.0,
+        "rss_kb": 38756,
+        "container_memory_bytes": 329789440,
+        "frames_total": 1904,
+        "frames_sent": 1904,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 123131
+      },
+      {
+        "t_s": 120.0,
+        "rss_kb": 39204,
+        "container_memory_bytes": 350044160,
+        "frames_total": 3829,
+        "frames_sent": 3829,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 123096
+      },
+      {
+        "t_s": 180.1,
+        "rss_kb": 39632,
+        "container_memory_bytes": 360022016,
+        "frames_total": 5760,
+        "frames_sent": 5760,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124194
+      },
+      {
+        "t_s": 240.1,
+        "rss_kb": 40068,
+        "container_memory_bytes": 368107520,
+        "frames_total": 7697,
+        "frames_sent": 7697,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 122925
+      },
+      {
+        "t_s": 300.1,
+        "rss_kb": 40500,
+        "container_memory_bytes": 366919680,
+        "frames_total": 9632,
+        "frames_sent": 9632,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 121851
+      },
+      {
+        "t_s": 360.1,
+        "rss_kb": 40924,
+        "container_memory_bytes": 369700864,
+        "frames_total": 11555,
+        "frames_sent": 11555,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 123840
+      },
+      {
+        "t_s": 420.2,
+        "rss_kb": 41312,
+        "container_memory_bytes": 370327552,
+        "frames_total": 13460,
+        "frames_sent": 13460,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 125408
+      },
+      {
+        "t_s": 480.2,
+        "rss_kb": 41752,
+        "container_memory_bytes": 370515968,
+        "frames_total": 15361,
+        "frames_sent": 15361,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 122908
+      },
+      {
+        "t_s": 540.2,
+        "rss_kb": 42172,
+        "container_memory_bytes": 371924992,
+        "frames_total": 17257,
+        "frames_sent": 17257,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124195
+      },
+      {
+        "t_s": 600.2,
+        "rss_kb": 42592,
+        "container_memory_bytes": 374071296,
+        "frames_total": 19144,
+        "frames_sent": 19144,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124395
+      },
+      {
+        "t_s": 660.2,
+        "rss_kb": 43008,
+        "container_memory_bytes": 370946048,
+        "frames_total": 21029,
+        "frames_sent": 21029,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124332
+      },
+      {
+        "t_s": 720.3,
+        "rss_kb": 43420,
+        "container_memory_bytes": 373833728,
+        "frames_total": 22921,
+        "frames_sent": 22921,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124095
+      },
+      {
+        "t_s": 780.3,
+        "rss_kb": 43904,
+        "container_memory_bytes": 370610176,
+        "frames_total": 24827,
+        "frames_sent": 24827,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 122844
+      },
+      {
+        "t_s": 840.3,
+        "rss_kb": 44340,
+        "container_memory_bytes": 374009856,
+        "frames_total": 26731,
+        "frames_sent": 26731,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 123840
+      },
+      {
+        "t_s": 900.3,
+        "rss_kb": 44776,
+        "container_memory_bytes": 374317056,
+        "frames_total": 28620,
+        "frames_sent": 28620,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124203
+      },
+      {
+        "t_s": 960.4,
+        "rss_kb": 45204,
+        "container_memory_bytes": 374423552,
+        "frames_total": 30521,
+        "frames_sent": 30521,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124177
+      },
+      {
+        "t_s": 1020.4,
+        "rss_kb": 45644,
+        "container_memory_bytes": 374968320,
+        "frames_total": 32437,
+        "frames_sent": 32437,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": true,
+        "latest_frame_bytes": 124214
+      },
+      {
+        "t_s": 1080.4,
+        "rss_kb": 46076,
+        "container_memory_bytes": 375459840,
+        "frames_total": 34359,
+        "frames_sent": 34359,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 123790
+      },
+      {
+        "t_s": 1140.4,
+        "rss_kb": 46508,
+        "container_memory_bytes": 376512512,
+        "frames_total": 36281,
+        "frames_sent": 36281,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 122754
+      },
+      {
+        "t_s": 1200.5,
+        "rss_kb": 46948,
+        "container_memory_bytes": 376696832,
+        "frames_total": 38200,
+        "frames_sent": 38200,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 123920
+      },
+      {
+        "t_s": 1260.5,
+        "rss_kb": 47384,
+        "container_memory_bytes": 376324096,
+        "frames_total": 40123,
+        "frames_sent": 40123,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124163
+      },
+      {
+        "t_s": 1320.5,
+        "rss_kb": 47844,
+        "container_memory_bytes": 377524224,
+        "frames_total": 42052,
+        "frames_sent": 42052,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 122925
+      },
+      {
+        "t_s": 1380.5,
+        "rss_kb": 48280,
+        "container_memory_bytes": 373276672,
+        "frames_total": 43980,
+        "frames_sent": 43980,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 123920
+      },
+      {
+        "t_s": 1440.6,
+        "rss_kb": 48720,
+        "container_memory_bytes": 379490304,
+        "frames_total": 45901,
+        "frames_sent": 45901,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124291
+      },
+      {
+        "t_s": 1500.6,
+        "rss_kb": 49160,
+        "container_memory_bytes": 379404288,
+        "frames_total": 47799,
+        "frames_sent": 47799,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 122929
+      },
+      {
+        "t_s": 1560.6,
+        "rss_kb": 49944,
+        "container_memory_bytes": 378957824,
+        "frames_total": 49697,
+        "frames_sent": 49697,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124482
+      },
+      {
+        "t_s": 1620.6,
+        "rss_kb": 50424,
+        "container_memory_bytes": 383746048,
+        "frames_total": 51593,
+        "frames_sent": 51594,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124214
+      },
+      {
+        "t_s": 1680.6,
+        "rss_kb": 50860,
+        "container_memory_bytes": 383582208,
+        "frames_total": 53493,
+        "frames_sent": 53493,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124311
+      },
+      {
+        "t_s": 1740.7,
+        "rss_kb": 51308,
+        "container_memory_bytes": 380911616,
+        "frames_total": 55393,
+        "frames_sent": 55393,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 124291
+      },
+      {
+        "t_s": 1800.0,
+        "rss_kb": 51748,
+        "container_memory_bytes": 385052672,
+        "frames_total": 57267,
+        "frames_sent": 57267,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 122573
+      }
+    ]
+  },
+  "verdict": {
+    "click_p95_ok": true,
+    "click_p50_ok": true,
+    "scroll_fps_ok": true,
+    "frame_age_p95_ok": true
+  },
+  "screenshot_bytes": 143662
+}

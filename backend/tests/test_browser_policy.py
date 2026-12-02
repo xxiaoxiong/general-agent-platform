@@ -8,7 +8,7 @@ import pytest
 from app.services.browser.policy import (
     BrowserPolicyError, BrowserUrlPolicy, check_preview_url, is_dangerous_action_text,
     browser_required,
-    looks_like_browser_task,
+    looks_like_browser_task, preview_token,
 )
 
 
@@ -196,3 +196,43 @@ def test_browser_required_positive(text):
 ])
 def test_browser_required_negative(text):
     assert not browser_required(text)
+
+
+def test_preview_token_recognizes_platform_preview_urls():
+    """browser_open 的通用 URL 策略预检必须能识别平台项目预览地址。"""
+    token = "4jcd9vqpr24syj6eegmoix2xwhi8okp6"
+    assert preview_token(f"http://{token}.localhost:8081/todos") == token
+    assert preview_token(f"http://{token}.preview.internal:8081/") == token
+    assert preview_token(f"http://localhost:8081/p/{token}/index.html") == token
+    assert preview_token("https://example.com/page") == ""
+    assert preview_token("http://short.localhost:8081/") == ""
+
+
+def test_preview_navigate_uses_preview_policy_not_agent_policy():
+    """preview 会话的 navigate 必须走 Preview 白名单，不能被 Agent 内网策略拒绝。"""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.browser_service.manager import BrowserManager, BrowserPolicyBlocked
+
+    manager = BrowserManager.__new__(BrowserManager)
+    manager.navigation_timeout = 5
+    calls: list[tuple[str, str]] = []
+    manager._check_agent_static = lambda url: calls.append(("agent", url))
+    manager._allowed_url = lambda url: url.startswith("http://tok.preview.internal:8081")
+
+    class _Page:
+        async def goto(self, url, **_kwargs):
+            calls.append(("goto", url))
+
+    tab = SimpleNamespace(page=_Page(), invalidate=lambda: None)
+    preview = SimpleNamespace(mode="preview")
+    asyncio.run(manager._do_navigate(preview, tab, "http://tok.preview.internal:8081/"))
+    assert calls == [("goto", "http://tok.preview.internal:8081/")]
+
+    with pytest.raises(BrowserPolicyBlocked):
+        asyncio.run(manager._do_navigate(preview, tab, "https://example.com/"))
+    agent = SimpleNamespace(mode="agent")
+    calls.clear()
+    asyncio.run(manager._do_navigate(agent, tab, "https://example.com/"))
+    assert calls[0] == ("agent", "https://example.com/")

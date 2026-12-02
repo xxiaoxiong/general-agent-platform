@@ -8,10 +8,10 @@ import { confirmDestructive } from '@/lib/confirmation'
 export function pct(v: any) { return v == null ? '-' : `${(v * 100).toFixed(1)}%` }
 export function pctNum(v: any) { return v == null ? 0 : Math.round(v * 100) }
 export const complexityText: Record<string, string> = {
-  L1: 'L1 简单', L2: 'L2 中等', L3: 'L3 复杂', L4: 'L4 困难',
+  L1: 'L1 简单', L2: 'L2 中等', L3: 'L3 复杂', L4: 'L4 困难', L5: 'L5 长程工程',
 }
 export function complexityTagType(c: string) {
-  return (({ L1: 'success', L2: 'info', L3: 'warning', L4: 'danger' } as any)[c] || 'info')
+  return (({ L1: 'success', L2: 'info', L3: 'warning', L4: 'danger', L5: 'danger' } as any)[c] || 'info')
 }
 export const taskTypeText: Record<string, string> = {
   direct_qa: '直接问答', multi_step_reasoning: '多步推理', tool_use: '工具使用',

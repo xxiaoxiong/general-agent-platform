@@ -1,0 +1,123 @@
+{
+  "environment": {
+    "frame_quality": 80,
+    "frame_interval_ms": 30.0,
+    "configured_scale": 1.5,
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    }
+  },
+  "targets": {
+    "click_p50_ms": 80,
+    "click_p95_ms": 150,
+    "scroll_fps": 25,
+    "frame_age_p95_ms": 150
+  },
+  "actual": {
+    "device_pixel_ratio": 1.5,
+    "inner_width": 1280,
+    "inner_height": 800,
+    "visual_viewport_scale": 1,
+    "frame_pixels": [
+      1920,
+      1200
+    ],
+    "frame_bytes": 80575,
+    "capture_timestamp_epoch": 1796182121.787039,
+    "rss_kb_start": 38624
+  },
+  "click_rounds": [
+    {
+      "samples": 3,
+      "failures": 0,
+      "p50_ms": 39.6,
+      "p95_ms": 41.3,
+      "p99_ms": 41.3,
+      "max_ms": 41.3
+    }
+  ],
+  "input_reliability": {
+    "text": "中文输入测试abc123",
+    "text_ok": true,
+    "key_count": 1,
+    "last_key": "Enter",
+    "key_ok": true,
+    "drag_down": 1,
+    "drag_up": 1,
+    "drag_moves": 6,
+    "drag_ok": true,
+    "drag_offset": [
+      160,
+      35
+    ],
+    "drag_coord_ok": true,
+    "click_offset": [
+      640,
+      150
+    ],
+    "click_coord_ok": true
+  },
+  "resize": {
+    "to_1024x700_ms": 41.8,
+    "back_1280x800_ms": 39.9,
+    "ok": true
+  },
+  "scroll": {
+    "seconds": 5.0,
+    "frames": 157,
+    "fps": 31.2,
+    "gap_p50_ms": 31.2,
+    "gap_p95_ms": 34.2,
+    "max_gap_ms": 50.5,
+    "frame_age_p50_ms": 8.7,
+    "frame_age_p95_ms": 24.1,
+    "frame_age_samples": 36,
+    "server_frames_sent": 166,
+    "server_frames_dropped": 0,
+    "probe_rss_kb_end": 38728,
+    "container_memory_bytes_end": 426057728,
+    "memory_samples": [
+      {
+        "t_s": 0.0,
+        "rss_kb": 38668,
+        "container_memory_bytes": 360742912,
+        "frames_total": 9,
+        "frames_sent": 9,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 83432
+      },
+      {
+        "t_s": 5.0,
+        "rss_kb": 38724,
+        "container_memory_bytes": 426057728,
+        "frames_total": 166,
+        "frames_sent": 166,
+        "frames_dropped": 0,
+        "clients": 1,
+        "pending_frame": false,
+        "latest_frame_bytes": 120082
+      }
+    ]
+  },
+  "reconnect": {
+    "first_frame_ms": 0.8,
+    "first_fresh_frame_ms": 53.7,
+    "ok": true
+  },
+  "verdict": {
+    "click_p95_ok": true,
+    "click_p50_ok": true,
+    "scroll_fps_ok": true,
+    "frame_age_p95_ok": true,
+    "input_text_ok": true,
+    "input_key_ok": true,
+    "input_drag_ok": true,
+    "input_coord_ok": true,
+    "resize_ok": true,
+    "reconnect_ok": true
+  },
+  "screenshot_bytes": 139416
+}

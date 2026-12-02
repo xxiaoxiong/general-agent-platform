@@ -1,4 +1,4 @@
-﻿"""Agent / User 浏览器控制租约（Fencing / 接管 / 交还 / 过期）。"""
+"""Agent / User 浏览器控制租约（Fencing / 接管 / 交还 / 过期）。"""
 from __future__ import annotations
 
 import uuid
@@ -38,7 +38,8 @@ async def session_row(monkeypatch):
 
     monkeypatch.setattr(BrowserUrlPolicy, "check_navigation", _no_dns)
 
-    async def _create(session_id, *, mode, url, width, height, allowed_origins=None):
+    async def _create(session_id, *, mode, url, width, height, allowed_origins=None,
+                      persistent=False):
         return {"id": session_id, "url": url, "title": "", "tab_id": "tab_1"}
 
     async def _get(session_id):

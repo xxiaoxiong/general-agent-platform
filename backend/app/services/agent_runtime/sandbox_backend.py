@@ -40,6 +40,14 @@ def _virtual(path: str) -> str:
             f"路径 `{raw}` 是用户电脑上的路径，Sandbox 无法访问。"
             "请改写到项目工作区（如 `/workspace/报告.md`）。"
         )
+    if raw.startswith("/workspace/workspace/"):
+        # 常见错误：把“工作目录”再次拼进绝对路径，实际会写到
+        # /workspace/workspace/...，命令工具与静态服务看不到，表现为“写成功但
+        # 页面/文件不存在”（L1-03、L2-01 实录）。直接拒绝并给出修正路径。
+        fixed = "/workspace/" + raw[len("/workspace/workspace/"):]
+        raise ValueError(
+            f"路径 `{raw}` 重复包含 /workspace 前缀；请使用 `{fixed}`。"
+        )
     if raw.startswith("/workspace"):
         return raw
     return "/workspace" + ("" if raw.startswith("/") else "/") + raw

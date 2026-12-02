@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
@@ -63,7 +64,7 @@ TOOLS: List[Dict[str, Any]] = [
         ),
         "parameters": {
             "command": {"type": "string", "description": "要执行的 shell 命令"},
-            "working_directory": {"type": "string", "description": "工作目录（默认 /workspace）", "default": "/workspace"},
+            "working_directory": {"type": "string", "description": "命令执行目录（默认 /workspace；不是应用根目录，命令内路径需写 /workspace/... 绝对路径）", "default": "/workspace"},
             "timeout_seconds": {"type": "integer", "description": "命令最长运行秒数（默认 600）", "default": 600},
             "wait_seconds": {"type": "integer", "description": "同步等待秒数，超时后转为异步返回（默认 30）", "default": 30},
         },
@@ -108,12 +109,17 @@ TOOLS: List[Dict[str, Any]] = [
             "在 Sandbox 中启动长期运行的服务（如 Vite / FastAPI）。返回服务初始状态；"
             "健康检查通过后变为 healthy。端口在同一项目内必须唯一。"
             "启动后可用 get_preview_url 获取浏览器预览地址。"
+            "command 会按原样在 Sandbox 内执行：其中的路径必须是 /workspace 下的绝对路径，"
+            "且不要重复拼接 /workspace（例如静态服务用 "
+            "`python3 -m http.server 8080 --directory /workspace/我的应用`）。"
+            "working_directory 只是命令执行目录（默认 /workspace），不是应用根目录；"
+            "除非命令依赖相对路径，否则保持默认 /workspace。"
         ),
         "parameters": {
             "name": {"type": "string", "description": "服务名（项目内唯一，如 frontend）"},
             "command": {"type": "string", "description": "服务启动命令（如 npm run dev -- --host 0.0.0.0）"},
             "port": {"type": "integer", "description": "服务监听端口（如 5173）"},
-            "working_directory": {"type": "string", "description": "工作目录（默认 /workspace）", "default": "/workspace"},
+            "working_directory": {"type": "string", "description": "命令执行目录（默认 /workspace；不是应用根目录，命令内路径需写 /workspace/... 绝对路径）", "default": "/workspace"},
             "health_check_path": {"type": "string", "description": "HTTP 健康检查路径（默认 /）", "default": "/"},
             "health_check_timeout": {"type": "integer", "description": "健康检查超时秒数（默认 60）", "default": 60},
             "auto_restart": {"type": "boolean", "description": "崩溃后自动重启（默认 true）", "default": True},
@@ -410,9 +416,17 @@ async def _operation_ctx(operation_id: str, ctx: Any) -> SandboxRef:
         return SandboxRef(sandbox.id, sandbox.generation, sandbox.workspace_id, 0)
 
 
-async def _service_by_name(workspace_id: int, name: str) -> WorkspaceService:
-    async with AsyncSessionLocal() as db:
-        service = (await db.execute(
+async def _service_by_name(
+    workspace_id: int, name: str, db: Optional[AsyncSession] = None,
+) -> WorkspaceService:
+    """按名称读取服务；传入 db 时在该 Session 内加载。
+
+    跨 Session 返回 ORM 实例后再 ``refresh``/``commit`` 会报
+    “not persistent within this Session”（真实 L1-01 Run 实录），
+    写操作与状态刷新必须与查询共用同一个 Session。
+    """
+    async def _load(session: AsyncSession) -> WorkspaceService:
+        service = (await session.execute(
             select(WorkspaceService).where(
                 WorkspaceService.workspace_id == workspace_id,
                 WorkspaceService.name == name,
@@ -421,6 +435,11 @@ async def _service_by_name(workspace_id: int, name: str) -> WorkspaceService:
         if service is None:
             raise SandboxError(f"服务 '{name}' 不存在", code="sandbox_service_missing")
         return service
+
+    if db is not None:
+        return await _load(db)
+    async with AsyncSessionLocal() as own:
+        return await _load(own)
 
 
 async def _resolve(ctx: Any, min_role: str = "operator") -> SandboxRef:
@@ -521,16 +540,22 @@ async def handle_start_service(ctx: Any, params: dict) -> ToolResult:
         user = (await db.execute(
             select(User).where(User.id == ctx.scope.user_id)
         )).scalar_one()
-        service = await service_manager.create_service(
-            db, workspace, sandbox, user,
-            name=name, command=command, port=port,
-            working_directory=str(params.get("working_directory") or "/workspace"),
-            health_check_type="http",
-            health_check_path=str(params.get("health_check_path") or "/"),
-            health_check_timeout=int(params.get("health_check_timeout") or 60),
-            auto_restart=bool(params.get("auto_restart", True)),
-            auto_start_on_sandbox_start=bool(params.get("auto_start_on_sandbox_start", True)),
-        )
+        try:
+            service = await service_manager.create_service(
+                db, workspace, sandbox, user,
+                name=name, command=command, port=port,
+                working_directory=str(params.get("working_directory") or "/workspace"),
+                health_check_type="http",
+                health_check_path=str(params.get("health_check_path") or "/"),
+                health_check_timeout=int(params.get("health_check_timeout") or 60),
+                auto_restart=bool(params.get("auto_restart", True)),
+                auto_start_on_sandbox_start=bool(params.get("auto_start_on_sandbox_start", True)),
+            )
+        except SandboxError as exc:
+            # 业务拒绝（如“服务已在运行”）是确定性失败，不能记为 unknown：
+            # unknown 会被步骤验收当作未核对的外部副作用，导致整轮任务失败。
+            await db.rollback()
+            return ToolResult.failed(str(exc), retryable=True)
         await db.commit()
         payload = service_manager.service_to_dict(service)
     return ToolResult.succeeded(
@@ -567,7 +592,6 @@ async def handle_list_services(ctx: Any, params: dict) -> ToolResult:
 async def handle_get_service_status(ctx: Any, params: dict) -> ToolResult:
     ref = await _resolve(ctx, "viewer")
     name = str(params.get("name") or "")
-    service = await _service_by_name(ref.workspace_id, name)
     async with AsyncSessionLocal() as db:
         workspace = (await db.execute(
             select(Workspace).where(Workspace.id == ref.workspace_id)
@@ -575,8 +599,12 @@ async def handle_get_service_status(ctx: Any, params: dict) -> ToolResult:
         sandbox = (await db.execute(
             select(SandboxInstance).where(SandboxInstance.id == ref.sandbox_id)
         )).scalar_one()
+        # 服务实例必须与该 Session 绑定，否则 refresh/commit 会报
+        # “not persistent within this Session”（真实 L1-01 Run 实录）。
+        service = await _service_by_name(ref.workspace_id, name, db)
         await service_manager.sync_service_states(db, workspace, sandbox)
         await db.refresh(service)
+        state = service_manager.service_to_dict(service)
         await db.commit()
     detail = ""
     try:
@@ -588,10 +616,11 @@ async def handle_get_service_status(ctx: Any, params: dict) -> ToolResult:
     except SandboxError:
         detail = ""
     text = (
-        f"服务 {service.name}: {service.observed_state}\n"
-        f"desired={service.desired_state}，端口 {service.port}，PID {service.process_id or '-'}，"
-        f"最近启动 {service.last_started_at}，最近退出 {service.last_exited_at or '-'}，"
-        f"退出码 {service.exit_code if service.exit_code is not None else '-'}"
+        f"服务 {state['name']}: {state['observed_state']}\n"
+        f"desired={state['desired_state']}，端口 {state['port']}，"
+        f"PID {state.get('process_id') or '-'}，"
+        f"最近启动 {state.get('last_started_at')}，最近退出 {state.get('last_exited_at') or '-'}，"
+        f"退出码 {state.get('exit_code') if state.get('exit_code') is not None else '-'}"
     )
     if detail:
         text += f"\n提示：{detail}"
@@ -620,7 +649,7 @@ async def handle_stop_service(ctx: Any, params: dict) -> ToolResult:
         workspace = (await db.execute(
             select(Workspace).where(Workspace.id == ref.workspace_id)
         )).scalar_one()
-        service = await _service_by_name(ref.workspace_id, name)
+        service = await _service_by_name(ref.workspace_id, name, db)
         user = (await db.execute(
             select(User).where(User.id == ctx.scope.user_id)
         )).scalar_one()
@@ -667,7 +696,7 @@ async def handle_restart_service(ctx: Any, params: dict) -> ToolResult:
         workspace = (await db.execute(
             select(Workspace).where(Workspace.id == ref.workspace_id)
         )).scalar_one()
-        service = await _service_by_name(ref.workspace_id, name)
+        service = await _service_by_name(ref.workspace_id, name, db)
         user = (await db.execute(
             select(User).where(User.id == ctx.scope.user_id)
         )).scalar_one()
@@ -688,7 +717,7 @@ async def handle_get_preview_url(ctx: Any, params: dict) -> ToolResult:
         workspace = (await db.execute(
             select(Workspace).where(Workspace.id == ref.workspace_id)
         )).scalar_one()
-        service = await _service_by_name(ref.workspace_id, name)
+        service = await _service_by_name(ref.workspace_id, name, db)
         user = (await db.execute(
             select(User).where(User.id == ctx.scope.user_id)
         )).scalar_one()
@@ -706,7 +735,9 @@ async def handle_get_preview_url(ctx: Any, params: dict) -> ToolResult:
         f"预览地址（服务 {name}，端口 {grant.port}，有效期至 {grant.expires_at}）：\n"
         f"{url['url']}\n"
         f"备用地址（子域不可用时）：{url['fallback_url']}\n"
-        "该地址已绑定当前 Sandbox Generation 与端口，可过期/撤销；请在右侧 Preview 区域查看页面。",
+        "该地址已绑定当前 Sandbox Generation 与端口，可过期/撤销；请在右侧 Preview 区域查看页面。\n"
+        "如需用内置浏览器自行验收，直接 browser_open 上述地址即可（服务端会转换为"
+        "本项目的 preview 会话，只允许访问本项目预览，不会放开任意内网）。",
         metadata={"preview": {k: url[k] for k in ("id", "url", "fallback_url", "expires_at")
                               if k in url}},
     )

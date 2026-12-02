@@ -89,7 +89,13 @@ _GENERATE = re.compile(
     r"|(?:按照|根据|用|套用).{0,22}(?:规范|模板|profile).{0,15}(?:生成|制作|起草|编写|撰写|写|输出)"
     r"|\b(?:generate|write|draft|create|export)\b.{0,35}\b(?:document|word|docx)\b"
 )
-_ANALYZE = re.compile(r"阅读|解读|解释|摘要|总结|概括|分析|提取|对比|怎么看|说了什么|summari[sz]e|analy[sz]e|explain|read")
+_ANALYZE = re.compile(
+    r"阅读|解读|解释|摘要|总结|概括|分析|提取|对比|怎么看|说了什么"
+    # 英文动词必须有词边界：README.md / thread / already 等文件名或单词里的
+    # 子串不能触发“分析文档”（L1-01 真实任务实录）
+    r"|\b(?:summari[sz]e|analy[sz]e|explain|read)\b",
+    re.I,
+)
 _FILE_REFERENCE = re.compile(r"附件|文件|文档|这份|这篇|word|docx|pdf|attachment|file|document")
 _PREVIOUS_DOCUMENT = re.compile(r"(?:上次|上一版|刚才|刚生成|已有).{0,12}(?:文档|报告|总结|word|版)")
 _HOW_TO = re.compile(r"^(?:请问[，,\s]*)?(?:如何|怎么|怎样|为何|为什么|how (?:do|can|to))")

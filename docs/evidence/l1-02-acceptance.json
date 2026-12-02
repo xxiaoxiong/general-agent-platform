@@ -1,0 +1,69 @@
+{
+  "project_id": 33,
+  "service": "dashboard",
+  "preview_url": "http://pjvun3d52rvw0jb5bo4u_6cqwgmrqpun.localhost:8081/",
+  "open": {
+    "session_id": "br8a0041b9840342bca9b4c9c1d38a25",
+    "mode": "preview",
+    "url": "http://pjvun3d52rvw0jb5bo4u_6cqwgmrqpun.preview.internal:8081/",
+    "title": "响应式数据仪表盘"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "响应式数据仪表盘",
+      "text": "响应式数据仪表盘\n开始日期\n结束日期\n重置\n趋势折线图 分类柱状图\n总访问量\n49,190\n↑ 0.0%\n订单数\n30\n↑ 0.0%\n转化率\n0.06%\n↑ -1.6%"
+    },
+    {
+      "step": "switch_chart",
+      "text": "响应式数据仪表盘\n开始日期\n结束日期\n重置\n趋势折线图 分类柱状图\n总访问量\n49,190\n↑ 0.0%\n订单数\n30\n↑ 0.0%\n转化率\n0.06%\n↑ -1.6%",
+      "line_sha256": "85ef93affd9cae97b8146fab300ea5bd16031e050f09f267021e81bfd105a0f2",
+      "bar_sha256": "20d6ecd775548af7d62db516a4f04aa132bb901a80226d22f9f270d5409fb0bc"
+    },
+    {
+      "step": "date_filter",
+      "text": "响应式数据仪表盘\n开始日期\n结束日期\n重置\n趋势折线图 分类柱状图\n总访问量\n6,560\n↑ 0.0%\n订单数\n5\n↑ 0.0%\n转化率\n0.08%\n↑ 5.0%"
+    },
+    {
+      "step": "empty_state",
+      "text": "响应式数据仪表盘\n开始日期\n结束日期\n重置\n趋势折线图 分类柱状图\n暂无数据\n总访问量\n0\n↑ 0.0%\n订单数\n0\n↑ 0.0%\n转化率\n0%\n↑ 0.0%"
+    },
+    {
+      "step": "reset",
+      "text": "响应式数据仪表盘\n开始日期\n结束日期\n重置\n趋势折线图 分类柱状图\n总访问量\n49,190\n↑ 0.0%\n订单数\n30\n↑ 0.0%\n转化率\n0.06%\n↑ -1.6%"
+    },
+    {
+      "step": "mobile_390",
+      "text": "响应式数据仪表盘\n开始日期\n结束日期\n重置\n趋势折线图 分类柱状图\n总访问量\n49,190\n↑ 0.0%\n订单数\n30\n↑ 0.0%\n转化率\n0.06%\n↑ -1.6%",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 1.5
+      },
+      "layout": {
+        "scroll_width": 390,
+        "client_width": 390,
+        "scroll_height": 844,
+        "client_height": 844,
+        "horizontal_overflow": false
+      },
+      "mobile_open": {
+        "mode": "preview",
+        "title": "响应式数据仪表盘"
+      }
+    }
+  ],
+  "console": {
+    "session_id": "br8a0041b9840342bca9b4c9c1d38a25",
+    "tab_id": "tab_1",
+    "total": 0,
+    "error_count": 0,
+    "entries": [],
+    "failed_request_count": 0,
+    "failed_requests": [],
+    "dialog_count": 0,
+    "dialogs": []
+  },
+  "result": "passed",
+  "finished_at": 1796176285.5406513
+}

@@ -1,4 +1,4 @@
-﻿"""Browser Session 生命周期、ACL、配额、恢复与会话持久化。"""
+"""Browser Session 生命周期、ACL、配额、恢复与会话持久化。"""
 from __future__ import annotations
 
 import uuid
@@ -42,7 +42,7 @@ async def env(monkeypatch):
     created: list[dict] = []
 
     async def _create(session_id: str, *, mode: str, url: str, width: int, height: int,
-                      allowed_origins=None):
+                      allowed_origins=None, persistent=False):
         created.append({"id": session_id, "mode": mode, "url": url})
         return {"id": session_id, "url": url, "title": "示例页面", "tab_id": "tab_1"}
 
@@ -209,4 +209,23 @@ async def test_list_sessions_filters_by_conversation(env):
             select(BrowserSession).where(BrowserSession.user_id == user.id)
         )).scalars().all()
         assert len(rows) == 2
+
+
+def test_agent_bound_preview_session_is_not_idle_reaped():
+    """Agent 绑定的 preview 会话在 Run 结束后保留，不能按无观看端 120s 回收。"""
+    from types import SimpleNamespace
+
+    from app.browser_service.manager import BrowserManager
+
+    manager = BrowserManager.__new__(BrowserManager)
+    manager.session_ttl = 1800
+    manager.idle_timeout = 120
+    now = 1000.0
+    session = SimpleNamespace(
+        mode="preview", persistent=True, created_at=now - 600,
+        clients=set(), last_active=now - 600,
+    )
+    assert manager._should_reap(session, now) is False
+    session.persistent = False
+    assert manager._should_reap(session, now) is True
 

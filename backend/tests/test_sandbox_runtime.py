@@ -834,6 +834,107 @@ async def test_stopped_service_can_restart_with_updated_command(monkeypatch):
     assert calls == ["npm run dev", "npm run dev -- --host 0.0.0.0"]
 
 
+async def test_same_command_start_service_is_idempotent(monkeypatch):
+    """同名同命令重复 start_service 应幂等返回，不重复拉起进程。"""
+    from app.services.sandbox import agent_client
+
+    user = await _user("u-svc-idem")
+    _project, workspace, _sandbox = await _ready_for_session(user)
+    calls: list[str] = []
+
+    async def _start(_sandbox_id, config):
+        calls.append(config["command"])
+        return {"observed_state": "starting", "process_id": "222"}
+
+    monkeypatch.setattr(agent_client, "start_service", _start)
+    async with AsyncSessionLocal() as s:
+        workspace_row = await s.get(Workspace, workspace.id)
+        sandbox_row = await runtime.active_sandbox(s, workspace.id)
+        first = await service_manager.create_service(
+            s, workspace_row, sandbox_row, user,
+            name="multistep-form", command="python3 -m http.server 8080", port=8080,
+        )
+        await s.commit()
+        again = await service_manager.create_service(
+            s, workspace_row, sandbox_row, user,
+            name="multistep-form", command="python3 -m http.server 8080", port=8080,
+        )
+        await s.commit()
+    assert again.id == first.id
+    assert calls == ["python3 -m http.server 8080"]
+
+
+async def test_start_service_name_and_port_collision_does_not_crash(monkeypatch):
+    """同名与同端口分别命中不同记录时，必须给出明确业务错误而不是 MultipleResultsFound。"""
+    from app.services.sandbox import agent_client
+
+    user = await _user("u-svc-collision")
+    _project, workspace, _sandbox = await _ready_for_session(user)
+
+    async def _start(_sandbox_id, _config):
+        return {"observed_state": "starting", "process_id": "111"}
+
+    monkeypatch.setattr(agent_client, "start_service", _start)
+    async with AsyncSessionLocal() as s:
+        workspace_row = await s.get(Workspace, workspace.id)
+        sandbox_row = await runtime.active_sandbox(s, workspace.id)
+        await service_manager.create_service(
+            s, workspace_row, sandbox_row, user,
+            name="alpha", command="python -m http.server 3001", port=3001,
+        )
+        await service_manager.create_service(
+            s, workspace_row, sandbox_row, user,
+            name="beta", command="python -m http.server 3002", port=3002,
+        )
+        await s.commit()
+        # 名称命中 alpha、端口命中 beta：不能直接改端口
+        with pytest.raises(service_manager.SandboxQuotaError) as exc:
+            await service_manager.create_service(
+                s, workspace_row, sandbox_row, user,
+                name="alpha", command="python -m http.server 3002", port=3002,
+            )
+        assert "不能直接改端口" in str(exc.value)
+        # 新名称命中已有端口：明确提示端口占用
+        with pytest.raises(service_manager.SandboxQuotaError) as exc:
+            await service_manager.create_service(
+                s, workspace_row, sandbox_row, user,
+                name="gamma", command="python -m http.server 3002", port=3002,
+            )
+        assert "已被服务 'beta' 占用" in str(exc.value)
+
+
+async def test_stopped_port_holder_can_be_renamed_and_restarted(monkeypatch):
+    """停止的服务占着端口时，允许用新名称复用该记录重新启动。"""
+    from app.services.sandbox import agent_client
+
+    user = await _user("u-svc-rename")
+    _project, workspace, _sandbox = await _ready_for_session(user)
+
+    async def _start(_sandbox_id, _config):
+        return {"observed_state": "starting", "process_id": "111"}
+
+    monkeypatch.setattr(agent_client, "start_service", _start)
+    async with AsyncSessionLocal() as s:
+        workspace_row = await s.get(Workspace, workspace.id)
+        sandbox_row = await runtime.active_sandbox(s, workspace.id)
+        service = await service_manager.create_service(
+            s, workspace_row, sandbox_row, user,
+            name="alpha", command="python -m http.server 3001", port=3001,
+        )
+        await s.commit()
+        service.desired_state = "stopped"
+        service.observed_state = "stopped"
+        await s.commit()
+        restarted = await service_manager.create_service(
+            s, workspace_row, sandbox_row, user,
+            name="gamma", command="python -m http.server 3001", port=3001,
+        )
+        await s.commit()
+    assert restarted.id == service.id
+    assert restarted.name == "gamma"
+    assert restarted.desired_state == "running"
+
+
 async def test_stop_all_services_marks_stopped_and_cleans_orphans(monkeypatch):
     """停止全部服务：数据库状态收口，并调用 Agent 清理脱离进程组的残留进程。"""
     from app.services.sandbox import agent_client
@@ -991,3 +1092,25 @@ async def test_cleanup_orphan_networks_and_subnet_allocation(monkeypatch):
     assert engine.removed == ["gap-net-2-g1", "gap-net-5-g1"]
     assert engine.disconnected == [("gap-net-2-g1", "runner-1")]
     assert await executor._allocate_subnet() == "10.210.1.0/24"
+
+
+async def test_service_lookup_is_bound_to_caller_session():
+    """get_service_status 曾在另一 Session 加载 ORM 实例后 refresh，报
+    “not persistent within this Session”（真实 L1-01 Run 实录）。"""
+    from app.services.agent_runtime.context import RuntimeContext  # noqa: F401 依赖顺序
+    from app.services.tools import sandbox_tools
+
+    user = await _user("u-svc-session")
+    _project, workspace, sandbox = await _ready_for_session(user)
+    async with AsyncSessionLocal() as s:
+        s.add(WorkspaceService(
+            workspace_id=workspace.id, sandbox_id=sandbox.id, name="web",
+            command="python3 -m http.server 3000", working_directory="/workspace",
+            port=3000, desired_state="running", observed_state="healthy",
+        ))
+        await s.commit()
+    async with AsyncSessionLocal() as s:
+        service = await sandbox_tools._service_by_name(workspace.id, "web", s)
+        await s.refresh(service)  # 必须与查询同一 Session，不能再抛 detached 错误
+        assert service.name == "web"
+        assert service.port == 3000

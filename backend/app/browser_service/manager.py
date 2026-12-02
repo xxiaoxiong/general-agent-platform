@@ -103,6 +103,23 @@ _SAFE_KEYS = re.compile(
     r"ArrowRight|PageUp|PageDown|Home|End|Insert|Shift|Control|Alt|Meta))$"
 )
 
+
+def _click_risk_reasons(info: dict) -> list[str]:
+    """点击风险：只有真实位于表单内才按“表单提交按钮”处理。
+
+    HTML 规范中 `<button>` 未显式声明 type 时 `el.type` 默认返回 "submit"，
+    即使它不在任何 form 内（表格行里的“编辑/删除”）。只看 type 会把普通
+    按钮全部误判为提交按钮并强制人工确认（L2-01 编辑按钮实录）。
+    """
+    reasons: list[str] = []
+    in_form = bool(info.get("has_form"))
+    if in_form and str(info.get("type") or "") in ("submit", "image"):
+        reasons.append("目标为表单提交按钮")
+    if in_form and str(info.get("tag") or "") == "button" and \
+            str(info.get("type") or "").lower() not in ("button",):
+        reasons.append("按钮可能提交表单")
+    return reasons
+
 # ── 服务端自有的 Snapshot / 风险判断脚本（模型不能提交 JS）──────────────────
 
 _SNAPSHOT_JS = r"""
@@ -110,11 +127,26 @@ _SNAPSHOT_JS = r"""
   const maxElements = Math.max(1, Math.min(500, args.maxElements || 120));
   const maxText = Math.max(0, Math.min(20000, args.maxText || 2000));
   const out = {title: document.title || '', url: location.href, elements: [], text: '', truncated: false};
+  const doc = document.documentElement;
+  out.viewport = {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    dpr: window.devicePixelRatio || 1,
+  };
+  out.layout = {
+    scroll_width: doc ? doc.scrollWidth : 0,
+    client_width: doc ? doc.clientWidth : 0,
+    scroll_height: doc ? doc.scrollHeight : 0,
+    client_height: doc ? doc.clientHeight : 0,
+    horizontal_overflow: !!(doc && doc.scrollWidth > doc.clientWidth + 1),
+  };
   const selector = [
     'a[href]', 'button', 'input:not([type="hidden"])', 'select', 'textarea',
     'summary', '[role="button"]', '[role="link"]', '[role="textbox"]',
     '[role="checkbox"]', '[role="combobox"]', '[role="menuitem"]',
-    '[contenteditable="true"]', '[tabindex]:not([tabindex="-1"])'
+    '[contenteditable="true"]', '[tabindex]:not([tabindex="-1"])',
+    // 静态站点常用 span/div + 内联 onclick 实现可点击项（L1-01 待办文本）
+    '[onclick]'
   ].join(',');
   const visible = (el) => {
     const rect = el.getBoundingClientRect();
@@ -161,6 +193,10 @@ _SNAPSHOT_JS = r"""
       if (placeholder) return placeholder;
       const name = (el.getAttribute('name') || '').trim();
       if (name) return name;
+      if (type === 'file') {
+        const accept = (el.getAttribute('accept') || '').trim();
+        if (accept) return 'file(' + accept + ')';
+      }
     }
     const alt = (el.getAttribute('alt') || '').trim();
     if (alt) return alt;
@@ -182,19 +218,45 @@ _SNAPSHOT_JS = r"""
       if (type === 'checkbox') return 'checkbox';
       if (type === 'radio') return 'radio';
       if (type === 'range') return 'slider';
+      if (type === 'file') return 'file';
       return 'textbox';
     }
     if (el.isContentEditable) return 'textbox';
+    // 非语义元素上的内联 onclick 视为可点击按钮（span/div 待办项等）
+    if (typeof el.onclick === 'function' || el.hasAttribute('onclick')) return 'button';
+    // 通过 addEventListener 绑定的可点击文本（cursor:pointer）也视为按钮
+    try {
+      if (textOf(el) && window.getComputedStyle(el).cursor === 'pointer') return 'button';
+    } catch (e) { /* 计算样式失败时退回标签名 */ }
     return tag;
   };
   document.querySelectorAll('[data-gap-ref]').forEach((el) => el.removeAttribute('data-gap-ref'));
   let index = 0;
   const seen = new Set();
-  for (const el of document.querySelectorAll(selector)) {
+  const candidates = Array.from(document.querySelectorAll(selector));
+  // 补充：addEventListener 绑定的可点击文本节点（无 onclick 属性、无 role），
+  // 常见于 span/div 待办项、卡片、列表行；只收录文本 ≤200 且不含交互子元素的叶子节点。
+  for (const el of document.querySelectorAll('span,div,li,td,p')) {
+    if (!(el instanceof HTMLElement)) continue;
+    try {
+      if (window.getComputedStyle(el).cursor !== 'pointer') continue;
+    } catch (e) { continue; }
+    if (!visible(el)) continue;
+    const text = textOf(el);
+    if (!text || text.length > 200) continue;
+    if (el.querySelector(selector)) continue;
+    candidates.push(el);
+  }
+  for (const el of candidates) {
     if (!(el instanceof HTMLElement)) continue;
     if (seen.has(el)) continue;
     seen.add(el);
-    if (!visible(el)) continue;
+    // 文件输入框常被样式隐藏（display:none）并由“选择文件”按钮代理，
+    // 但 set_input_files 仍可写入；必须让 Agent 在 Snapshot 中看到它。
+    const isFileInput = el.tagName.toLowerCase() === 'input' &&
+      (el.type || '').toLowerCase() === 'file';
+    const shown = visible(el);
+    if (!shown && !isFileInput) continue;
     const role = roleOf(el);
     if (!role || role === 'none' || role === 'presentation') continue;
     if (index >= maxElements) { out.truncated = true; break; }
@@ -206,9 +268,16 @@ _SNAPSHOT_JS = r"""
     const item = {
       element_id: ref, role: role, name: nameOf(el).slice(0, 300),
       placeholder: ((el.getAttribute('placeholder') || '') + '').slice(0, 200),
-      input_type: inputType, enabled: !el.disabled, visible: true,
+      input_type: inputType, enabled: !el.disabled, visible: shown,
       checked: null, filled: null, options: [], frame: 'main'
     };
+    try {
+      const rect = el.getBoundingClientRect();
+      item.rect = {
+        x: Math.round(rect.left), y: Math.round(rect.top),
+        width: Math.round(rect.width), height: Math.round(rect.height),
+      };
+    } catch (e) { /* 布局不可用时省略坐标 */ }
     if (inputType === 'checkbox' || inputType === 'radio') item.checked = !!el.checked;
     if (inputType && inputType !== 'password') item.filled = !!(el.value || '').length;
     if (tag === 'select') {
@@ -364,11 +433,24 @@ class BrowserSession:
     tab_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     control_owner: str = "none"
     lease_version: int = 0
+    # Agent 绑定的 preview 会话：Run 结束后仍保留供用户查看/接管，不能按
+    # “无观看客户端”短空闲回收（只有显式 TTL 才回收）。
+    persistent: bool = False
     download_dir: str = ""
     upload_dir: str = ""
     downloads: list[dict] = field(default_factory=list)
     download_seq: int = 0
     tab_seq: int = 0
+    # 浏览器控制台/页面异常/失败请求（有界）：供 Agent 诊断“点击无反应/脚本未生效”
+    console_log: list[dict] = field(default_factory=list)
+    console_seq: int = 0
+    network_log: list[dict] = field(default_factory=list)
+    network_seq: int = 0
+    # 原生 dialog（alert/confirm/prompt）：默认自动接受并记录，供业务流核对
+    dialog_log: list[dict] = field(default_factory=list)
+    dialog_seq: int = 0
+    # 预置的 dialog 响应（accept/dismiss + prompt 文本）；为空时自动接受
+    dialog_responses: list[dict] = field(default_factory=list)
     # 兼容旧字段名（外部代码/测试可能读取）
     @property
     def page(self) -> Any:
@@ -502,6 +584,7 @@ class BrowserManager:
     async def create_session(
         self, session_id: str, url: str, *, width: int, height: int,
         mode: str = "preview", allowed_origins: Optional[list[str]] = None,
+        persistent: bool = False,
     ) -> BrowserSession:
         started = time.monotonic()
         if not self.token:
@@ -533,7 +616,11 @@ class BrowserManager:
                 proxy = {"server": f"http://127.0.0.1:{self._egress.port}"}
             context = await self._browser.new_context(
                 viewport={"width": width, "height": height},
-                device_scale_factor=1,
+                # 实测：context 的 device_scale_factor 会覆盖进程级
+                # --force-device-scale-factor。此处必须与投屏倍率一致，否则页面仍按
+                # CSS 像素渲染（DPR=1），CDP 只是把 1280x800 放大成 1920x1200，
+                # 高分屏文字发虚（§3.8.4 禁止伪造高分辨率）。
+                device_scale_factor=self.device_scale_factor,
                 accept_downloads=True,
                 ignore_https_errors=(mode == "preview"),
                 proxy=proxy,
@@ -546,6 +633,7 @@ class BrowserManager:
                 id=session_id, mode=mode, url=url,
                 viewport={"width": width, "height": height},
                 context=context, tabs={}, active_tab_id="",
+                persistent=bool(persistent),
             )
             session.download_dir = os.path.join(self.download_root, session_id)
             session.upload_dir = os.path.join(self.upload_root, session_id)
@@ -593,6 +681,13 @@ class BrowserManager:
                     response = None
                 if mode == "preview" and response is not None and response.status >= 400:
                     await self.close_session(session_id)
+                    if response.status == 404:
+                        raise BrowserNavigationError(
+                            "预览上游返回 HTTP 404：服务已启动，但文档根目录下没有该页面。"
+                            "请检查 start_service 的命令与 --directory 是否指向应用目录"
+                            "（如 /workspace/我的应用，不要重复拼接 /workspace），"
+                            "必要时 get_service_logs 后 stop_service 再以正确命令启动"
+                        )
                     raise BrowserNavigationError(
                         f"预览上游返回 HTTP {response.status}，请确认服务已启动"
                     )
@@ -683,11 +778,173 @@ class BrowserManager:
             page.on("crash", lambda: self._schedule_error(session, "页面渲染进程崩溃"))
             page.on("close", lambda: self._schedule_page_close(session, tab_id))
             page.on("download", lambda download: self._schedule_download(session, download))
+            # 控制台与未捕获异常：动作返回 succeeded 但页面无变化时，Agent 可据此
+            # 定位脚本语法错误/运行时异常，而不是反复猜测（L1-03 实录）。
+            page.on("console", lambda msg: self._record_console(session, tab_id, msg))
+            page.on("pageerror", lambda exc: self._record_console(
+                session, tab_id, exc, error=True))
+            page.on("requestfailed", lambda request: self._record_network(
+                session, tab_id, request))
+            # 原生 dialog：Playwright 默认 dismiss 会让页面 confirm() 返回 false，
+            # 应用里的“确认删除/确认提交”永远不执行（L2-01 实录）。这里自动
+            # 接受并记录内容；危险动作的真实防护由点击前的高风险策略承担。
+            page.on("dialog", lambda dialog: asyncio.create_task(
+                self._handle_dialog(session, tab_id, dialog)))
             if not session.active_tab_id:
                 session.active_tab_id = tab_id
             if activate:
                 await self._switch_to(session, tab_id)
             return tab
+
+    def _record_console(self, session: BrowserSession, tab_id: str, event: Any, *,
+                        error: bool = False) -> None:
+        """记录控制台消息与未捕获页面异常（有界，最多 300 条）。"""
+        if session.closed:
+            return
+        try:
+            if error:
+                text = str(event)
+                level = "error"
+                kind = "pageerror"
+            else:
+                text = str(getattr(event, "text", "") or "")
+                level = str(getattr(event, "type", "log") or "log")
+                kind = "console"
+        except Exception:  # noqa: BLE001 事件对象已失效
+            return
+        if not text:
+            return
+        session.console_seq += 1
+        location = {}
+        raw_location = getattr(event, "location", None)
+        if raw_location is not None:
+            try:
+                location = {
+                    "url": str(getattr(raw_location, "url", "") or "")[:500],
+                    "line": int(getattr(raw_location, "line_number", 0) or 0),
+                    "column": int(getattr(raw_location, "column_number", 0) or 0),
+                }
+            except Exception:  # noqa: BLE001
+                location = {}
+        session.console_log.append({
+            "seq": session.console_seq,
+            "tab_id": tab_id,
+            "kind": kind,
+            "level": level,
+            "text": text[:4000],
+            "location": location,
+            "at": time.time(),
+        })
+        if len(session.console_log) > 300:
+            del session.console_log[:-300]
+
+    def _record_network(self, session: BrowserSession, tab_id: str, request: Any) -> None:
+        """记录失败的网络请求（URL/方法/失败原因），供 Agent 定位请求地址错误。"""
+        if session.closed:
+            return
+        try:
+            failure = getattr(request, "failure", None)
+            reason = ""
+            if callable(failure):
+                error = failure()
+                reason = str(error or "")
+            url = str(getattr(request, "url", "") or "")
+            method = str(getattr(request, "method", "") or "")
+        except Exception:  # noqa: BLE001 请求对象已失效
+            return
+        if not url:
+            return
+        session.network_seq += 1
+        session.network_log.append({
+            "seq": session.network_seq,
+            "tab_id": tab_id,
+            "method": method,
+            "url": url[:1000],
+            "failure": reason[:500],
+            "at": time.time(),
+        })
+        if len(session.network_log) > 300:
+            del session.network_log[:-300]
+
+    async def _handle_dialog(self, session: BrowserSession, tab_id: str,
+                             dialog: Any) -> None:
+        """按预置响应处理原生 dialog，缺省自动接受并记录（有界 50 条）。"""
+        if session.closed:
+            return
+        try:
+            kind = str(getattr(dialog, "type", "") or "")
+            message = str(getattr(dialog, "message", "") or "")
+            responses = getattr(session, "dialog_responses", None)
+            response = responses.pop(0) if responses else {}
+            action = str(response.get("action") or "accept")
+            prompt_text = str(response.get("prompt_text") or "")
+            accepted = action != "dismiss"
+            session.dialog_seq += 1
+            session.dialog_log.append({
+                "seq": session.dialog_seq,
+                "tab_id": tab_id,
+                "type": kind,
+                "message": message[:1000],
+                "at": time.time(),
+                "accepted": accepted,
+                "prompt_text": prompt_text[:500] if kind == "prompt" else "",
+            })
+            if len(session.dialog_log) > 50:
+                del session.dialog_log[:-50]
+            if accepted:
+                if kind == "prompt" and prompt_text:
+                    await dialog.accept(prompt_text)
+                else:
+                    await dialog.accept()
+            else:
+                await dialog.dismiss()
+        except Exception:  # noqa: BLE001 页面已关闭/对话框已处理
+            pass
+
+    def queue_dialog_response(self, session: BrowserSession, *, action: str = "accept",
+                              prompt_text: str = "") -> dict:
+        """预置下一次原生 dialog 的响应（用于 prompt 输入/取消场景）。"""
+        normalized = "dismiss" if str(action or "").lower() == "dismiss" else "accept"
+        queue = getattr(session, "dialog_responses", None)
+        if queue is None:
+            session.dialog_responses = []
+            queue = session.dialog_responses
+        if len(queue) >= 10:
+            return {"queued": len(queue), "action": normalized,
+                    "error": "dialog 响应队列已满，请先处理当前弹窗"}
+        queue.append({"action": normalized, "prompt_text": str(prompt_text or "")[:500]})
+        return {"queued": len(queue), "action": normalized,
+                "prompt_text": str(prompt_text or "")[:500]}
+
+    def console(self, session: BrowserSession, tab_id: str = "",
+                limit: int = 100) -> dict:
+        rows = [
+            item for item in session.console_log
+            if not tab_id or item.get("tab_id") == tab_id
+        ]
+        requests = [
+            item for item in session.network_log
+            if not tab_id or item.get("tab_id") == tab_id
+        ]
+        dialogs = [
+            item for item in (getattr(session, "dialog_log", None) or [])
+            if not tab_id or item.get("tab_id") == tab_id
+        ]
+        bounded = max(1, min(int(limit or 100), 300))
+        return {
+            "session_id": session.id,
+            "tab_id": tab_id or session.active_tab_id,
+            "total": len(rows),
+            "error_count": sum(
+                1 for item in rows
+                if item.get("kind") == "pageerror" or item.get("level") == "error"
+            ),
+            "entries": rows[-bounded:],
+            "failed_request_count": len(requests),
+            "failed_requests": requests[-bounded:],
+            "dialog_count": len(dialogs),
+            "dialogs": dialogs[-bounded:],
+        }
 
     async def _on_new_page(self, session: BrowserSession, page: Any) -> None:
         if session.closed:
@@ -924,6 +1181,11 @@ class BrowserManager:
                 float(message.get("deltaX") or 0), float(message.get("deltaY") or 0),
             )
 
+    async def resize(self, session: BrowserSession, width: int, height: int) -> dict:
+        """调整活动会话视口（供 Backend 的 browser_open 复用会话时切换视口）。"""
+        await self._resize(session, {"width": width, "height": height})
+        return self.session_info(session)
+
     async def _resize(self, session: BrowserSession, message: dict) -> None:
         try:
             width = max(320, min(3840, int(message.get("width") or 0)))
@@ -1059,6 +1321,8 @@ class BrowserManager:
                 "text_excerpt": str(data.get("text") or ""),
                 "truncated": bool(data.get("truncated")),
                 "content_kind": "untrusted_web_content",
+                "viewport": data.get("viewport") or {},
+                "layout": data.get("layout") or {},
             }
 
     async def search_results(self, session: BrowserSession, *, tab_id: str = "",
@@ -1156,11 +1420,7 @@ class BrowserManager:
         text = " ".join(str(info.get(key) or "") for key in ("text", "name")).strip()
         target = text[:200]
         if action == "click":
-            if str(info.get("type") or "") in ("submit", "image"):
-                reasons.append("目标为表单提交按钮")
-            if info.get("has_form") and str(info.get("tag") or "") == "button" and \
-                    str(info.get("type") or "").lower() not in ("button",):
-                reasons.append("按钮可能提交表单")
+            reasons.extend(_click_risk_reasons(info))
             if _DANGEROUS_TEXT.search(text):
                 reasons.append("目标文本包含付款/删除/发送/发布等高风险语义")
         elif action == "press":
@@ -1331,7 +1591,7 @@ class BrowserManager:
                     url=str(payload.get("value") or "") if action == "navigate" else "",
                 )
                 if action == "navigate":
-                    await self._do_navigate(tab, str(payload.get("value") or ""))
+                    await self._do_navigate(session, tab, str(payload.get("value") or ""))
                 elif action == "click":
                     await self._do_click(tab, element_id)
                 elif action == "fill":
@@ -1402,11 +1662,18 @@ class BrowserManager:
         self._record_action(result)
         return result
 
-    async def _do_navigate(self, tab: TabState, url: str) -> None:
+    async def _do_navigate(self, session: BrowserSession, tab: TabState, url: str) -> None:
         url = (url or "").strip()
         if not url:
             raise BrowserNavigationError("navigate 缺少目标 URL")
-        self._check_agent_static(url)
+        # 导航策略必须与会话模式一致：preview 会话的目标是 Preview Proxy 内部地址，
+        # 不能套用 Agent 公网静态策略（否则任何 *.preview.internal 导航都会被
+        # 判为“禁止访问内网 / 回环域名”，L1-02 移动视口复核实录）。
+        if session.mode == "preview":
+            if not self._allowed_url(url):
+                raise BrowserPolicyBlocked("Preview 会话只能访问 Preview Proxy 内部地址")
+        else:
+            self._check_agent_static(url)
         await tab.page.goto(url, wait_until="domcontentloaded",
                             timeout=int(self.navigation_timeout * 1000))
         tab.invalidate()
@@ -1694,16 +1961,27 @@ class BrowserManager:
             result.update(status="failed", error_type="upload_failed",
                           message=f"{type(exc).__name__}: {str(exc)[:300]}")
         finally:
+            # 不能立即删除：set_input_files 返回时页面的 change 事件刚触发，
+            # 异步 fetch 仍在读取 multipart body；立刻删除会让 Chromium 报
+            # net::ERR_FILE_NOT_FOUND（L2-03 实录）。延迟清理，会话关闭时
+            # upload_dir 整体回收。
             if temp_path:
-                try:
-                    os.remove(temp_path)
-                except OSError:
-                    pass
+                asyncio.create_task(self._remove_file_later(temp_path, 30.0))
         result["duration_ms"] = int((time.monotonic() - started) * 1000)
         if result.get("status") == "succeeded":
             self.metrics["uploads"] += 1
         self._record_action(result)
         return result
+
+    async def _remove_file_later(self, path: str, delay: float) -> None:
+        """延迟删除上传临时文件，避开页面异步读取 body 的窗口。"""
+        try:
+            await asyncio.sleep(max(5.0, delay))
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     # ── 帧与事件 ──────────────────────────────────────────────────────────
     def _schedule_frame(self, session: BrowserSession, tab: TabState, event: dict) -> None:
@@ -1803,6 +2081,20 @@ class BrowserManager:
         tab.url = frame.url
         tab.invalidate()
         session.url = frame.url
+        # 主框架导航后清空该 Tab 的旧控制台记录（与 DevTools 行为一致）：
+        # 否则修复脚本并重启/刷新后，browser_console 仍返回上一页的旧报错，
+        # 误导 Agent 反复修改已经修好的代码。
+        if frame.url and not frame.url.startswith("about:"):
+            session.console_log = [
+                item for item in session.console_log
+                if item.get("tab_id") != tab.tab_id
+            ]
+            session.network_log = [
+                item for item in session.network_log
+                if item.get("tab_id") != tab.tab_id
+            ]
+            # 导航后旧页面的预置弹窗响应不再适用，避免误作用到新页面
+            session.dialog_responses = []
         asyncio.create_task(self._broadcast_text(
             session, json.dumps({"type": "navigated", "url": frame.url,
                                  "tab_id": tab.tab_id}),
@@ -1972,7 +2264,7 @@ class BrowserManager:
         """
         if now - session.created_at > self.session_ttl:
             return True
-        if session.mode == "agent":
+        if session.mode == "agent" or session.persistent:
             return False
         return not session.clients and now - session.last_active > self.idle_timeout
 

@@ -1,0 +1,90 @@
+{
+  "project_id": 37,
+  "service": "multistep-form",
+  "preview_url": "http://j8vzehozyqemwaekyucybdf3kyjpby4d.localhost:8081/",
+  "open": {
+    "session_id": "br2cdd7b63aa9c4485999385c8b7d0eb",
+    "mode": "preview",
+    "url": "http://j8vzehozyqemwaekyucybdf3kyjpby4d.preview.internal:8081/",
+    "title": "多步骤表单"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "多步骤表单",
+      "text": "第 1 步：姓名\n第 2 步：地址\n第 3 步：确认\n第 1 步：姓名与邮箱\n姓名 *\n邮箱 *\n上一步\n下一步"
+    },
+    {
+      "step": "empty_submit",
+      "title": "多步骤表单",
+      "text": "第 1 步：姓名\n第 2 步：地址\n第 3 步：确认\n第 1 步：姓名与邮箱\n姓名 *\n姓名是必填项\n邮箱 *\n请输入有效的邮箱地址\n上一步\n下一步"
+    },
+    {
+      "step": "to_step_2",
+      "title": "多步骤表单",
+      "text": "第 1 步：姓名\n第 2 步：地址\n第 3 步：确认\n第 2 步：地址与手机号\n地址 *\n手机号 *\n上一步\n下一步"
+    },
+    {
+      "step": "to_step_3",
+      "title": "多步骤表单",
+      "text": "第 1 步：姓名\n第 2 步：地址\n第 3 步：确认\n第 3 步：确认摘要\n上一步\n提交"
+    },
+    {
+      "step": "back_keep_data",
+      "title": "多步骤表单",
+      "text": "第 1 步：姓名\n第 2 步：地址\n第 3 步：确认\n第 2 步：地址与手机号\n地址 *\n手机号 *\n上一步\n下一步",
+      "address_filled": true,
+      "phone_filled": true
+    },
+    {
+      "step": "submit_success",
+      "title": "多步骤表单",
+      "text": "第 1 步：姓名\n第 2 步：地址\n第 3 步：确认",
+      "ok": false
+    }
+  ],
+  "submit_result": {
+    "action_id": "click-0df0756bf8",
+    "tab_id": "tab_1",
+    "action": "click",
+    "status": "blocked",
+    "error_type": "confirmation_required",
+    "message": "该动作可能产生不可撤销的外部副作用（目标文本包含付款/删除/发送/发布等高风险语义），已阻止执行。请调用 browser_confirm_action 走人工审批后再执行",
+    "duration_ms": 5,
+    "url_before": "http://j8vzehozyqemwaekyucybdf3kyjpby4d.preview.internal:8081/",
+    "url_after": "",
+    "title_after": "",
+    "navigated": false,
+    "snapshot_valid": false,
+    "needs_snapshot": false,
+    "element_state": {},
+    "risk": {
+      "dangerous": true,
+      "reasons": [
+        "目标文本包含付款/删除/发送/发布等高风险语义"
+      ],
+      "business_impact": "目标文本包含付款/删除/发送/发布等高风险语义",
+      "target": "提交",
+      "site": "多步骤表单"
+    }
+  },
+  "console": {
+    "session_id": "br2cdd7b63aa9c4485999385c8b7d0eb",
+    "tab_id": "tab_1",
+    "total": 1,
+    "error_count": 0,
+    "entries": [
+      {
+        "seq": 1,
+        "tab_id": "tab_1",
+        "kind": "console",
+        "level": "log",
+        "text": "表单数据: {name: 张三, email: test@example.com, address: 上海市浦东新区, phone: 13800138000}",
+        "at": 1796154787.3975215
+      }
+    ]
+  },
+  "done_text": "第 1 步：姓名\n第 2 步：地址\n第 3 步：确认",
+  "result": "failed",
+  "finished_at": 1796154787.4915638
+}

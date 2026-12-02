@@ -49,9 +49,9 @@ logger = logging.getLogger(__name__)
 # 用例执行默认超时（秒）：长程任务（长文档/工程构建/深度研究）需要更长执行时间
 DEFAULT_ITEM_TIMEOUT_S = 300
 
-# 复杂任务体系常量（与前端展示口径一致）
-COMPLEXITY_LEVELS = ("L1", "L2", "L3", "L4")
-COMPLEXITY_TEXT = {"L1": "简单", "L2": "中等", "L3": "复杂", "L4": "困难"}
+# 复杂任务体系常量（与前端展示口径一致）；L5 = 自主软件工程/长程任务
+COMPLEXITY_LEVELS = ("L1", "L2", "L3", "L4", "L5")
+COMPLEXITY_TEXT = {"L1": "简单", "L2": "中等", "L3": "复杂", "L4": "困难", "L5": "长程工程"}
 TASK_TYPES = ("direct_qa", "multi_step_reasoning", "tool_use",
               "instruction_following", "multi_turn", "adversarial",
               "project_build", "long_document", "complex_math", "deep_research")

@@ -1,0 +1,77 @@
+{
+  "project_id": 38,
+  "service": "expense-app",
+  "preview_url": "http://qujz3m4dddemie-rgiji9gr80x2yp8qh.localhost:8081/",
+  "open": {
+    "session_id": "brd7eb22ca05624b2faeea89fccc1eaf",
+    "mode": "preview",
+    "url": "http://qujz3m4dddemie-rgiji9gr80x2yp8qh.preview.internal:8081/",
+    "title": "个人记账系统"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "个人记账系统",
+      "text": "💰 个人记账系统\n新增收支记录\n类型 *\n请选择\n收入\n支出\n金额 (元) *\n分类 *\n日期 *\n备注\n添加记录\n重置\n日期范围：\n至\n筛选\n全部\n分类汇总\n加载中...\n记录列表\nID\t类型\t金额\t分类\t日期\t备注\t操作"
+    }
+  ],
+  "error": "等待条件 ('200', '奖金') 超时；当前页面：💰 个人记账系统\n新增收支记录\n类型 *\n请选择\n收入\n支出\n金额 (元) *\n分类 *\n日期 *\n备注\n添加记录\n重置\n日期范围：\n至\n筛选\n全部\n分类汇总\n加载中...\n记录列表\nID\t类型\t金额\t分类\t日期\t备注\t操作",
+  "result": "failed",
+  "finished_at": 1796161084.5567818,
+  "console": {
+    "session_id": "brd7eb22ca05624b2faeea89fccc1eaf",
+    "tab_id": "tab_1",
+    "total": 4,
+    "error_count": 4,
+    "entries": [
+      {
+        "seq": 1,
+        "tab_id": "tab_1",
+        "kind": "console",
+        "level": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "location": {
+          "url": "",
+          "line": 0,
+          "column": 0
+        },
+        "at": 1796161074.3377254
+      },
+      {
+        "seq": 2,
+        "tab_id": "tab_1",
+        "kind": "pageerror",
+        "level": "error",
+        "text": "Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "location": {},
+        "at": 1796161074.3383186
+      },
+      {
+        "seq": 3,
+        "tab_id": "tab_1",
+        "kind": "console",
+        "level": "error",
+        "text": "Failed to load resource: the server responded with a status of 501 (Not Implemented)",
+        "location": {
+          "url": "",
+          "line": 0,
+          "column": 0
+        },
+        "at": 1796161076.357408
+      },
+      {
+        "seq": 4,
+        "tab_id": "tab_1",
+        "kind": "pageerror",
+        "level": "error",
+        "text": "Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "location": {},
+        "at": 1796161076.3575034
+      }
+    ],
+    "failed_request_count": 0,
+    "failed_requests": [],
+    "dialog_count": 0,
+    "dialogs": []
+  }
+}

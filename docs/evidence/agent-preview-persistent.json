@@ -1,0 +1,27 @@
+{
+  "steps": [
+    "browser_open_preview",
+    "wait_beyond_idle_timeout",
+    "close_browser_session_only"
+  ],
+  "wait_seconds": 150,
+  "project_id": 32,
+  "workspace_id": 32,
+  "service_id": 22,
+  "port": 3000,
+  "preview": {
+    "url": "http://qm4ych4fglttjbi0qwwt1zsfdpwlnmqe.localhost:8081/",
+    "fallback_url": "http://localhost:8081/p/qm4ych4fglttjbi0qwwt1zsfdpwlnmqe/"
+  },
+  "open": {
+    "mode": "preview",
+    "session_id": "br192edb54e2a644e2b6fdb7c2954803",
+    "url": "http://qm4ych4fglttjbi0qwwt1zsfdpwlnmqe.preview.internal:8081/",
+    "title": "待办事项应用"
+  },
+  "elapsed_seconds": 150.1,
+  "remote_alive": true,
+  "remote_tabs": 1,
+  "db_status": "ready",
+  "result": "passed"
+}

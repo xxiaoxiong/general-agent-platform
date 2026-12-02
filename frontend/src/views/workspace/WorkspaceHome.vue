@@ -146,7 +146,8 @@
                   <GoalCard v-else-if="block.kind === 'goal'" :goal="block.goal"
                     :run-id="m.runId" :active="Boolean(m.streaming)"
                     :editable="Boolean(m.runId) && idx === messages.length - 1 && !m.streaming" />
-                  <VerificationCard v-else-if="block.kind === 'verification'" :report="block" :run-id="m.runId" />
+                  <VerificationCard v-else-if="block.kind === 'verification'" :report="block"
+                    :run-id="m.runId" :project-id="currentConversation?.project_id ?? null" />
                   <ProjectDeliveryCard v-else-if="block.kind === 'project'"
                     :delivery="block.delivery" :progress="block.progress" :active="Boolean(m.streaming)"
                     :repairable="!!m.runId && m.runStatus === 'failed' && block.delivery?.state === 'failed'"

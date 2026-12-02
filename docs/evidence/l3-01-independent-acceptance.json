@@ -1,0 +1,80 @@
+{
+  "project_id": 44,
+  "service": "inventory-app",
+  "preview_url": "http://p3uwa-w_ygwg5i7z0exl72dv6k3ym2_o.localhost:8081/",
+  "open": {
+    "session_id": "br4c5f42ef2f664b409ae6660683c5c6",
+    "mode": "preview",
+    "url": "http://p3uwa-w_ygwg5i7z0exl72dv6k3ym2_o.preview.internal:8081/",
+    "title": "库存管理系统"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "库存管理系统",
+      "text": "库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n数量\n执行入库\n出库\n商品\n数量\n执行出库\n统计\n0\n商品总数\n0\n总库存\n0\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态"
+    },
+    {
+      "step": "create_products",
+      "text": "库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n验收商品 (SKU:ACC-001) Stock:0\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行入库\n出库\n商品\n验收商品 (SKU:ACC-001) Stock:0\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行出库\n统计\n2\n商品总数\n0\n总库存\n2\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态\n\n验收商品 - SKU:ACC-001 Stock:0 Threshold:20\n预警商品 - SKU:WARN-001 Stock:0 Threshold:5"
+    },
+    {
+      "step": "inbound_100",
+      "text": "入库成功\n库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n验收商品 (SKU:ACC-001) Stock:100\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行入库\n出库\n商品\n验收商品 (SKU:ACC-001) Stock:100\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行出库\n统计\n2\n商品总数\n100\n总库存\n1\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态\n\n验收商品 - SKU:ACC-001 Stock:100 Threshold:20\n预警商品 - SKU:WARN-001 Stock:0 Threshold:5"
+    },
+    {
+      "step": "outbound_30",
+      "text": "出库成功\n库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行入库\n出库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行出库\n✅ 出库成功\n统计\n2\n商品总数\n70\n总库存\n1\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态\n\n验收商品 - SKU:ACC-001 Stock:70 Threshold:20\n预警商品 - SKU:WARN-001 Stock:0 Threshold:5"
+    },
+    {
+      "step": "reject_insufficient",
+      "text": "出库失败: 库存不足 (当前库存: 70)\n库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行入库\n出库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行出库\n❌ 出库失败：库存不足 (当前 70)\n统计\n2\n商品总数\n70\n总库存\n1\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态\n\n验收商品 - SKU:ACC-001 Stock:70 Threshold:20\n预警商品 - SKU:WARN-001 Stock:0 Threshold:5"
+    },
+    {
+      "step": "stats_and_warning",
+      "text": "出库失败: 库存不足 (当前库存: 70)\n库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行入库\n出库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行出库\n❌ 出库失败：库存不足 (当前 70)\n统计\n2\n商品总数\n70\n总库存\n1\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态\n\n验收商品 - SKU:ACC-001 Stock:70 Threshold:20\n预警商品 - SKU:WARN-001 Stock:0 Threshold:5"
+    },
+    {
+      "step": "reload",
+      "text": "库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行入库\n出库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行出库\n统计\n2\n商品总数\n70\n总库存\n1\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态\n\n验收商品 - SKU:ACC-001 Stock:70 Threshold:20\n预警商品 - SKU:WARN-001 Stock:0 Threshold:5"
+    },
+    {
+      "step": "after_restart",
+      "text": "库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行入库\n出库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行出库\n统计\n2\n商品总数\n70\n总库存\n1\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态\n\n验收商品 - SKU:ACC-001 Stock:70 Threshold:20\n预警商品 - SKU:WARN-001 Stock:0 Threshold:5"
+    },
+    {
+      "step": "mobile_390",
+      "text": "库存管理系统\n商品管理\n名称\nSKU\n预警阈值\n创建商品\n入库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行入库\n出库\n商品\n验收商品 (SKU:ACC-001) Stock:70\n预警商品 (SKU:WARN-001) Stock:0\n数量\n执行出库\n统计\n2\n商品总数\n70\n总库存\n1\n预警数量\n商品明细\n名称\tSKU\t当前库存\t预警阈值\t状态\n\n验收商品 - SKU:ACC-001 Stock:70 Threshold:20\n预警商品 - SKU:WARN-001 Stock:0 Threshold:5",
+      "layout": {
+        "scroll_width": 390,
+        "client_width": 390,
+        "scroll_height": 1496,
+        "client_height": 844,
+        "horizontal_overflow": false
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 1.5
+      }
+    }
+  ],
+  "mobile": {
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1.5
+    },
+    "layout": {
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 1496,
+      "client_height": 844,
+      "horizontal_overflow": false
+    }
+  },
+  "reloaded_title": "库存管理系统",
+  "restart_title": "库存管理系统",
+  "result": "passed",
+  "finished_at": 1796171440.8592224
+}

@@ -129,6 +129,7 @@ async def create_session(request: Request):
         session = await manager.create_session(
             session_id, url, width=width, height=height, mode=mode,
             allowed_origins=payload.get("allowed_origins") or [],
+            persistent=bool(payload.get("persistent")),
         )
     except (BrowserDisabledError, BrowserCapacityError, BrowserNavigationError,
             BrowserPolicyBlocked) as exc:
@@ -187,6 +188,58 @@ async def sync_control(session_id: str, request: Request):
         )
     except Exception as exc:  # noqa: BLE001
         raise _http_error(exc) from exc
+
+
+@app.post("/sessions/{session_id}/viewport")
+async def resize_viewport(session_id: str, request: Request):
+    """调整会话视口：browser_open 复用会话时用于切换桌面/移动视口。"""
+    _require_http_auth(request)
+    session = manager.get(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="浏览器会话不存在或已结束")
+    payload = await _json_body(request)
+    try:
+        width = int(payload.get("width") or 0)
+        height = int(payload.get("height") or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="width / height 必须为整数") from None
+    if width <= 0 or height <= 0:
+        raise HTTPException(status_code=400, detail="width / height 必须大于 0")
+    try:
+        return await manager.resize(session, width, height)
+    except Exception as exc:  # noqa: BLE001
+        raise _http_error(exc) from exc
+
+
+@app.post("/sessions/{session_id}/console")
+async def console_entries(session_id: str, request: Request):
+    """读取控制台消息与未捕获异常（只读）：诊断“点击无反应/脚本未生效”。"""
+    _require_http_auth(request)
+    session = manager.get(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="浏览器会话不存在或已结束")
+    payload = await _json_body(request)
+    return manager.console(
+        session,
+        tab_id=str(payload.get("tab_id") or ""),
+        limit=int(payload.get("limit") or 100),
+    )
+
+
+@app.post("/sessions/{session_id}/dialog-response")
+async def queue_dialog_response(session_id: str, request: Request):
+    """预置下一次原生 dialog 的响应（prompt 输入文本 / 取消确认）。"""
+    _require_http_auth(request)
+    session = manager.get(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="浏览器会话不存在或已结束")
+    payload = await _json_body(request)
+    action = str(payload.get("action") or "accept").lower()
+    if action not in ("accept", "dismiss"):
+        raise HTTPException(status_code=400, detail="action 只能是 accept / dismiss")
+    return manager.queue_dialog_response(
+        session, action=action, prompt_text=str(payload.get("prompt_text") or ""),
+    )
 
 
 @app.post("/sessions/{session_id}/snapshot")

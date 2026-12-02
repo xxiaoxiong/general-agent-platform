@@ -68,6 +68,12 @@ def test_planner_system_prompt_keeps_three_stage_requests_separate():
     assert "不要把分析合并进研究步骤" in planner._SYSTEM
 
 
+def test_planner_system_prompt_forbids_research_for_build_from_scratch():
+    """从零开发应用是代码任务：不得规划 research 或要求外部来源（L2-02 实录）。"""
+    assert "从零开发/实现一个可运行的应用或系统" in planner._SYSTEM
+    assert "不得规划 research 步骤" in planner._SYSTEM
+
+
 @pytest.mark.asyncio
 async def test_planner_timeout_and_invalid_output_fall_back(monkeypatch):
     async def timeout(*args, **kwargs):

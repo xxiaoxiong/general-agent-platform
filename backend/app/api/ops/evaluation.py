@@ -660,6 +660,153 @@ async def create_run(body: RunCreateRequest, background: BackgroundTasks,
     return _run_dict(eval_run)
 
 
+class EvidenceImportItem(BaseModel):
+    dataset_item_id: int
+    outcome: str = "inconclusive"
+    score: Optional[float] = None
+    run_id: Optional[str] = None
+    actual_output: str = ""
+    evidence: Dict[str, Any] = Field(default_factory=dict)
+    stats: Dict[str, Any] = Field(default_factory=dict)
+
+
+class EvidenceImportRequest(BaseModel):
+    name: str
+    dataset_id: int
+    agent_id: int
+    task_set_version: str = ""
+    note: str = ""
+    items: List[EvidenceImportItem]
+
+
+@router.post("/runs/import-evidence")
+async def import_run_evidence(
+    body: EvidenceImportRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_superuser),
+) -> Dict[str, Any]:
+    """把真实独立验收证据导入 Evaluation（不执行 Agent、不伪造结果）。
+
+    每条 Trial 的 outcome/score 必须来自外部真实执行证据；``config.imported``
+    标记数据来源，``stats.evidence`` 保留证据引用，供界面追溯与重复实验对比。
+    """
+    allowed = {"pass", "fail", "inconclusive", "infra_error", "cancelled", "unscored"}
+    dataset = (await db.execute(
+        select(EvalDataset).where(EvalDataset.id == body.dataset_id))).scalar_one_or_none()
+    if dataset is None:
+        raise HTTPException(404, "数据集不存在")
+    agent = (await db.execute(
+        select(Agent.id).where(Agent.id == body.agent_id))).scalar_one_or_none()
+    if agent is None:
+        raise HTTPException(404, "Agent 不存在")
+    if not body.items:
+        raise HTTPException(422, "items 不能为空")
+    item_ids = [item.dataset_item_id for item in body.items]
+    rows = (await db.execute(
+        select(EvalDatasetItem).where(EvalDatasetItem.id.in_(item_ids))
+    )).scalars().all()
+    by_id = {row.id: row for row in rows}
+    missing = [item_id for item_id in item_ids if item_id not in by_id]
+    if missing:
+        raise HTTPException(422, f"数据集用例不存在：{missing}")
+    now = datetime.utcnow()
+    eval_run = EvalRun(
+        name=body.name.strip()[:160],
+        dataset_id=dataset.id,
+        agent_id=body.agent_id,
+        status="completed",
+        config={
+            "source": "coding_e2e_evidence",
+            "imported": True,
+            "task_set_version": body.task_set_version,
+            "note": body.note,
+        },
+        environment={
+            "imported": True,
+            "task_set_version": body.task_set_version,
+            "dataset_name": dataset.name,
+        },
+        aggregate={"total": len(body.items), "completed": 0, "passed": 0, "failed": 0,
+                   "error": 0, "skipped": 0, "pending": 0, "pass_rate": None,
+                   "avg_score": None, "avg_duration_s": None,
+                   "total_tokens": 0, "total_tool_calls": 0},
+        created_by=current_user.id,
+        started_at=now,
+        finished_at=now,
+    )
+    db.add(eval_run)
+    await db.flush()
+    passed = failed = error = skipped = 0
+    scores: List[float] = []
+    durations: List[float] = []
+    tokens = tool_calls = 0
+    for position, item in enumerate(body.items):
+        outcome = item.outcome if item.outcome in allowed else "inconclusive"
+        source = by_id[item.dataset_item_id]
+        if outcome == "pass":
+            passed += 1
+        elif outcome == "fail":
+            failed += 1
+        elif outcome == "cancelled":
+            skipped += 1
+        else:
+            error += 1
+        if item.score is not None:
+            scores.append(float(item.score))
+        stats = dict(item.stats or {})
+        stats["evidence"] = dict(item.evidence or {})
+        duration = stats.get("duration_s")
+        if isinstance(duration, (int, float)):
+            durations.append(float(duration))
+        tokens += int(stats.get("tokens") or 0)
+        tool_calls += int(stats.get("tool_calls") or 0)
+        db.add(EvalRunItem(
+            eval_run_id=eval_run.id,
+            dataset_item_id=source.id,
+            dataset_id=dataset.id,
+            position=position,
+            trial_index=0,
+            snap_input=source.input,
+            snap_expected=source.expected or "",
+            snap_criteria=source.criteria or "",
+            snap_scoring_method=source.scoring_method or dataset.scoring_method,
+            snap_scoring_config=dict(source.scoring_config or {}),
+            snap_complexity=source.complexity or "L2",
+            snap_task_type=source.task_type or "direct_qa",
+            snap_capability=source.capability,
+            snap_meta=dict(source.item_metadata or {}),
+            run_id=item.run_id,
+            status={"pass": "passed", "fail": "failed"}.get(outcome, "skipped"),
+            execution_status="succeeded" if outcome == "pass" else "agent_failed",
+            verification_status={"pass": "passed", "fail": "failed"}.get(
+                outcome, "error" if outcome != "cancelled" else "unscored"),
+            grading_status="graded" if item.score is not None else "unscored",
+            outcome=outcome,
+            actual_output=item.actual_output[:20000],
+            score=item.score,
+            passed=(outcome == "pass") if outcome in ("pass", "fail") else None,
+            score_detail={"evidence_imported": True},
+            stats=stats,
+            started_at=now,
+            finished_at=now,
+        ))
+    completed = passed + failed + error + skipped
+    eval_run.aggregate = {
+        "total": len(body.items), "completed": completed,
+        "passed": passed, "failed": failed, "error": error, "skipped": skipped,
+        "pending": 0,
+        "pass_rate": round(passed / (passed + failed), 4) if (passed + failed) else None,
+        "avg_score": round(sum(scores) / len(scores), 3) if scores else None,
+        "avg_duration_s": round(sum(durations) / len(durations), 3) if durations else None,
+        "total_tokens": tokens, "total_tool_calls": tool_calls,
+        "outcomes": {"pass": passed, "fail": failed, "inconclusive": error,
+                     "cancelled": skipped, "pending": 0},
+    }
+    await db.commit()
+    await db.refresh(eval_run)
+    return _run_dict(eval_run)
+
+
 @router.get("/runs")
 async def list_runs(
     dataset_id: Optional[int] = None,

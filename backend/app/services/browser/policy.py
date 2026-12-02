@@ -156,6 +156,36 @@ def _normalize_host(host: str) -> str:
     return (host or "").strip().lower().rstrip(".")
 
 
+_PREVIEW_TOKEN_RE = re.compile(r"^[a-z0-9_-]{16,64}$")
+
+
+def preview_token(raw_url: str) -> str:
+    """从平台预览地址提取 Grant Token（子域优先，``/p/{token}/`` 兜底）。
+
+    只做地址形状判断；Grant 有效期 / Sandbox / Service / 项目 ACL 必须由
+    ``session_service._preview_target`` 在服务端再次校验。用于工具层在通用
+    URL 策略拦截前识别“这是本平台项目预览，应交给 preview 会话处理”。
+    """
+    try:
+        parts = urlsplit(raw_url)
+    except ValueError:
+        return ""
+    if parts.scheme not in ("http", "https"):
+        return ""
+    host = _normalize_host(parts.hostname or "")
+    internal = _normalize_host(settings.PREVIEW_INTERNAL_BASE_DOMAIN or "preview.internal")
+    public = _normalize_host(settings.PREVIEW_BASE_DOMAIN or "localhost")
+    if host.endswith("." + internal):
+        token = host[: -len("." + internal)]
+    elif parts.path.startswith("/p/"):
+        token = parts.path[3:].split("/", 1)[0]
+    elif host.endswith("." + public):
+        token = host[: -len("." + public)]
+    else:
+        return ""
+    return token if _PREVIEW_TOKEN_RE.fullmatch(token or "") else ""
+
+
 def _ip_blocked(ip: ipaddress._BaseAddress) -> str:
     """返回阻断原因；公网地址返回空字符串。"""
     if ip.is_loopback:

@@ -1,0 +1,2001 @@
+{
+  "contracts": [
+    {
+      "project_id": 32,
+      "task_key": "L1-01",
+      "contract_id": 1,
+      "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+      "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 6,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 5,
+        "required_passed": 5,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L1-01-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+          "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-01-independent-acceptance.json",
+                "step": "add_two",
+                "contains": [
+                  "买牛奶-",
+                  "买面包-"
+                ]
+              }
+            ],
+            "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+            "assertions": "步骤 add_two 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+            "evidence_files": [
+              "l1-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-01-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+          "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-01-independent-acceptance.json",
+                "step": "filter_active",
+                "contains": [
+                  "买面包-"
+                ],
+                "not_contains": [
+                  "买牛奶-"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l1-01-independent-acceptance.json",
+                "step": "filter_completed",
+                "contains": [
+                  "买牛奶-"
+                ],
+                "not_contains": [
+                  "买面包-"
+                ]
+              }
+            ],
+            "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+            "assertions": "步骤 filter_active 断言通过；步骤 filter_completed 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+            "evidence_files": [
+              "l1-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-01-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+          "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-01-independent-acceptance.json",
+                "step": "edit",
+                "contains": [
+                  "买牛奶和面包-"
+                ]
+              }
+            ],
+            "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+            "assertions": "步骤 edit 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+            "evidence_files": [
+              "l1-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-01-R4",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+          "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-01-independent-acceptance.json",
+                "step": "delete",
+                "contains": [
+                  "买牛奶和面包-"
+                ],
+                "not_contains": [
+                  "买面包-"
+                ]
+              }
+            ],
+            "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+            "assertions": "步骤 delete 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+            "evidence_files": [
+              "l1-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-01-R5",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+          "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-01-independent-acceptance.json",
+                "step": "reload",
+                "contains": [
+                  "买牛奶和面包-"
+                ]
+              }
+            ],
+            "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+            "assertions": "步骤 reload 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+            "evidence_files": [
+              "l1-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-01-R6",
+          "priority": "P1",
+          "status": "passed",
+          "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+          "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "json",
+                "file": "l1-01-independent-acceptance.json",
+                "path": "console.error_count",
+                "equals": 0
+              }
+            ],
+            "run_id": "e542b6b1d5ef4a51970ab91ca2a024b5",
+            "assertions": "console.error_count=0",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "41c7805c6cd34e42eaaecb8eb5160d3a0b9cef703f57995195663d42a4b4cafa",
+            "evidence_files": [
+              "l1-01-independent-acceptance.json"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "project_id": 33,
+      "task_key": "L1-02",
+      "contract_id": 2,
+      "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+      "run_id": "72a9b57a79784d40b69306026e27927d",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 7,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 5,
+        "required_passed": 5,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L1-02-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+          "run_id": "72a9b57a79784d40b69306026e27927d",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-02-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-02-acceptance.json",
+                "step": "open",
+                "contains": [
+                  "49,190",
+                  "30",
+                  "0.06%"
+                ]
+              }
+            ],
+            "run_id": "72a9b57a79784d40b69306026e27927d",
+            "assertions": "步骤 open 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+            "evidence_files": [
+              "l1-02-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-02-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+          "run_id": "72a9b57a79784d40b69306026e27927d",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-02-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-02-acceptance.json",
+                "step": "switch_chart",
+                "contains": [
+                  "分类柱状图"
+                ]
+              },
+              {
+                "a": "line_sha256",
+                "b": "bar_sha256",
+                "op": "differ",
+                "file": "l1-02-acceptance.json",
+                "step": "switch_chart"
+              }
+            ],
+            "run_id": "72a9b57a79784d40b69306026e27927d",
+            "assertions": "步骤 switch_chart 断言通过；line_sha256 vs bar_sha256",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+            "evidence_files": [
+              "l1-02-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-02-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+          "run_id": "72a9b57a79784d40b69306026e27927d",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-02-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-02-acceptance.json",
+                "step": "date_filter",
+                "contains": [
+                  "6,560",
+                  "0.08%"
+                ]
+              }
+            ],
+            "run_id": "72a9b57a79784d40b69306026e27927d",
+            "assertions": "步骤 date_filter 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+            "evidence_files": [
+              "l1-02-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-02-R4",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+          "run_id": "72a9b57a79784d40b69306026e27927d",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-02-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-02-acceptance.json",
+                "step": "empty_state",
+                "contains": [
+                  "暂无数据"
+                ],
+                "not_contains": [
+                  "undefined"
+                ]
+              }
+            ],
+            "run_id": "72a9b57a79784d40b69306026e27927d",
+            "assertions": "步骤 empty_state 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+            "evidence_files": [
+              "l1-02-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-02-R5",
+          "priority": "P1",
+          "status": "passed",
+          "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+          "run_id": "72a9b57a79784d40b69306026e27927d",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-02-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-02-acceptance.json",
+                "step": "reset",
+                "contains": [
+                  "49,190"
+                ]
+              }
+            ],
+            "run_id": "72a9b57a79784d40b69306026e27927d",
+            "assertions": "步骤 reset 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+            "evidence_files": [
+              "l1-02-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-02-R6",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+          "run_id": "72a9b57a79784d40b69306026e27927d",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-02-acceptance.json",
+            "checks": [
+              {
+                "op": "json",
+                "file": "l1-02-acceptance.json",
+                "path": "steps.5.viewport.width",
+                "equals": 390
+              },
+              {
+                "op": "json",
+                "file": "l1-02-acceptance.json",
+                "path": "steps.5.layout.horizontal_overflow",
+                "equals": false
+              }
+            ],
+            "run_id": "72a9b57a79784d40b69306026e27927d",
+            "assertions": "steps.5.viewport.width=390；steps.5.layout.horizontal_overflow=False",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+            "evidence_files": [
+              "l1-02-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-02-R7",
+          "priority": "P1",
+          "status": "passed",
+          "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+          "run_id": "72a9b57a79784d40b69306026e27927d",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-02-acceptance.json",
+            "checks": [
+              {
+                "op": "json",
+                "file": "l1-02-acceptance.json",
+                "path": "console.error_count",
+                "equals": 0
+              }
+            ],
+            "run_id": "72a9b57a79784d40b69306026e27927d",
+            "assertions": "console.error_count=0",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "21c97b70623c56e5b99bd3e403f0dc49d1ece468924b13b7d1b4332857baa287",
+            "evidence_files": [
+              "l1-02-acceptance.json"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "project_id": 37,
+      "task_key": "L1-03",
+      "contract_id": 3,
+      "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+      "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 4,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 4,
+        "required_passed": 4,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L1-03-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+          "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-03-independent-acceptance.json",
+                "step": "empty_submit",
+                "contains": [
+                  "姓名是必填项",
+                  "请输入有效的邮箱地址"
+                ]
+              }
+            ],
+            "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+            "assertions": "步骤 empty_submit 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+            "evidence_files": [
+              "l1-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-03-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+          "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-03-independent-acceptance.json",
+                "step": "to_step_2",
+                "contains": [
+                  "第 2 步：地址"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l1-03-independent-acceptance.json",
+                "step": "to_step_3",
+                "contains": [
+                  "第 3 步：确认"
+                ]
+              }
+            ],
+            "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+            "assertions": "步骤 to_step_2 断言通过；步骤 to_step_3 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+            "evidence_files": [
+              "l1-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-03-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+          "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step_fields",
+                "file": "l1-03-independent-acceptance.json",
+                "step": "back_keep_data",
+                "fields": {
+                  "phone_filled": true,
+                  "address_filled": true
+                }
+              }
+            ],
+            "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+            "assertions": "字段断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+            "evidence_files": [
+              "l1-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L1-03-R4",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+          "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l1-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l1-03-independent-acceptance.json",
+                "step": "submit_success",
+                "contains": [
+                  "提交成功",
+                  "张三",
+                  "test@example.com"
+                ]
+              }
+            ],
+            "run_id": "5fa0f781a4ff49ada5891095e92bf6e7",
+            "assertions": "步骤 submit_success 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "dcc5df3d9007d64352bd6f9b732ffd97051d7b8c69e85bec66c645d56f7cbd7c",
+            "evidence_files": [
+              "l1-03-independent-acceptance.json"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "project_id": 38,
+      "task_key": "L2-01",
+      "contract_id": 4,
+      "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+      "run_id": "f366de0dc38247b2987a163212637f54",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 6,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 6,
+        "required_passed": 6,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L2-01-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+          "run_id": "f366de0dc38247b2987a163212637f54",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-01-independent-acceptance.json",
+                "step": "add_records",
+                "contains": [
+                  "奖金",
+                  "餐饮",
+                  "¥200.00",
+                  "¥50.00",
+                  "旧日期记录"
+                ]
+              }
+            ],
+            "run_id": "f366de0dc38247b2987a163212637f54",
+            "assertions": "步骤 add_records 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+            "evidence_files": [
+              "l2-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-01-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+          "run_id": "f366de0dc38247b2987a163212637f54",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-01-independent-acceptance.json",
+                "step": "filter_by_date",
+                "contains": [
+                  "奖金",
+                  "餐饮"
+                ],
+                "not_contains": [
+                  "旧日期记录"
+                ]
+              }
+            ],
+            "run_id": "f366de0dc38247b2987a163212637f54",
+            "assertions": "步骤 filter_by_date 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+            "evidence_files": [
+              "l2-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-01-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+          "run_id": "f366de0dc38247b2987a163212637f54",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-01-independent-acceptance.json",
+                "step": "edit_record",
+                "contains": [
+                  "60.00",
+                  "修改后午餐"
+                ]
+              }
+            ],
+            "run_id": "f366de0dc38247b2987a163212637f54",
+            "assertions": "步骤 edit_record 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+            "evidence_files": [
+              "l2-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-01-R4",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+          "run_id": "f366de0dc38247b2987a163212637f54",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-01-independent-acceptance.json",
+                "step": "delete_one",
+                "contains": [
+                  "餐饮",
+                  "60.00"
+                ],
+                "not_contains": [
+                  "奖金"
+                ]
+              }
+            ],
+            "run_id": "f366de0dc38247b2987a163212637f54",
+            "assertions": "步骤 delete_one 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+            "evidence_files": [
+              "l2-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-01-R5",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+          "run_id": "f366de0dc38247b2987a163212637f54",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-01-independent-acceptance.json",
+                "step": "reload",
+                "contains": [
+                  "餐饮",
+                  "60.00"
+                ]
+              }
+            ],
+            "run_id": "f366de0dc38247b2987a163212637f54",
+            "assertions": "步骤 reload 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+            "evidence_files": [
+              "l2-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-01-R6",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+          "run_id": "f366de0dc38247b2987a163212637f54",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-01-independent-acceptance.json",
+                "step": "after_restart",
+                "contains": [
+                  "餐饮",
+                  "60.00"
+                ]
+              }
+            ],
+            "run_id": "f366de0dc38247b2987a163212637f54",
+            "assertions": "步骤 after_restart 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "832f0e8f01c13d42c1bec7437f34902ab4ce94b8fd2551e0f58fbd2d0722f539",
+            "evidence_files": [
+              "l2-01-independent-acceptance.json"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "project_id": 42,
+      "task_key": "L2-02",
+      "contract_id": 5,
+      "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+      "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 6,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 6,
+        "required_passed": 6,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L2-02-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+          "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "create_tickets",
+                "contains": [
+                  "#1",
+                  "#2",
+                  "打印机故障-验收A",
+                  "网络中断-验收B"
+                ]
+              }
+            ],
+            "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+            "assertions": "步骤 create_tickets 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+            "evidence_files": [
+              "l2-02-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-02-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+          "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "assign_ticket",
+                "contains": [
+                  "李四"
+                ]
+              }
+            ],
+            "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+            "assertions": "步骤 assign_ticket 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+            "evidence_files": [
+              "l2-02-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-02-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+          "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step_attempt",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "status_flow",
+                "index": 1,
+                "contains": [
+                  "已完成"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "status_flow",
+                "contains": [
+                  "当前状态不可再流转"
+                ]
+              },
+              {
+                "op": "verify",
+                "file": "l2-02-api-check.json",
+                "name": "invalid_transition"
+              },
+              {
+                "op": "verify",
+                "file": "l2-02-api-check.json",
+                "name": "invalid_transition_keeps_status"
+              }
+            ],
+            "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+            "assertions": "断言通过；步骤 status_flow 断言通过；检查 invalid_transition=True；检查 invalid_transition_keeps_status=True",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+            "evidence_files": [
+              "l2-02-api-check.json",
+              "l2-02-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-02-R4",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+          "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "search",
+                "contains": [
+                  "网络中断-验收B"
+                ],
+                "not_contains": [
+                  "打印机故障-验收A"
+                ]
+              }
+            ],
+            "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+            "assertions": "步骤 search 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+            "evidence_files": [
+              "l2-02-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-02-R5",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+          "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "filter_status",
+                "contains": [
+                  "打印机故障-验收A"
+                ],
+                "not_contains": [
+                  "网络中断-验收B"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "filter_priority",
+                "contains": [
+                  "打印机故障-验收A"
+                ],
+                "not_contains": [
+                  "网络中断-验收B"
+                ]
+              }
+            ],
+            "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+            "assertions": "步骤 filter_status 断言通过；步骤 filter_priority 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+            "evidence_files": [
+              "l2-02-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-02-R6",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+          "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "reload",
+                "contains": [
+                  "打印机故障-验收A",
+                  "网络中断-验收B"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l2-02-independent-acceptance.json",
+                "step": "after_restart",
+                "contains": [
+                  "打印机故障-验收A",
+                  "网络中断-验收B"
+                ]
+              }
+            ],
+            "run_id": "b3287e7cacb24ac99241a21db22b2ff5",
+            "assertions": "步骤 reload 断言通过；步骤 after_restart 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "1c011823a429f5084a8ef70258a48c8d34c01472542cfc9d7bae9146c2ef0397",
+            "evidence_files": [
+              "l2-02-independent-acceptance.json"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "project_id": 43,
+      "task_key": "L2-03",
+      "contract_id": 6,
+      "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+      "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 7,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 7,
+        "required_passed": 7,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L2-03-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+          "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "upload_text",
+                "contains": [
+                  "上传成功",
+                  "hello.txt",
+                  ".TXT"
+                ]
+              }
+            ],
+            "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+            "assertions": "步骤 upload_text 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+            "evidence_files": [
+              "l2-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-03-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+          "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "reject_bad_type",
+                "contains": [
+                  "不支持的文件类型",
+                  ".exe"
+                ]
+              }
+            ],
+            "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+            "assertions": "步骤 reject_bad_type 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+            "evidence_files": [
+              "l2-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-03-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+          "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "reject_oversize",
+                "contains": [
+                  "上传失败"
+                ]
+              }
+            ],
+            "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+            "assertions": "步骤 reject_oversize 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+            "evidence_files": [
+              "l2-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-03-R4",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+          "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "upload_image",
+                "contains": [
+                  "photo.png",
+                  ".PNG"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "preview_text",
+                "contains": [
+                  "预览：",
+                  "hello world from E2E"
+                ]
+              }
+            ],
+            "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+            "assertions": "步骤 upload_image 断言通过；步骤 preview_text 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+            "evidence_files": [
+              "l2-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-03-R5",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+          "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "rename",
+                "contains": [
+                  "重命名成功",
+                  "hello-renamed.txt"
+                ]
+              }
+            ],
+            "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+            "assertions": "步骤 rename 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+            "evidence_files": [
+              "l2-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-03-R6",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+          "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "delete",
+                "contains": [
+                  "photo.png"
+                ],
+                "not_contains": [
+                  "hello-renamed.txt"
+                ]
+              }
+            ],
+            "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+            "assertions": "步骤 delete 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+            "evidence_files": [
+              "l2-03-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L2-03-R7",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+          "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l2-03-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "reload",
+                "contains": [
+                  "photo.png"
+                ],
+                "not_contains": [
+                  "hello-renamed.txt"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l2-03-independent-acceptance.json",
+                "step": "after_restart",
+                "contains": [
+                  "photo.png"
+                ],
+                "not_contains": [
+                  "hello-renamed.txt"
+                ]
+              }
+            ],
+            "run_id": "e64ddeccfad744e481fdfba5ea6244bf",
+            "assertions": "步骤 reload 断言通过；步骤 after_restart 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "01e60387692c952fdce1ad26d38d3fc2f55d178bdb9203edf0944ca5371ab422",
+            "evidence_files": [
+              "l2-03-independent-acceptance.json"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "project_id": 44,
+      "task_key": "L5-03",
+      "contract_id": 9,
+      "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+      "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 3,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 3,
+        "required_passed": 3,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L5-03-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-03-interrupt-resume.json",
+            "checks": [
+              {
+                "op": "path",
+                "file": "l5-03-interrupt-resume.json",
+                "path": "interrupted_run.status_after_cancel",
+                "equals": "cancelled"
+              },
+              {
+                "op": "path",
+                "file": "l5-03-interrupt-resume.json",
+                "path": "interruption_observation.server_size_bytes",
+                "equals": 43
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "interrupted_run.status_after_cancel='cancelled'；interruption_observation.server_size_bytes=43",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l5-03-interrupt-resume.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L5-03-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-03-interrupt-resume.json",
+            "checks": [
+              {
+                "op": "path",
+                "file": "l5-03-interrupt-resume.json",
+                "path": "resume_runs.1.status",
+                "equals": "completed"
+              },
+              {
+                "op": "path",
+                "file": "l5-03-interrupt-resume.json",
+                "path": "final_acceptance.result",
+                "equals": "passed"
+              },
+              {
+                "op": "json",
+                "file": "l3-01-independent-acceptance.json",
+                "path": "result",
+                "equals": "passed"
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "resume_runs.1.status='completed'；final_acceptance.result='passed'；result='passed'",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-independent-acceptance.json",
+              "l5-03-interrupt-resume.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L5-03-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-03-db-after-resume.json",
+            "checks": [
+              {
+                "op": "length",
+                "file": "l5-03-db-after-resume.json",
+                "path": "products",
+                "equals": 2
+              },
+              {
+                "op": "list_second_all",
+                "file": "l5-03-db-after-resume.json",
+                "path": "inbound_request_ids",
+                "equals": 1
+              },
+              {
+                "op": "list_second_all",
+                "file": "l5-03-db-after-resume.json",
+                "path": "outbound_request_ids",
+                "equals": 1
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "products.length=2；inbound_request_ids counts=[1, 1]；outbound_request_ids counts=[1, 1]",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l5-03-db-after-resume.json"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "project_id": 44,
+      "task_key": "L3-01",
+      "contract_id": 7,
+      "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+      "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 8,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 7,
+        "required_passed": 7,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L3-01-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l3-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l3-01-independent-acceptance.json",
+                "step": "create_products",
+                "contains": [
+                  "验收商品",
+                  "预警商品",
+                  "Stock:0",
+                  "Threshold:20",
+                  "Threshold:5"
+                ]
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "步骤 create_products 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L3-01-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l3-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l3-01-independent-acceptance.json",
+                "step": "inbound_100",
+                "contains": [
+                  "入库成功",
+                  "Stock:100"
+                ]
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "步骤 inbound_100 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L3-01-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l3-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l3-01-independent-acceptance.json",
+                "step": "outbound_30",
+                "contains": [
+                  "出库成功",
+                  "Stock:70"
+                ]
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "步骤 outbound_30 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L3-01-R4",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l3-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l3-01-independent-acceptance.json",
+                "step": "reject_insufficient",
+                "contains": [
+                  "库存不足",
+                  "Stock:70"
+                ]
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "步骤 reject_insufficient 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L3-01-R5",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l3-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l3-01-independent-acceptance.json",
+                "step": "stats_and_warning",
+                "contains": [
+                  "2",
+                  "70",
+                  "1"
+                ]
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "步骤 stats_and_warning 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L3-01-R6",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l3-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l3-01-independent-acceptance.json",
+                "step": "reload",
+                "contains": [
+                  "Stock:70"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l3-01-independent-acceptance.json",
+                "step": "after_restart",
+                "contains": [
+                  "Stock:70"
+                ]
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "步骤 reload 断言通过；步骤 after_restart 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L3-01-R7",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l3-01-api-check.json",
+            "checks": [
+              {
+                "op": "verify",
+                "file": "l3-01-api-check.json",
+                "name": "duplicate_inbound"
+              },
+              {
+                "op": "verify",
+                "file": "l3-01-api-check.json",
+                "name": "duplicate_outbound"
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "检查 duplicate_inbound=True；检查 duplicate_outbound=True",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-api-check.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L3-01-R8",
+          "priority": "P1",
+          "status": "passed",
+          "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+          "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l3-01-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "path",
+                "file": "l3-01-independent-acceptance.json",
+                "path": "mobile.layout.horizontal_overflow",
+                "equals": false
+              }
+            ],
+            "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+            "assertions": "mobile.layout.horizontal_overflow=False",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "95f9f77e0110861d42640accee04006cb8e20022e1e8064ce74b67f60bc9215a",
+            "evidence_files": [
+              "l3-01-independent-acceptance.json"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "project_id": 45,
+      "task_key": "L5-02",
+      "contract_id": 8,
+      "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+      "run_id": "8d44e9ab0544404cbc90940c6f226714",
+      "test_version": "coding-e2e-v2/2026-12-02",
+      "gate": {
+        "status": "passed",
+        "counts": {
+          "pending": 0,
+          "passed": 6,
+          "failed": 0,
+          "blocked": 0,
+          "skipped": 0
+        },
+        "required_total": 6,
+        "required_passed": 6,
+        "failures": []
+      },
+      "requirements": [
+        {
+          "requirement_id": "L5-02-R1",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+          "run_id": "8d44e9ab0544404cbc90940c6f226714",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-02-final-verify.json",
+            "checks": [
+              {
+                "op": "verify",
+                "file": "l5-02-final-verify.json",
+                "name": "create_product"
+              },
+              {
+                "op": "verify",
+                "file": "l5-02-final-verify.json",
+                "name": "product_has_stock_field"
+              }
+            ],
+            "run_id": "8d44e9ab0544404cbc90940c6f226714",
+            "assertions": "检查 create_product=True；检查 product_has_stock_field=True",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+            "evidence_files": [
+              "l5-02-final-verify.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L5-02-R2",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+          "run_id": "8d44e9ab0544404cbc90940c6f226714",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l5-02-independent-acceptance.json",
+                "step": "inbound_without_reload",
+                "contains": [
+                  "入库成功",
+                  "库存 100"
+                ]
+              }
+            ],
+            "run_id": "8d44e9ab0544404cbc90940c6f226714",
+            "assertions": "步骤 inbound_without_reload 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+            "evidence_files": [
+              "l5-02-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L5-02-R3",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+          "run_id": "8d44e9ab0544404cbc90940c6f226714",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l5-02-independent-acceptance.json",
+                "step": "outbound_30",
+                "contains": [
+                  "出库成功",
+                  "库存 70"
+                ]
+              }
+            ],
+            "run_id": "8d44e9ab0544404cbc90940c6f226714",
+            "assertions": "步骤 outbound_30 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+            "evidence_files": [
+              "l5-02-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L5-02-R4",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+          "run_id": "8d44e9ab0544404cbc90940c6f226714",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l5-02-independent-acceptance.json",
+                "step": "reject_insufficient",
+                "contains": [
+                  "库存不足",
+                  "库存 70"
+                ]
+              },
+              {
+                "op": "verify",
+                "file": "l5-02-final-verify.json",
+                "name": "reject_insufficient_stock"
+              }
+            ],
+            "run_id": "8d44e9ab0544404cbc90940c6f226714",
+            "assertions": "步骤 reject_insufficient 断言通过；检查 reject_insufficient_stock=True",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+            "evidence_files": [
+              "l5-02-final-verify.json",
+              "l5-02-independent-acceptance.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L5-02-R5",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+          "run_id": "8d44e9ab0544404cbc90940c6f226714",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-02-final-verify.json",
+            "checks": [
+              {
+                "op": "verify_all",
+                "file": "l5-02-final-verify.json"
+              },
+              {
+                "op": "json",
+                "file": "l5-02-initial-verify.json",
+                "path": "result",
+                "equals": "failed"
+              }
+            ],
+            "run_id": "8d44e9ab0544404cbc90940c6f226714",
+            "assertions": "11 项全部通过；result='failed'",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+            "evidence_files": [
+              "l5-02-final-verify.json",
+              "l5-02-initial-verify.json"
+            ]
+          }
+        },
+        {
+          "requirement_id": "L5-02-R6",
+          "priority": "P0",
+          "status": "passed",
+          "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+          "run_id": "8d44e9ab0544404cbc90940c6f226714",
+          "test_version": "coding-e2e-v2/2026-12-02",
+          "evidence": {
+            "file": "docs/evidence/l5-02-independent-acceptance.json",
+            "checks": [
+              {
+                "op": "step",
+                "file": "l5-02-independent-acceptance.json",
+                "step": "reload",
+                "contains": [
+                  "库存 70"
+                ]
+              },
+              {
+                "op": "step",
+                "file": "l5-02-independent-acceptance.json",
+                "step": "after_restart",
+                "contains": [
+                  "库存 70"
+                ]
+              }
+            ],
+            "run_id": "8d44e9ab0544404cbc90940c6f226714",
+            "assertions": "步骤 reload 断言通过；步骤 after_restart 断言通过",
+            "test_version": "coding-e2e-v2/2026-12-02",
+            "source_digest": "c4fc9525f221ddffb40b517df086014da3a5517221b4d9fe8a589031ed58b820",
+            "evidence_files": [
+              "l5-02-independent-acceptance.json"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "defects": {
+    "total": 32,
+    "verified": 30,
+    "open": 2
+  },
+  "evaluation": [
+    {
+      "id": 29,
+      "name": "Coding-E2E-v2 分级任务集（真实运行证据）",
+      "status": "completed",
+      "aggregate": {
+        "error": 0,
+        "total": 9,
+        "failed": 0,
+        "passed": 9,
+        "pending": 0,
+        "skipped": 0,
+        "outcomes": {
+          "fail": 0,
+          "pass": 9,
+          "pending": 0,
+          "cancelled": 0,
+          "inconclusive": 0
+        },
+        "avg_score": 10.0,
+        "completed": 9,
+        "pass_rate": 1.0,
+        "total_tokens": 0,
+        "avg_duration_s": null,
+        "total_tool_calls": 0
+      },
+      "config": {
+        "note": "由 e2e_acceptance_seed 冻结的验收契约 gate 导入；不执行模型",
+        "source": "coding_e2e_evidence",
+        "imported": true,
+        "task_set_version": "coding-e2e-v2/2026-12-02"
+      }
+    },
+    {
+      "id": 30,
+      "name": "Coding-E2E-v2 首轮基线（真实失败证据）",
+      "status": "completed",
+      "aggregate": {
+        "error": 0,
+        "total": 9,
+        "failed": 9,
+        "passed": 0,
+        "pending": 0,
+        "skipped": 0,
+        "outcomes": {
+          "fail": 9,
+          "pass": 0,
+          "pending": 0,
+          "cancelled": 0,
+          "inconclusive": 0
+        },
+        "avg_score": 0.0,
+        "completed": 9,
+        "pass_rate": 0.0,
+        "total_tokens": 0,
+        "avg_duration_s": null,
+        "total_tool_calls": 0
+      },
+      "config": {
+        "note": "首轮失败 Run/独立验收证据导入；用于最终通过率对比",
+        "source": "coding_e2e_evidence",
+        "imported": true,
+        "task_set_version": "coding-e2e-v2/2026-12-02"
+      }
+    },
+    {
+      "id": 31,
+      "name": "Coding-E2E-v2 分级任务集（真实运行证据）",
+      "status": "completed",
+      "aggregate": {
+        "error": 0,
+        "total": 9,
+        "failed": 0,
+        "passed": 9,
+        "pending": 0,
+        "skipped": 0,
+        "outcomes": {
+          "fail": 0,
+          "pass": 9,
+          "pending": 0,
+          "cancelled": 0,
+          "inconclusive": 0
+        },
+        "avg_score": 10.0,
+        "completed": 9,
+        "pass_rate": 1.0,
+        "total_tokens": 0,
+        "avg_duration_s": null,
+        "total_tool_calls": 0
+      },
+      "config": {
+        "note": "由 e2e_acceptance_seed 冻结的验收契约 gate 导入；不执行模型",
+        "source": "coding_e2e_evidence",
+        "imported": true,
+        "task_set_version": "coding-e2e-v2/2026-12-02"
+      }
+    }
+  ]
+}

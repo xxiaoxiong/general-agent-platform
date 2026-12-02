@@ -1,0 +1,30 @@
+{
+  "project_id": 38,
+  "service": "expense-app",
+  "preview_url": "http://eadnnafljijaq5b11xjjekorgquqbo9m.localhost:8081/",
+  "open": {
+    "session_id": "br8bb608c9e4b44d7ebbb0836e0b10d5",
+    "mode": "preview",
+    "url": "http://eadnnafljijaq5b11xjjekorgquqbo9m.preview.internal:8081/",
+    "title": "个人记账系统"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "个人记账系统",
+      "text": "💰 个人记账系统\n新增收支记录\n类型 *\n请选择\n收入\n支出\n金额 (元) *\n分类 *\n日期 *\n备注\n添加记录\n重置\n日期范围：\n至\n筛选\n全部\n分类汇总\n餐饮\n收入 ¥0.00 / 支出 ¥80.00 / 净额 ¥-80.00\n奖金\n收入 ¥150.00 / 支出 ¥0.00 / 净额 ¥150.00\n记录列表\nID\t类型\t金额\t分类\t日期\t备注\t操作\n5\t支出\t¥80.00\t餐饮\t2026-12-02\t\t编辑 删除\n2\t收入\t¥150.00\t奖金\t2026-12-02\t\t编辑 删除"
+    }
+  ],
+  "error": "💰 个人记账系统\n新增收支记录\n类型 *\n请选择\n收入\n支出\n金额 (元) *\n分类 *\n日期 *\n备注\n添加记录\n重置\n日期范围：\n至\n筛选\n全部\n分类汇总\n餐饮\n收入 ¥0.00 / 支出 ¥80.00 / 净额 ¥-80.00\n奖金\n收入 ¥150.00 / 支出 ¥0.00 / 净额 ¥150.00\n记录列表\nID\t类型\t金额\t分类\t日期\t备注\t操作\n5\t支出\t¥80.00\t餐饮\t2026-12-02\t\t编辑 删除\n2\t收入\t¥150.00\t奖金\t2026-12-02\t\t编辑 删除",
+  "result": "failed",
+  "finished_at": 1796159814.7672524,
+  "console": {
+    "session_id": "br8bb608c9e4b44d7ebbb0836e0b10d5",
+    "tab_id": "tab_1",
+    "total": 0,
+    "error_count": 0,
+    "entries": [],
+    "failed_request_count": 0,
+    "failed_requests": []
+  }
+}

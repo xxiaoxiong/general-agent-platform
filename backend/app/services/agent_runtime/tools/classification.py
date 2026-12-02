@@ -83,11 +83,19 @@ READ_ONLY_TOOLS = frozenset({
     "browser_open",
     "browser_navigate",
     "browser_snapshot",
+    "browser_console",
     "browser_screenshot",
     "browser_tabs",
     "browser_wait",
     "browser_scroll",
     "browser_download",
+    # 项目 Workspace 只读查询 / 预览签名：无外部业务副作用
+    "list_services",
+    "get_service_status",
+    "get_service_logs",
+    "get_command_status",
+    "get_command_output",
+    "get_preview_url",
 })
 
 # 平台内部状态写入（研究计划/证据/主张）：不是外部业务副作用，结果未知时
@@ -102,6 +110,37 @@ PLATFORM_STATE_TOOLS = frozenset({
 # 业务副作用；结果未知时可安全重试，也不能被步骤验收当作“外部操作”阻塞。
 LOCAL_SANDBOX_TOOLS = frozenset({
     "python_exec",
+})
+
+# 项目 Workspace 内的命令与服务生命周期：属于平台内部、可停止/重启/复核的
+# 副作用。结果未知时仍按 non_idempotent 保守处理（不自动重放），但不能像
+# 邮件/Webhook 那样把步骤验收阻塞为 external_operation —— 否则任何“启动服务
+# 后验收”的编码任务都会在完成门禁处被判 needs_reconciliation（L1-01 实录）。
+SANDBOX_RUNTIME_TOOLS = frozenset({
+    "execute_command",
+    "cancel_command",
+    "start_service",
+    "restart_service",
+    "stop_service",
+    "stop_all_services",
+})
+
+# 浏览器页面交互：点击/输入/选择/提交确认等都发生在当前受控浏览器会话内，
+# 属于可复核的验证动作，不是邮件/Webhook 类外部业务副作用。结果未知时仍按
+# non_idempotent 保守处理（不自动重放），但不能在完成门禁中因“已点击过”
+# 就把任务判为存在未核对外部操作（L1-02 实录）。
+BROWSER_INTERACTION_TOOLS = frozenset({
+    "browser_click",
+    "browser_fill",
+    "browser_press",
+    "browser_select",
+    "browser_switch_tab",
+    "browser_close_tab",
+    "browser_batch",
+    "browser_upload",
+    "browser_dialog_response",
+    "browser_confirm_action",
+    "get_preview_url",
 })
 
 # 显式登记的不可幂等副作用工具（其余未声明工具按默认 non_idempotent 处理）
@@ -196,7 +235,11 @@ def has_external_side_effect(tool_name: str) -> bool:
     即使恢复时按 non_idempotent 保守处理，也不能在步骤/目标验收中被当作
     “外部操作”阻塞（否则任何代码步骤都无法通过）。
     """
-    if tool_name in LOCAL_SANDBOX_TOOLS:
+    if (
+        tool_name in LOCAL_SANDBOX_TOOLS
+        or tool_name in SANDBOX_RUNTIME_TOOLS
+        or tool_name in BROWSER_INTERACTION_TOOLS
+    ):
         return False
     return get_side_effect_contract(tool_name).side_effect_class in (
         CLASS_EXTERNAL_IDEMPOTENT, CLASS_NON_IDEMPOTENT,

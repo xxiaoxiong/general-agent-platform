@@ -1,0 +1,55 @@
+{
+  "project_id": 43,
+  "service": "file-app",
+  "preview_url": "http://7n71cbk04_fhci37sle3_3gbkrdxplj3.localhost:8081/",
+  "open": {
+    "session_id": "br298d1a3a6436460eb1e379e375b211",
+    "mode": "preview",
+    "url": "http://7n71cbk04_fhci37sle3_3gbkrdxplj3.preview.internal:8081/",
+    "title": "文件管理系统"
+  },
+  "steps": [
+    {
+      "step": "open",
+      "title": "文件管理系统",
+      "text": "文件管理系统\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n暂无文件"
+    }
+  ],
+  "error": "等待条件 上传 hello.txt 超时；当前页面：文件管理系统\n上传出错：Failed to fetch\n选择文件上传\n支持 .txt / .png，单文件 ≤ 2MB\n文件名\t类型\t大小\t上传时间\t操作\n暂无文件",
+  "result": "failed",
+  "finished_at": 1796167148.5890257,
+  "console": {
+    "session_id": "br298d1a3a6436460eb1e379e375b211",
+    "tab_id": "tab_1",
+    "total": 1,
+    "error_count": 1,
+    "entries": [
+      {
+        "seq": 1,
+        "tab_id": "tab_1",
+        "kind": "console",
+        "level": "error",
+        "text": "Failed to load resource: net::ERR_FILE_NOT_FOUND",
+        "location": {
+          "url": "",
+          "line": 0,
+          "column": 0
+        },
+        "at": 1796167138.3318567
+      }
+    ],
+    "failed_request_count": 1,
+    "failed_requests": [
+      {
+        "seq": 1,
+        "tab_id": "tab_1",
+        "method": "POST",
+        "url": "http://7n71cbk04_fhci37sle3_3gbkrdxplj3.preview.internal:8081/api/upload",
+        "failure": "",
+        "at": 1796167138.3317761
+      }
+    ],
+    "dialog_count": 0,
+    "dialogs": []
+  }
+}

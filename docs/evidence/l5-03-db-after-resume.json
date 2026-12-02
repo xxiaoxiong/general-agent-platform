@@ -1,0 +1,40 @@
+﻿{
+ "products": [
+  [
+   1,
+   "验收商品",
+   "ACC-001",
+   70,
+   20
+  ],
+  [
+   2,
+   "预警商品",
+   "WARN-001",
+   0,
+   5
+  ]
+ ],
+ "inbound_request_ids": [
+  [
+   "e2e-dup-in-1",
+   1
+  ],
+  [
+   "e2e-dup-in-1796171548523",
+   1
+  ]
+ ],
+ "outbound_request_ids": [
+  [
+   "e2e-dup-out-1",
+   1
+  ],
+  [
+   "e2e-dup-out-1796171548523",
+   1
+  ]
+ ],
+ "inbound_total": 3,
+ "outbound_total": 3
+}

@@ -1,0 +1,35 @@
+{
+  "target": "http://z1bhvnsmdkmdeddzilywd3wjonv9vldc.preview.internal:8081/",
+  "mode": "preview",
+  "session": {
+    "id": "perfws_1796178984408",
+    "mode": "preview",
+    "url": "http://z1bhvnsmdkmdeddzilywd3wjonv9vldc.preview.internal:8081/",
+    "title": "响应式数据仪表盘",
+    "tab_id": "tab_1",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    }
+  },
+  "frame_pixels": {
+    "bytes": 56326
+  },
+  "frame_samples": 1,
+  "click_rounds": [
+    {
+      "samples": 30,
+      "failures": 0,
+      "p50_ms": 27.2,
+      "p95_ms": 29.6,
+      "p99_ms": 32.3,
+      "max_ms": 32.3
+    }
+  ],
+  "slow_client": {
+    "enabled": true,
+    "delay_ms": 200.0,
+    "frames": 28,
+    "closed_by_server": false
+  }
+}

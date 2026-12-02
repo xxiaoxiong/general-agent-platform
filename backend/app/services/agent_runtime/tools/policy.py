@@ -154,6 +154,7 @@ def _bootstrap_builtin_profiles() -> None:
         ToolRiskProfile("browser_open", ToolRisk.NETWORK, network_access=True, **read_only),
         ToolRiskProfile("browser_navigate", ToolRisk.NETWORK, network_access=True, **read_only),
         ToolRiskProfile("browser_snapshot", ToolRisk.READ, **read_only),
+        ToolRiskProfile("browser_console", ToolRisk.READ, **read_only),
         ToolRiskProfile("browser_screenshot", ToolRisk.READ, **read_only),
         ToolRiskProfile("browser_tabs", ToolRisk.READ, **read_only),
         ToolRiskProfile("browser_wait", ToolRisk.READ, **read_only),
@@ -169,6 +170,7 @@ def _bootstrap_builtin_profiles() -> None:
                         file_access=True, **non_idem),
         ToolRiskProfile("browser_download", ToolRisk.NETWORK, network_access=True,
                         file_access=True, **read_only),
+        ToolRiskProfile("browser_dialog_response", ToolRisk.WRITE, **non_idem),
         ToolRiskProfile("browser_confirm_action", ToolRisk.DANGEROUS,
                         requires_approval=True, **non_idem),
     ]

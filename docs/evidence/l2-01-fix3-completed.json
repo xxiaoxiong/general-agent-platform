@@ -1,0 +1,682 @@
+{
+  "message": "页面仍显示“分类汇总 加载中...”，记录列表为空，控制台报 Failed to fetch。原因已确认在前端 URL 拼接：\n\nindex.html 中 `const API_BASE = \"/\";`，随后 `fetch(`${API_BASE}/api/expenses`)`，拼出的最终地址是 `//api/expenses`（两个斜杠开头）。浏览器把 `//api/expenses` 当作协议相对地址，请求主机变成 `api`，所以请求失败。正确目标 URL 是当前站点下的 `/api/expenses`（一个斜杠）。\n\n请修改前端，确保所有 API 请求最终 URL 都是单斜杠的 `/api/...`（可以调整 API_BASE 或模板字符串拼接），页面上不要出现双斜杠请求。\n\n修复后用内置浏览器完成完整验收：\n1. 页面加载后分类汇总和记录列表正常显示，不再“加载中...”；\n2. 新增收入 200/奖金/2026-12-02 与支出 50/餐饮/2026-12-02，列表与汇总正确；\n3. 编辑一笔金额并保存；\n4. 日期筛选 2026-12-02；\n5. 删除一笔记录；\n6. 刷新后数据一致，stop_service/start_service 重启服务后数据仍存在。\n\n服务已通过 start_service 运行：name=expense-app，port=8080；用 get_preview_url 获取预览地址。每步对比 Snapshot 文本，请求失败时用 browser_console 查看控制台与失败请求 URL。",
+  "team_mode": false,
+  "browser_enabled": true,
+  "started_at": 1796158599.792432,
+  "project_id": 38,
+  "project_name": "L2-01-URL拼接修复",
+  "conversation_id": 378,
+  "reused_project": true,
+  "run_id": "9274db2cb7c44a27a5dba37b2f36be99",
+  "last_status_payload": {
+    "run_id": "9274db2cb7c44a27a5dba37b2f36be99",
+    "status": "completed",
+    "agent_id": 6,
+    "session_id": 378,
+    "thread_id": "agent-6-session-378",
+    "error": null,
+    "cancel_requested": false,
+    "goal_mode": false,
+    "created_at": "2026-12-01T20:56:40",
+    "finished_at": "2026-12-01T21:05:15",
+    "last_event_seq": 1536,
+    "pending_input": null,
+    "document_retryable": false,
+    "execution_context": {
+      "reason": "用户显式选择任务模式",
+      "task_mode": "chat",
+      "task_type": "general_chat",
+      "confidence": 1.0,
+      "style_edit": false,
+      "document_id": null,
+      "intent_source": "rules",
+      "router_version": 3,
+      "deliverable_format": "html",
+      "document_profile_id": null,
+      "work_plan_diagnostics": [
+        {
+          "at": 1796158615.478402,
+          "mode": "auto",
+          "type": "work_plan_degraded",
+          "reason": "输出不是合法 JSON 对象"
+        }
+      ]
+    },
+    "langfuse_trace_id": "dc2115d06859c30c664afac73df6dac5",
+    "langfuse_trace_url": "http://localhost:3100/project/cmwllvwjz0006pc07n87i3tm6/traces/dc2115d06859c30c664afac73df6dac5"
+  },
+  "duration_seconds": 516.2,
+  "final_status": "completed",
+  "status": "completed",
+  "error": null,
+  "finished_at": "2026-12-01T21:05:15",
+  "final_text": "修复确认无误。所有任务已完成。",
+  "summary": {
+    "steps": 99,
+    "tool_calls": 90,
+    "model_calls": 99,
+    "input_tokens": 3409796,
+    "verification": {
+      "checks": [
+        {
+          "id": "answer_present",
+          "detail": "",
+          "passed": true,
+          "severity": "blocking"
+        },
+        {
+          "id": "browser_verified",
+          "detail": "已核对项目预览会话、真实页面操作与操作后的页面变化",
+          "passed": true,
+          "severity": "blocking"
+        }
+      ],
+      "status": "passed",
+      "version": 2,
+      "artifacts": [
+        {
+          "name": "index.html",
+          "path": "expense-app/index.html",
+          "size": 14778,
+          "sha256": "31235ddb754d499355c63a2eb7f7bc5cfe5668de5a4aeaf317659815722442cb",
+          "download_url": "/api/v2/artifacts/Mzc4Oi5ydW4tYXJ0aWZhY3RzLzkyNzRkYjJjYjdjNDRhMjdhNWRiYTM3YjJmMzZiZTk5LzMxMjM1ZGRiNzU0ZDQ5OTM1NWM2M2EyZWI3ZjdiYzVjZmU1NjY4ZGU1YTRhZWFmMzE3NjU5ODE1NzIyNDQyY2IvZXhwZW5zZS1hcHAvaW5kZXguaHRtbA"
+        }
+      ],
+      "task_type": "data",
+      "fix_rounds": 0,
+      "repairable": false,
+      "stop_reason": "",
+      "missing_items": [],
+      "verifier_version": "verification/v2"
+    },
+    "delivery_report": {
+      "cost": {
+        "reason": "平台未接入计费账单",
+        "available": false
+      },
+      "goal": "页面仍显示“分类汇总 加载中...”，记录列表为空，控制台报 Failed to fetch。原因已确认在前端 URL 拼接：\n\nindex.html 中 `const API_BASE = \"/\";`，随后 `fetch(`${API_BASE}/api/expenses`)`，拼出的最终地址是 `//api/expenses`（两个斜杠开头）。浏览器把 `//api/expenses` 当作协",
+      "usage": {
+        "budget": {
+          "max_steps": 1000,
+          "max_tool_calls": 1000,
+          "max_model_calls": 1000
+        },
+        "tool_calls": 90,
+        "model_calls": 99,
+        "input_tokens": 3409796,
+        "elapsed_seconds": 514.54,
+        "tokens_generated": 13705
+      },
+      "checks": [
+        {
+          "id": "answer_present",
+          "detail": "",
+          "passed": true,
+          "severity": "blocking"
+        },
+        {
+          "id": "browser_verified",
+          "detail": "已核对项目预览会话、真实页面操作与操作后的页面变化",
+          "passed": true,
+          "severity": "blocking"
+        }
+      ],
+      "repairs": 0,
+      "warnings": [],
+      "unresolved": [],
+      "constraints": [],
+      "stop_reason": "",
+      "deliverables": [
+        {
+          "name": "index.html",
+          "path": "expense-app/index.html",
+          "sha256": "31235ddb754d499355c63a2eb7f7bc5cfe5668de5a4aeaf317659815722442cb",
+          "download_url": "/api/v2/artifacts/Mzc4Oi5ydW4tYXJ0aWZhY3RzLzkyNzRkYjJjYjdjNDRhMjdhNWRiYTM3YjJmMzZiZTk5LzMxMjM1ZGRiNzU0ZDQ5OTM1NWM2M2EyZWI3ZjdiYzVjZmU1NjY4ZGU1YTRhZWFmMzE3NjU5ODE1NzIyNDQyY2IvZXhwZW5zZS1hcHAvaW5kZXguaHRtbA"
+        }
+      ],
+      "final_status": "passed",
+      "missing_items": [],
+      "schema_version": "delivery/v1",
+      "missing_metrics": [
+        "model_call_duration",
+        "tool_call_duration",
+        "project_verifier_duration",
+        "sandbox_duration",
+        "actual_cost"
+      ],
+      "verifier_version": "verification/v2",
+      "acceptance_criteria": [
+        {
+          "id": "answer_present",
+          "status": "passed",
+          "required": true,
+          "description": "answer_present"
+        }
+      ],
+      "verification_status": "passed"
+    },
+    "elapsed_seconds": 514.54,
+    "model_node_runs": 97,
+    "working_context": {
+      "goal": "页面仍显示“分类汇总 加载中...”，记录列表为空，控制台报 Failed to fetch。原因已确认在前端 URL 拼接：\n\nindex.html 中 `const API_BASE = \"/\";`，随后 `fetch(`${API_BASE}/api/expenses`)`，拼出的最终地址是 `//api/expenses`（两个斜杠开头）。浏览器把 `//api/expenses` 当作协",
+      "plan": [
+        {
+          "status": "completed",
+          "content": "读取 index.html 确认当前 API_BASE 配置"
+        },
+        {
+          "status": "completed",
+          "content": "修复前端 API_BASE 为单斜杠或相对路径"
+        },
+        {
+          "status": "completed",
+          "content": "启动/确认 expense-app 服务运行"
+        },
+        {
+          "status": "completed",
+          "content": "浏览器验收：1. 页面加载正常显示分类汇总与列表"
+        },
+        {
+          "status": "completed",
+          "content": "浏览器验收：2. 新增收入200/奖金/2026-12-02 与支出50/餐饮/2026-12-02"
+        },
+        {
+          "status": "completed",
+          "content": "浏览器验收：3. 编辑一笔金额并保存"
+        },
+        {
+          "status": "completed",
+          "content": "浏览器验收：4. 日期筛选 2026-12-02"
+        },
+        {
+          "status": "completed",
+          "content": "浏览器验收：5. 删除一笔记录"
+        },
+        {
+          "status": "completed",
+          "content": "浏览器验收：6. 刷新/重启服务后数据一致"
+        }
+      ],
+      "digest": "b0310d719796a071d05514125e8ac29694a86e9b460d9f3de2b08d5ff9bac943",
+      "changes": [
+        "首次生成结构化工作上下文"
+      ],
+      "version": 1,
+      "failures": [
+        "工具 browser_fill（failed）：{\"action_id\": \"fill-b75ce0eedca4232c09a61b28\", \"tab_id\": \"tab_1\", \"action\": \"fill\", \"status\": \"failed\", \"error_type\": \"stale_element_ref\", \"message\": \"元素引用已失效（页面已变化或 Snapshot 已过期），请重新获取页面结构\", \"duratio",
+        "工具 browser_click（failed）：动作 'click' 被安全策略阻止：该动作可能产生不可撤销的外部副作用（目标为表单提交按钮、按钮可能提交表单），已阻止执行。请调用 browser_confirm_action 走人工审批后再执行（待确认动作 ID：click-145e0ffa97abe2cc494594b4）。请调用 browser_confirm_action 进入人工审批；禁止换工具绕过审批。"
+      ],
+      "progress": {
+        "steps": 99,
+        "commands": [
+          "which sqlite3",
+          "sqlite3 /workspace/expense-app/expenses.db \"SELECT * FROM expenses;\" 2>/dev/null",
+          "echo \"修复验证: API_BASE 设置确认\" grep \"API_BASE\" /workspace/expense-app/index.html",
+          "python3 -c \" import sqlite3 conn = sqlite3.connect('/workspace/expense-app/expenses.db') c = conn.cursor() # 表结构检查 c.execute('SELECT sql FROM sqlite_master WHERE type=\\\"table\\\" AND",
+          "grep -c \"奖金\" /workspace/expense-app/expenses.db 2>/dev/null; sqlite3 /workspace/expense-app/expenses.db \"SELECT * FROM expenses;\" 2>/dev/null || echo \"DB query failed\"",
+          "ls -la /workspace/expense-app/"
+        ],
+        "completed": [
+          "读取 index.html 确认当前 API_BASE 配置",
+          "修复前端 API_BASE 为单斜杠或相对路径",
+          "启动/确认 expense-app 服务运行",
+          "浏览器验收：1. 页面加载正常显示分类汇总与列表",
+          "浏览器验收：2. 新增收入200/奖金/2026-12-02 与支出50/餐饮/2026-12-02",
+          "浏览器验收：3. 编辑一笔金额并保存",
+          "浏览器验收：4. 日期筛选 2026-12-02",
+          "浏览器验收：5. 删除一笔记录"
+        ],
+        "tool_calls": 71,
+        "model_calls": 99,
+        "input_tokens": 3409796,
+        "elapsed_seconds": 514.54,
+        "tokens_generated": 13705
+      },
+      "artifacts": [
+        {
+          "path": "expense-app/index.html",
+          "sha256": "31235ddb754d499355c63a2eb7f7bc5cfe5668de5a4aeaf317659815722442cb",
+          "download_url": "/api/v2/artifacts/Mzc4Oi5ydW4tYXJ0aWZhY3RzLzkyNzRkYjJjYjdjNDRhMjdhNWRiYTM3YjJmMzZiZTk5LzMxMjM1ZGRiNzU0ZDQ5OTM1NWM2M2EyZWI3ZjdiYzVjZmU1NjY4ZGU1YTRhZWFmMzE3NjU5ODE1NzIyNDQyY2IvZXhwZW5zZS1hcHAvaW5kZXguaHRtbA"
+        }
+      ],
+      "decisions": [],
+      "constraints": [],
+      "next_actions": [
+        "核对/重试 browser_fill",
+        "核对/重试 browser_click"
+      ],
+      "schema_version": 1,
+      "verified_facts": [],
+      "previous_digest": ""
+    },
+    "tokens_generated": 13705
+  },
+  "event_counts": {
+    "run_completed": 1,
+    "verification_completed": 1,
+    "model_delta": 393,
+    "tool_completed": 2,
+    "tool_started": 2,
+    "plan_updated": 1
+  },
+  "event_samples": {
+    "run_completed": "{\"summary\": {\"steps\": 99, \"tool_calls\": 90, \"model_calls\": 99, \"input_tokens\": \"***\", \"verification\": {\"checks\": [{\"id\": \"answer_present\", \"detail\": \"\", \"passed\": true, \"severity\": \"blocking\"}, {\"id\": \"browser_verified\", \"detail\": \"已核对项目预览会话、真实页面操作与操作后的页面变化\", \"passed\": true, \"severity\": \"blocking\"}], \"status\": \"passed\", \"version\": 2, \"artifacts\": [{\"name\": \"index.html\", \"path\": \"expense-app/index.",
+    "verification_completed": "{\"checks\": [{\"id\": \"answer_present\", \"detail\": \"\", \"passed\": true, \"severity\": \"blocking\"}, {\"id\": \"browser_verified\", \"detail\": \"已核对项目预览会话、真实页面操作与操作后的页面变化\", \"passed\": true, \"severity\": \"blocking\"}], \"status\": \"passed\", \"version\": 2, \"artifacts\": [{\"name\": \"index.html\", \"path\": \"expense-app/index.html\", \"size\": 14778, \"sha256\": \"31235ddb754d499355c63a2eb7f7bc5cfe5668de5a4aeaf317659815722442cb\", \"d",
+    "model_delta": "{\"text\": \"完成。\"}",
+    "tool_completed": "{\"tool\": \"execute_command\", \"output\": \"命令: echo \\\"修复验证: API_BASE 设置确认\\\"\\ngrep \\\"API_BASE\\\" /workspace/expense-app/index.html\\n状态: succeeded\\n退出码: 0\\nstdout:\\n修复验证: API_BASE 设置确认\\nconst API_BASE = \\\"\\\";\\n  const res = await fetch(`${API_BASE}/api/expenses`);\\n  const res = await fetch(`${API_BASE}/api/expenses/range?start=${start}&end=${end}`);\\n  const res = await fetch(`${API_BASE}/api/expenses`,",
+    "tool_started": "{\"tool\": \"execute_command\", \"input\": {\"command\": \"echo \\\"修复验证: API_BASE 设置确认\\\"\\ngrep \\\"API_BASE\\\" /workspace/expense-app/index.html\", \"wait_seconds\": 30, \"timeout_seconds\": 600, \"working_directory\": \"/workspace\"}, \"tool_call_id\": \"call-d9a397d1-62db-487d-ae1f-af1a3dbb2450\"}",
+    "plan_updated": "{\"todos\": [{\"status\": \"completed\", \"content\": \"读取 index.html 确认当前 API_BASE 配置\"}, {\"status\": \"completed\", \"content\": \"修复前端 API_BASE 为单斜杠或相对路径\"}, {\"status\": \"completed\", \"content\": \"启动/确认 expense-app 服务运行\"}, {\"status\": \"completed\", \"content\": \"浏览器验收：1. 页面加载正常显示分类汇总与列表\"}, {\"status\": \"completed\", \"content\": \"浏览器验收：2. 新增收入200/奖金/2026-12-02 与支出50/餐饮/2026-12-02\"}, {\"status\": \"completed\", \"content\": \"浏览器验"
+  },
+  "tools": [
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_preview_url",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_service_status",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "restart_service",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_confirm_action",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_select",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_console",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_confirm_action",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_click",
+      "status": "failed",
+      "error": "动作 'click' 被安全策略阻止：该动作可能产生不可撤销的外部副作用（目标为表单提交按钮、按钮可能提交表单），已阻止执行。请调用 browser_confirm_action 走人工审批后再执行（待确认动作 ID：click-145e0ffa97abe2cc494594b4）。请调用 browser_confirm_action 进入人工审批；禁止换工具绕过审批。"
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_select",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "failed",
+      "error": "{\"action_id\": \"fill-b75ce0eedca4232c09a61b28\", \"tab_id\": \"tab_1\", \"action\": \"fill\", \"status\": \"failed\", \"error_type\": \"stale_element_ref\", \"message\": \"元素引用已失效（页面已变化或 Snapshot 已过期），请重新获取页面结构\", \"duration_ms\": 0, \"url_before\": \"http://x6fkv3zuftseg0hthsojvqifpjcnpxm2.preview.internal:8081/\", \"url_after"
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_console",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_confirm_action",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_fill",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_select",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_snapshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_console",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_snapshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_confirm_action",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_snapshot",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_click",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_batch",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_console",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "browser_open",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "get_preview_url",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "list_services",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    },
+    {
+      "name": "execute_command",
+      "status": "succeeded",
+      "error": ""
+    }
+  ],
+  "browser_sessions": [
+    {
+      "id": "bre66e0b16fdb943248240dd618b1815",
+      "mode": "preview",
+      "status": "ready",
+      "url": "http://x6fkv3zuftseg0hthsojvqifpjcnpxm2.preview.internal:8081/",
+      "title": "个人记账系统"
+    }
+  ],
+  "workspace_files": [
+    "/workspace/.sandbox",
+    "/workspace/expense-app",
+    "/workspace/tool-outputs"
+  ],
+  "services": [
+    {
+      "id": 30,
+      "workspace_id": 38,
+      "sandbox_id": 30,
+      "name": "expense-app",
+      "port": 8080,
+      "protocol": "http",
+      "working_directory": "/workspace/expense-app",
+      "health_check_type": "http",
+      "health_check_path": "/",
+      "health_check_timeout": 60,
+      "desired_state": "running",
+      "observed_state": "healthy",
+      "auto_restart": true,
+      "auto_start_on_sandbox_start": true,
+      "process_id": "369",
+      "exit_code": -15,
+      "last_started_at": "2026-12-01T21:04:33",
+      "last_exited_at": "2026-12-01T20:48:08",
+      "created_at": "2026-12-01T20:17:37",
+      "updated_at": "2026-12-01T21:04:43",
+      "command": "python3 server.py"
+    }
+  ],
+  "sandbox": {
+    "id": 30,
+    "generation": 1,
+    "desired_state": "running",
+    "observed_state": "ready",
+    "failure_code": null,
+    "failure_message": null,
+    "cpu_request_millis": 500,
+    "cpu_limit_millis": 1000,
+    "memory_request_bytes": 536870912,
+    "memory_limit_bytes": 1073741824,
+    "disk_quota_bytes": 5368709120,
+    "pid_limit": 256,
+    "created_at": "2026-12-01T20:15:05",
+    "last_observed_at": "2026-12-01T21:05:09"
+  }
+}

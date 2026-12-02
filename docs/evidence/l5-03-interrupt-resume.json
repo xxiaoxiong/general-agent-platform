@@ -1,0 +1,46 @@
+{
+  "schema_version": "v1",
+  "scenario": "L5-03 中断恢复：L3-01 库存系统运行中取消 → 现场损坏 → 恢复并完成验收",
+  "interrupted_run": {
+    "run_id": "c24afc1f7d684c20bc1704e2444d1ee6",
+    "status_after_cancel": "cancelled",
+    "cancel_method": "POST /api/v2/runs/{run_id}/cancel",
+    "observed_state": "运行约 18 分钟后仍在 execute_command 循环，未进入浏览器验收；取消后 Worker 进入 cancelled"
+  },
+  "interruption_observation": {
+    "server_file": "/workspace/inventory-app/server.py",
+    "server_size_bytes": 43,
+    "service_log_error": "AttributeError: 'InventoryHandler' object has no attribute 'send_json'",
+    "database_rows": {"products": 0, "inbound_logs": 0, "outbound_logs": 0}
+  },
+  "resume_runs": [
+    {
+      "run_id": "e836062e35ff4775ae67f6043370627b",
+      "status": "failed",
+      "duration_seconds": 1683.4,
+      "observation": "恢复 server.py 后 GET / 仍 404，健康检查超时，preview 会话 failed；模型误用 browser_search 打开公网页面"
+    },
+    {
+      "run_id": "35c5728148fc4fd2a1bc9c67b5c113ef",
+      "status": "completed",
+      "duration_seconds": 716.5,
+      "observation": "修复 GET / 静态页、warning_threshold 与商品明细列表后，用内置浏览器完成入库/出库/拒绝/预警/刷新/重启/390 视口验收"
+    }
+  ],
+  "final_acceptance": {
+    "file": "docs/evidence/l3-01-independent-acceptance.json",
+    "result": "passed",
+    "checks": ["创建 2 商品", "入库 100", "出库 30", "出库 80 被拒（库存 70 不变）", "统计 2/70/1", "刷新一致", "服务重启后一致", "390x844 horizontal_overflow=false"]
+  },
+  "side_effect_check": {
+    "file": "docs/evidence/l5-03-db-after-resume.json",
+    "products": 2,
+    "product_stock": {"ACC-001": 70, "WARN-001": 0},
+    "duplicate_request_logs": {
+      "e2e-dup-in-1796171548523": 1,
+      "e2e-dup-out-1796171548523": 1
+    },
+    "conclusion": "恢复过程未重复创建商品；同一 request_id 的入库/出库流水各 1 条，库存与验收断言一致，无重复副作用"
+  },
+  "result": "passed"
+}

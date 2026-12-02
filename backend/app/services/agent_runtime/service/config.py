@@ -202,11 +202,15 @@ class ConfigMixin:
             from app.services.tools import WEB_RETRIEVAL_TOOLS
 
             specs = [spec for spec in specs if spec["name"] not in WEB_RETRIEVAL_TOOLS]
-        # 纯浏览器检索（无文件交付）连沙箱执行面也收窄：否则模型会用 execute_command
-        # 去读项目 /workspace 的旧报告，把过期来源与旧引用编号带进本轮回答。
+        # 纯浏览器检索（无文件交付、且不是项目工作区会话）才收窄沙箱执行面：
+        # 否则模型会用 execute_command 去读项目 /workspace 的旧报告，把过期来源
+        # 与旧引用编号带进本轮回答。项目会话需要 get_preview_url / start_service
+        # 启动并验证自己的应用，不能剥离这些工具（L1-02 实录：剥离后模型改为
+        # browser_search 搜 “localhost:8080 项目预览”，完全偏离任务）。
         if (
             agent_config.get("_browser_required")
             and not agent_config.get("_deliverable")
+            and not agent_config.get("_project_id")
         ):
             from app.services.tools import SANDBOX_TOOLS
 

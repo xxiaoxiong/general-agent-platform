@@ -16,7 +16,7 @@ export interface EvalDatasetItem {
   scoring_method: string | null
   scoring_config: Record<string, any>
   metadata: Record<string, any>
-  /** 复杂度：L1 简单 / L2 中等 / L3 复杂 / L4 困难 */
+  /** 复杂度：L1 简单 / L2 中等 / L3 复杂 / L4 困难 / L5 长程工程 */
   complexity: string
   /** 任务类型：direct_qa / multi_step_reasoning / tool_use / instruction_following / multi_turn / adversarial / project_build / long_document / complex_math / deep_research */
   task_type: string

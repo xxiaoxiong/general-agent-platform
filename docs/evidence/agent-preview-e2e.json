@@ -1,0 +1,42 @@
+{
+  "title": "Agent 内置浏览器访问自己项目 Workspace 预览（P0 §3.1）",
+  "method": "真实 Sandbox + 真实 Preview Grant + 生产代码 browser.session_service.tool_open / tool_snapshot / tool_action；不经过模型，不修改验收标准",
+  "steps": [
+    "write_file",
+    "start_service",
+    "browser_open_preview",
+    "browser_click",
+    "cleanup"
+  ],
+  "project_id": 20,
+  "workspace_id": 20,
+  "sandbox_id": 18,
+  "service": {
+    "name": "probe",
+    "port": 3011,
+    "command": "python3 -m http.server 3011 --directory /workspace",
+    "observed_state": "healthy",
+    "process_id": "296"
+  },
+  "preview": {
+    "id": "7762988b6ebd491099957f64fc9adcc9",
+    "url": "http://_mkafv-d3frwffjpwhuwtbw5drivm5nt.localhost:8081/",
+    "fallback_url": "http://localhost:8081/p/_mkafv-d3frwffjpwhuwtbw5drivm5nt/",
+    "port": 3011
+  },
+  "browser_open": {
+    "mode": "preview",
+    "url": "http://_mkafv-d3frwffjpwhuwtbw5drivm5nt.preview.internal:8081/preview-probe.html",
+    "title": "Agent 预览验收",
+    "text_has_marker": true
+  },
+  "browser_click": {
+    "status": "succeeded",
+    "after_click_page_contains": "clicked-agent-preview-e2e-ok"
+  },
+  "verdict": "passed",
+  "notes": [
+    "项目外 Grant（其他项目）在单测中被拒绝（test_preview_url_from_other_project_is_rejected）。",
+    "Preview 会话只允许 *.preview.internal，Click/输入仍走 browser-service 统一动作链路。"
+  ]
+}

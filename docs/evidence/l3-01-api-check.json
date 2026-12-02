@@ -1,0 +1,53 @@
+﻿{
+  "checks": [
+    {
+      "check": "product_exists",
+      "product": {
+        "id": 1,
+        "name": "验收商品",
+        "sku": "ACC-001",
+        "stock": 70,
+        "warning_threshold": 20
+      },
+      "passed": true
+    },
+    {
+      "check": "duplicate_inbound",
+      "first": [
+        200,
+        {
+          "success": true,
+          "new_stock": 80
+        }
+      ],
+      "second": [
+        200,
+        {
+          "duplicate": true
+        }
+      ],
+      "stock": 80,
+      "passed": true
+    },
+    {
+      "check": "duplicate_outbound",
+      "first": [
+        200,
+        {
+          "success": true,
+          "new_stock": 70
+        }
+      ],
+      "second": [
+        200,
+        {
+          "duplicate": true
+        }
+      ],
+      "stock": 70,
+      "expected_stock": 70,
+      "passed": true
+    }
+  ],
+  "result": "passed"
+}

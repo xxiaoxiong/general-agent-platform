@@ -194,3 +194,11 @@ class TestRuntimeIntegration:
             for s in AgentRuntimeService._resolve_tool_specs(None, deliverable)
         ]
         assert "execute_command" in names
+
+        # 项目工作区会话必须保留沙箱与预览工具（get_preview_url/start_service），
+        # 否则模型无法打开自己的应用，只能去 browser_search 搜 localhost。
+        project = {**base, "_project_id": 42}
+        names = [s["name"] for s in AgentRuntimeService._resolve_tool_specs(None, project)]
+        assert "execute_command" in names
+        assert "start_service" in names
+        assert "get_preview_url" in names

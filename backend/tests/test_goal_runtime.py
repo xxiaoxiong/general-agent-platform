@@ -614,14 +614,31 @@ def test_goal_team_incomplete_is_resumable_pause():
 def test_python_exec_is_local_sandbox_not_external():
     """本地受限代码执行没有外部副作用，不能被步骤验收当作外部操作阻塞。"""
     from app.services.agent_runtime.tools.classification import (
-        CLASS_NON_IDEMPOTENT, has_external_side_effect, tool_outcome_class,
+        CLASS_NON_IDEMPOTENT, CLASS_READ_ONLY, has_external_side_effect,
+        tool_outcome_class,
     )
 
     # 恢复语义保持保守（结果未知时仍需核对），但不属于外部副作用
     assert tool_outcome_class("python_exec") == CLASS_NON_IDEMPOTENT
     assert has_external_side_effect("python_exec") is False
+    # 沙箱命令/服务生命周期是平台内部可复核副作用，不能阻塞步骤完成
+    assert has_external_side_effect("execute_command") is False
+    assert has_external_side_effect("start_service") is False
+    assert has_external_side_effect("stop_service") is False
     assert has_external_side_effect("webhook_notify") is True
     assert has_external_side_effect("research_read_source") is False
+    # 浏览器页面交互不是外部业务副作用，不能阻塞完成验收
+    for name in ("browser_click", "browser_fill", "browser_confirm_action",
+                 "browser_batch"):
+        assert tool_outcome_class(name) == CLASS_NON_IDEMPOTENT
+        assert has_external_side_effect(name) is False
+    # 项目 Workspace 只读查询 / 预览签名不能把步骤判为外部副作用
+    for name in ("list_services", "get_service_status", "get_service_logs",
+                 "get_command_status", "get_command_output", "get_preview_url"):
+        assert tool_outcome_class(name) == CLASS_READ_ONLY
+        assert has_external_side_effect(name) is False
+    # 真实外部业务工具仍需核对回执
+    assert has_external_side_effect("send_email_tool") is True
 
 
 @pytest.mark.asyncio(loop_scope="session")
