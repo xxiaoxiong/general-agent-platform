@@ -135,6 +135,40 @@ async def test_snapshot_cas_recovers_from_version_conflict():
 
 
 @pytest.mark.asyncio
+async def test_snapshot_resume_without_in_memory_summary_continues_version():
+    """恢复后新 Worker 的 RunHandle 无 summary 时，版本仍以 DB 历史为权威。"""
+    run_id = await _create_run("w-resume")
+    ctx = _ctx(run_id)
+    async with AsyncSessionLocal() as db:
+        run = await RunRepository(db).get_run(run_id)
+        for version in range(1, 5):
+            db.add(AgentRunContextSnapshot(
+                run_id=run_id, version=version, digest=f"digest-{version}",
+                reason="periodic",
+                snapshot={"goal": "交付可运行服务", "version": version},
+                source_watermarks={},
+            ))
+        await db.commit()
+
+        from app.services.agent_runtime.lifecycle import RunHandle
+
+        handle = RunHandle(
+            run_id=run_id, agent_id=1, session_id=None, user_id=1,
+            thread_id="thread-context-resume",
+        )
+        assert handle.summary == {}
+        snapshot = await build_snapshot(handle, ctx=ctx, db=db)
+        assert snapshot is not None and snapshot["version"] == 5
+
+        saved = await persist_snapshot(
+            db, run_id, snapshot, reason="milestone",
+            worker_id="w-resume", lease_version=run.lease_version,
+        )
+        await db.commit()
+        assert saved is not None and saved["version"] == 5
+
+
+@pytest.mark.asyncio
 async def test_snapshot_verifies_artifacts_by_sha256(tmp_path, monkeypatch):
     """恢复前必须复核冻结产物的存在性与 SHA256（任务书 §5.2.3）。"""
     monkeypatch.setattr(settings, "AGENT_FILES_ROOT", str(tmp_path))

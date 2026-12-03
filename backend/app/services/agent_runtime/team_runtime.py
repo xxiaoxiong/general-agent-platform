@@ -136,7 +136,29 @@ class TeamRun:
         with platform_span(f"team_{stage}", run_id=self.run.run_id, record_exception_detail=False):
             reply = await model.ainvoke(messages)
         async with self.budget_lock:
-            self.runtime.tokens_generated += int((reply.usage_metadata or {}).get("output_tokens") or 0)
+            # 任务书 §6：团队规划/执行调用同样按输入 + 输出累计总预算；
+            # 未返回 usage 时按平台估算器计数并单独标记来源。
+            usage = getattr(reply, "usage_metadata", None) or {}
+            output_tokens = usage.get("output_tokens")
+            if output_tokens is None:
+                from .context_manager.estimator import content_text, estimate_text
+
+                estimated_output = estimate_text(
+                    content_text(getattr(reply, "content", ""))
+                )
+                self.runtime.tokens_generated += estimated_output
+                self.runtime.tokens_estimated_generated += estimated_output
+            else:
+                self.runtime.tokens_generated += int(output_tokens)
+            input_tokens = usage.get("input_tokens")
+            if input_tokens is None:
+                from .context_manager.estimator import estimate_messages
+
+                estimated_input = estimate_messages(list(messages or []))
+                self.runtime.input_tokens += estimated_input
+                self.runtime.input_tokens_estimated += estimated_input
+            else:
+                self.runtime.input_tokens += int(input_tokens)
             await self.flush_budget(self.runtime, self.run)
         return reply
 

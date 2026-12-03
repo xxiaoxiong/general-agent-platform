@@ -374,6 +374,22 @@ async def _build_snapshot_with_db(
     )
 
     previous = summary.get("working_context") if isinstance(summary, Mapping) else None
+    if not (isinstance(previous, Mapping) and previous.get("goal")):
+        # 恢复场景：进程内 RunHandle 可能没有 summary（新 Worker 从 DB 恢复），
+        # 但快照版本历史仍以 DB 为权威。读取最新版本，保持 version / digest /
+        # diff 连续，避免从 version=1 重新开始导致 CAS 连续冲突。
+        try:
+            latest = (await db.execute(
+                select(AgentRunContextSnapshot.snapshot)
+                .where(AgentRunContextSnapshot.run_id == run_id)
+                .order_by(AgentRunContextSnapshot.version.desc())
+                .limit(1)
+            )).scalar_one_or_none()
+            if isinstance(latest, Mapping) and latest.get("goal"):
+                previous = dict(latest)
+        except Exception:  # noqa: BLE001 读取历史失败时按首次生成处理
+            logger.warning("run %s 读取最新快照失败（按首次生成处理）", run_id,
+                           exc_info=True)
     return build_context(
         goal=goal,
         constraints=constraints,
@@ -427,8 +443,11 @@ async def persist_snapshot(
             db, run_id, snapshot, worker_id=worker_id, lease_version=lease_version,
         )
         return snapshot
+    latest_version = int(latest[0]) if latest is not None else 0
     for attempt in range(max(1, max_retries)):
-        version = int(snapshot.get("version") or 1) + attempt
+        # 版本以 DB 历史为权威：即使内存中的 snapshot.version 已过期
+        # （例如恢复后 RunHandle.summary 为空），也从最新版本继续递增。
+        version = max(int(snapshot.get("version") or 1), latest_version + 1) + attempt
         row = AgentRunContextSnapshot(
             run_id=str(run_id),
             version=version,

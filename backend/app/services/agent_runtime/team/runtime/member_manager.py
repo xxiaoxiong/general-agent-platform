@@ -527,6 +527,10 @@ class MemberRuntimeManager:
             usage["model_calls"] = int(member_ctx.model_calls)
             usage["tool_calls"] = int(member_ctx.tool_calls)
             usage["tokens"] = int(member_ctx.tokens_generated)
+            # 任务书 §6：输入 + 输出 Token 均计入团队级总预算
+            usage["input_tokens"] = int(member_ctx.input_tokens)
+            usage["tokens_estimated"] = int(member_ctx.tokens_estimated_generated)
+            usage["input_tokens_estimated"] = int(member_ctx.input_tokens_estimated)
         text, truncated = _last_ai_text(result)
         return _RunOutcome(text=text, truncated=truncated, resumed=has_pending, member_ctx=member_ctx)
 
@@ -870,6 +874,9 @@ class MemberRuntimeManager:
             "model_calls": int(usage.get("model_calls") or 0),
             "tool_calls": int(usage.get("tool_calls") or 0),
             "tokens": int(usage.get("tokens") or 0),
+            "input_tokens": int(usage.get("input_tokens") or 0),
+            "tokens_estimated": int(usage.get("tokens_estimated") or 0),
+            "input_tokens_estimated": int(usage.get("input_tokens_estimated") or 0),
         }
         if not any(deltas.values()):
             return
@@ -877,6 +884,9 @@ class MemberRuntimeManager:
             self.parent_ctx.model_calls += deltas["model_calls"]
             self.parent_ctx.tool_calls += deltas["tool_calls"]
             self.parent_ctx.tokens_generated += deltas["tokens"]
+            self.parent_ctx.input_tokens += deltas["input_tokens"]
+            self.parent_ctx.tokens_estimated_generated += deltas["tokens_estimated"]
+            self.parent_ctx.input_tokens_estimated += deltas["input_tokens_estimated"]
             self.parent_ctx.steps += deltas["model_calls"]
             if self.flush_budget is not None:
                 try:

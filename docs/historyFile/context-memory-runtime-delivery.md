@@ -326,3 +326,76 @@ Prompt 版本：不适用（未调用模型）；提取 Prompt 版本为 `memory
   不做后台自动改写；迁移条目一律为 Candidate，需人工确认后才成为权威事实；
 - Snapshot 增量触发为时间/步数节流 + 关键事件，极端高频工具场景仍需观察
   写放大。
+
+## 9. 复核补强（本轮缺陷修复与证据）
+
+在交付后的独立复核中定位并修复了 3 个真实缺陷，并补齐 2 处可观测性接线：
+
+### 9.1 恢复后 Working Context 快照版本连续性（已修复）
+
+- 问题：恢复后的新 Worker 进程内 `RunHandle.summary` 为空，`build_snapshot`
+  会从 `version=1` 重新开始；若历史已有多个快照版本，CAS 连续冲突会导致
+  增量快照无法落盘（最多重试 3 次后放弃），且 `Run.summary` 中的版本可能
+  回退。
+- 修复（`context_manager/snapshot.py`）：
+  - `_build_snapshot_with_db` 在 `run.summary` 缺失快照时读取
+    `agent_run_context_snapshots` 最新版本，保持 version / digest / diff 连续；
+  - `persist_snapshot` 以 DB 最新版本为下界计算写入版本，CAS 冲突后继续
+    递增重试，不再因内存版本过期而连续失败。
+- 证据：`tests/test_context_resume.py::test_snapshot_resume_without_in_memory_summary_continues_version`
+  （历史 4 个版本 + 空 summary 的 RunHandle → 新快照版本 5 成功落盘）。
+
+### 9.2 Project Memory 提取的项目归属与降级（已修复）
+
+- 问题一：`enqueue_for_run()` 未传 `project_id`，提取器只能从
+  `execution_context.project_id` 读取（该字段实际不存在），导致项目会话
+  的 Project Memory 无法归属到项目。
+- 问题二：非项目会话中模型若输出 `scope=project` 的候选，
+  `create_memory()` 会抛 `ValueError`，使整批提取 Job 失败重试，连同
+  有效的用户偏好一起丢失。
+- 修复（`memory_runtime/extractor.py`）：
+  - 入队时由服务端从 `AgentSession.project_id` 推导项目归属（不信任模型
+    或客户端传值）；
+  - 提取时无服务端项目归属则跳过 Project Scope 候选并计数
+    `skipped_project_scope`，不再使整批失败；`_build_input` 使用服务端
+    解析后的 project_id。
+- 证据：`tests/test_memory_extraction_worker.py::test_extraction_resolves_project_and_skips_without_project`
+  （项目会话写入 project_id=101 的记忆；普通会话跳过项目候选且不产生记忆）。
+
+### 9.3 Team 执行器 Token 预算口径对齐（已修复）
+
+- 问题：成员用量只把输出 Token 回传父 Run，团队规划/执行直连模型调用也
+  只累计输出 Token，导致 `max_tokens_budget`（输入 + 输出总预算）在 Team
+  执行路径系统性少算输入 Token。
+- 修复：
+  - `member_manager.py`：成员用量回传 `input_tokens` /
+    `tokens_estimated` / `input_tokens_estimated`，`_flush_usage` 同步累计到
+    父 Run 上下文并触发预算持久化；
+  - `team_runtime.py::_model`：从 `usage_metadata` 读取输入/输出 Token；
+    缺失时用平台估算器计数并分别写入 `*_estimated` 来源标记（不伪装真实
+    usage）。
+- 证据：`tests/test_execution_budget.py::test_team_member_usage_includes_input_tokens_in_parent_budget`
+  （成员输入/输出、估算来源全部累计到父 Run）；`tests/test_team_runtime.py`
+  / `tests/test_execution_budget.py` 回归通过；预算判定统一使用
+  `tokens_generated + input_tokens`。
+
+### 9.4 可观测性接线补齐
+
+- `stream.py` 在 Context Compiler 完成后把各 Section 估算写入
+  `context_section_tokens` 指标（此前指标已定义但未接线）；
+- `writer.py` 冲突检测同时递增 `memory_conflicts_total`，与
+  `memory.conflict_detected` 事件口径一致。
+
+### 9.5 复核回归结果
+
+本轮修改后重跑相关全量测试：
+
+```text
+299 passed
+```
+
+覆盖：Context Policy/Budget/Compiler/Compressor、Working Context 增量与
+恢复、快照 CAS/水位/产物校验、Project/User Memory 生命周期与 ACL、
+Memory Router、Team MemoryBundle、Work Orchestrator、Goal、Document、
+Agent Runtime Durable/Persistence、Execution Budget、API Smoke。
+长程评测结果保持 `recall@5=1.000 / precision@5=0.814 / leaks=0`。

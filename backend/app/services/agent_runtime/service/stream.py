@@ -673,6 +673,18 @@ class StreamMixin:
                 history_context = compiled_context.render(keys={"episodic_history"})
                 if history_context:
                     agent_config["_history_context"] = history_context
+                # 可观测性（任务书 §10）：各 Context Section Token 估算，
+                # 便于按 section 观察输入预算占用。
+                try:
+                    from app.observability import metrics as _ctx_metrics
+
+                    for _section in compiled_context.telemetry().get("sections") or []:
+                        _ctx_metrics.set_context_section_tokens(
+                            str(_section.get("key") or "unknown"),
+                            int(_section.get("tokens") or 0),
+                        )
+                except Exception:  # noqa: BLE001 指标失败不影响执行
+                    pass
 
             if decision_ambiguous:
                 if history_context and history_resolves_ambiguity:

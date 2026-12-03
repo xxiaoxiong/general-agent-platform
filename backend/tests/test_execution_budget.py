@@ -94,3 +94,35 @@ def test_model_usage_callback_accumulates_input_tokens():
     assert ctx.model_calls == 1
     assert ctx.input_tokens == 11
     assert ctx.tokens_generated == 3
+
+
+def test_team_member_usage_includes_input_tokens_in_parent_budget():
+    """团队成员的输入 Token 必须回传父 Run 总预算（任务书 §6）。"""
+    import asyncio
+
+    from app.services.agent_runtime.team.runtime.member_manager import (
+        MemberRuntimeManager,
+    )
+
+    manager = object.__new__(MemberRuntimeManager)
+    manager.parent_ctx = RuntimeContext(
+        scope=RunScope(user_id=1), run_id="r-team", thread_id="t-team", agent_id=1,
+    )
+    manager.usage_lock = asyncio.Lock()
+    manager.flush_budget = None
+
+    asyncio.run(manager._flush_usage({
+        "model_calls": 1,
+        "tool_calls": 2,
+        "tokens": 10,
+        "input_tokens": 90,
+        "tokens_estimated": 4,
+        "input_tokens_estimated": 6,
+    }))
+
+    ctx = manager.parent_ctx
+    assert ctx.model_calls == 1 and ctx.tool_calls == 2 and ctx.steps == 1
+    assert ctx.tokens_generated == 10
+    assert ctx.input_tokens == 90  # 输入 Token 不再丢失
+    assert ctx.tokens_estimated_generated == 4
+    assert ctx.input_tokens_estimated == 6

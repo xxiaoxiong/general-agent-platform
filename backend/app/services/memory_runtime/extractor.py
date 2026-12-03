@@ -25,6 +25,7 @@ from app.models.long_term_memory import LongTermMemoryJob
 from . import repository
 from .models import (
     MAX_ITEMS_PER_EXTRACTION,
+    SCOPE_PROJECT,
     SOURCE_RUN_FINAL,
     SOURCE_TOOL_RECEIPT,
     SOURCE_USER_EXPLICIT,
@@ -158,7 +159,7 @@ def _memory_user_stated(user_texts: Sequence[str], content: str) -> bool:
 
 
 async def _build_input(
-    db: AsyncSession, run: AgentRun,
+    db: AsyncSession, run: AgentRun, *, project_id: Optional[int] = None,
 ) -> Tuple[str, List[str], List[str]]:
     from app.services.agent_runtime.context_manager.adapters import collect_ledger_state
     from app.services.agent_runtime.events import redact_secrets
@@ -183,7 +184,7 @@ async def _build_input(
         "\n".join(f"- {item}" for item in evidence_refs) or "（无）",
         "## 任务元信息",
         f"- run_id: {run.id}\n- status: {run.status}\n- session_id: {run.session_id}\n"
-        f"- project_id: {(run.input_payload or {}).get('execution_context', {}).get('project_id') or ''}",
+        f"- project_id: {int(project_id) if project_id else ''}",
     ]
     payload = redact_secrets("\n\n".join(sections))
     return payload[:_MAX_INPUT_CHARS], user_texts, evidence_refs
@@ -226,8 +227,11 @@ async def extract_run_memories(
     accessible = set(await repository.accessible_project_ids(db, user_id))
     if project_id and int(project_id) not in accessible:
         project_id = None
+    project_id = int(project_id) if project_id else None
 
-    payload, user_texts, evidence_refs = await _build_input(db, run)
+    payload, user_texts, evidence_refs = await _build_input(
+        db, run, project_id=project_id,
+    )
     # 来源消息 ID：只使用已持久化消息自带的稳定 ID（没有则留空，不伪造）
     source_message_ids = [
         str(item.get("id"))
@@ -274,7 +278,13 @@ async def extract_run_memories(
     )[:MAX_ITEMS_PER_EXTRACTION]
 
     written: List[Dict[str, Any]] = []
+    skipped_project_scope = 0
     for candidate in candidates:
+        # Project Scope 必须有服务端解析出的 project_id；非项目会话中模型
+        # 推断出的项目事实不能落库，也不能因此让整批提取失败（跳过并计数）。
+        if candidate.scope == SCOPE_PROJECT and not project_id:
+            skipped_project_scope += 1
+            continue
         user_stated = (
             candidate.scope == "user"
             and _memory_user_stated(user_texts, candidate.content)
@@ -287,7 +297,7 @@ async def extract_run_memories(
         result = await write_candidate(
             db, candidate,
             owner_user_id=user_id,
-            project_id=int(project_id) if project_id else None,
+            project_id=project_id,
             source_run_id=str(run.id),
             source_conversation_id=int(run.session_id) if run.session_id else None,
             extraction_run_id=f"{EXTRACTION_PROMPT_VERSION}:{job.id}",
@@ -298,6 +308,7 @@ async def extract_run_memories(
         "project_id": project_id,
         "extracted": len(candidates),
         "written": written,
+        "skipped_project_scope": skipped_project_scope,
         "prompt_version": EXTRACTION_PROMPT_VERSION,
     }
 
@@ -316,6 +327,16 @@ async def enqueue_for_run(
         return False
     if not bool(getattr(settings, "LONG_TERM_MEMORY_ENABLED", True)):
         return False
+    if project_id is None and session_id:
+        # 项目归属由服务端从会话推导（不信任模型/客户端传值），
+        # 保证项目会话能沉淀 Project Memory。
+        from app.models.agent import AgentSession
+
+        project_id = await db.scalar(
+            select(AgentSession.project_id).where(
+                AgentSession.id == int(session_id)
+            )
+        )
     return await repository.enqueue_job(
         db,
         job_key=f"extract:{reason}:{run_id}",
@@ -323,5 +344,5 @@ async def enqueue_for_run(
         run_id=str(run_id),
         session_id=session_id,
         user_id=user_id,
-        project_id=project_id,
+        project_id=int(project_id) if project_id else None,
     )

@@ -149,3 +149,106 @@ async def test_extraction_is_skipped_for_private_document_runs(monkeypatch):
 
         result = await extract_run_memories(db, job)
     assert result.get("skipped") == "private_document"
+
+
+class _FakeModel:
+    def __init__(self, content: str) -> None:
+        self.content = content
+
+    async def ainvoke(self, messages):  # noqa: ANN001
+        from langchain_core.messages import AIMessage
+
+        return AIMessage(content=self.content)
+
+
+@pytest.mark.asyncio
+async def test_extraction_resolves_project_and_skips_without_project(monkeypatch):
+    """项目会话能沉淀 Project Memory；非项目会话跳过项目作用域而非整批失败。"""
+    import json
+
+    from sqlalchemy import select
+
+    from app.core.config import settings
+    from app.models.agent import AgentRun, AgentSession
+    from app.models.sandbox import Project, ProjectMember
+    from app.models.user import User
+    from app.services.memory_runtime import extractor as extractor_mod
+
+    monkeypatch.setattr(settings, "PROJECT_MEMORY_EXTRACTION_ENABLED", True)
+
+    async def _fake_index(memory):
+        memory.embedding_status = "degraded"
+        return "degraded"
+
+    monkeypatch.setattr(
+        "app.services.memory_runtime.writer.index_memory", _fake_index,
+    )
+    project_memory = {
+        "scope": "project", "type": "project_fact",
+        "content": "项目后端使用 FastAPI 提供 REST 接口",
+        "confidence": 0.9, "evidence_refs": ["config:backend/app/main.py"],
+    }
+    model = _FakeModel(json.dumps(
+        {"memories": [project_memory]}, ensure_ascii=False,
+    ))
+
+    async def _fake_load_model(run):  # noqa: ANN001
+        return model
+
+    monkeypatch.setattr(extractor_mod, "_load_model", _fake_load_model)
+
+    async with AsyncSessionLocal() as db:
+        for table in (AgentRun, AgentSession, ProjectMember, Project, User):
+            await db.execute(delete(table))
+        await db.commit()
+        db.add_all([
+            User(id=1, username="owner", email="owner@test.local", hashed_password="x"),
+            Project(id=101, name="项目A", owner_id=1),
+            AgentSession(id=1, agent_id=1, user_id=1, project_id=101, title="项目会话"),
+            AgentSession(id=2, agent_id=1, user_id=1, project_id=None, title="普通会话"),
+            AgentRun(
+                id="run-proj", agent_id=1, session_id=1, thread_id="t-proj",
+                status="completed", user_id=1, final_text="已完成",
+                input_payload={"messages": [
+                    {"role": "user", "content": "项目使用 FastAPI"},
+                ]},
+            ),
+            AgentRun(
+                id="run-plain", agent_id=1, session_id=2, thread_id="t-plain",
+                status="completed", user_id=1, final_text="已完成",
+                input_payload={"messages": [
+                    {"role": "user", "content": "随便聊聊"},
+                ]},
+            ),
+        ])
+        await db.commit()
+
+        # 入队：项目归属由会话在服务端推导（不依赖模型/客户端传值）
+        assert await extractor_mod.enqueue_for_run(
+            db, run_id="run-proj", user_id=1, session_id=1,
+        )
+        job = (await db.execute(select(LongTermMemoryJob).where(
+            LongTermMemoryJob.job_key == "extract:run_terminal:run-proj",
+        ))).scalar_one()
+        assert int(job.project_id) == 101
+
+        result = await extractor_mod.extract_run_memories(db, job)
+        await db.commit()
+        assert result["project_id"] == 101
+        rows = (await db.execute(select(LongTermMemory))).scalars().all()
+        assert len(rows) == 1 and int(rows[0].project_id) == 101
+
+        # 无项目会话：项目作用域候选被跳过，不使整批提取失败
+        assert await extractor_mod.enqueue_for_run(
+            db, run_id="run-plain", user_id=1, session_id=2,
+        )
+        plain_job = (await db.execute(select(LongTermMemoryJob).where(
+            LongTermMemoryJob.job_key == "extract:run_terminal:run-plain",
+        ))).scalar_one()
+        assert plain_job.project_id is None
+        plain_result = await extractor_mod.extract_run_memories(db, plain_job)
+        await db.commit()
+        assert plain_result["skipped_project_scope"] == 1
+        assert len((await db.execute(
+            select(LongTermMemory)
+        )).scalars().all()) == 1

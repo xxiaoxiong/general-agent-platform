@@ -156,6 +156,12 @@ async def write_candidate(
     _observe("memory.candidate_created" if status == STATUS_CANDIDATE else "memory.activated")
     if conflict_with:
         _observe("memory.conflict_detected")
+        try:
+            from app.observability import metrics
+
+            metrics.inc_memory_conflict(len(conflict_with))
+        except Exception:  # noqa: BLE001 指标失败不影响写入
+            pass
     return {
         "memory_id": int(memory.id),
         "created": True,
