@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 from sqlalchemy import select
@@ -19,6 +20,8 @@ from app.models.user import User
 from . import runtime, scheduler
 from .acl import can_manage, require_project_access
 from .common import SandboxAccessDenied, emit_event, utcnow
+
+logger = logging.getLogger("ai_plat.sandbox.projects")
 
 
 async def create_project(
@@ -245,6 +248,17 @@ async def delete_project(
             await scheduler.release_reservations_for_workspace(db, workspace.id)
     project.status = "deleted"
     project.deleted_at = utcnow()
+    # 项目记忆来源失效：立即不可检索，派生向量索引异步清理（任务书 §11）
+    try:
+        from app.services.memory_runtime import repository as ltm_repository
+
+        await ltm_repository.expire_by_source(db, project_id=project.id)
+        await ltm_repository.enqueue_job(
+            db, job_key=f"expire:project:{project.id}", job_type="expire_source",
+            project_id=project.id, user_id=user.id,
+        )
+    except Exception:  # noqa: BLE001 记忆失效失败不阻断项目删除
+        logger.warning("项目 %s 长期记忆失效处理失败（忽略）", project.id, exc_info=True)
     await emit_event(
         db, "workspace.deleting", user_id=user.id, tenant_id=project.tenant_id,
         project_id=project.id,

@@ -665,12 +665,16 @@ class RunRepository:
         """加载累计值，首次记录开始时间。总时限停用时清除旧截止。
 
         启用总时限时保留已记录的绝对截止，恢复执行继续使用同一截止。
-        返回 {model_calls, tool_calls, steps, tokens, first_started_at, deadline_at, version}。
+        返回 {model_calls, tool_calls, steps, tokens, input_tokens, first_started_at,
+        deadline_at, version}。``tokens`` 保持历史语义 = 输出 Token。
         """
         row = await self.session.execute(
             select(
                 AgentRun.budget_model_calls, AgentRun.budget_tool_calls,
                 AgentRun.budget_steps, AgentRun.budget_tokens,
+                AgentRun.budget_input_tokens,
+                AgentRun.budget_tokens_estimated,
+                AgentRun.budget_input_tokens_estimated,
                 AgentRun.budget_first_started_at, AgentRun.budget_deadline_at,
                 AgentRun.budget_version,
             ).where(AgentRun.id == run_id).with_for_update()
@@ -678,7 +682,10 @@ class RunRepository:
         rec = row.one_or_none()
         if rec is None:
             raise LookupError(f"run {run_id} 不存在，无法读取预算")
-        (mc, tc, st, tk, first_at, deadline_at, ver) = rec
+        (
+            mc, tc, st, tk, input_tk, tk_est, input_tk_est,
+            first_at, deadline_at, ver,
+        ) = rec
         now = datetime.utcnow()
         effective_deadline = (deadline_at or now + timedelta(seconds=timeout_seconds)) if timeout_seconds > 0 else None
         if first_at is None or effective_deadline != deadline_at:
@@ -693,7 +700,9 @@ class RunRepository:
             )
         return {
             "model_calls": mc or 0, "tool_calls": tc or 0,
-            "steps": st or 0, "tokens": tk or 0,
+            "steps": st or 0, "tokens": tk or 0, "input_tokens": input_tk or 0,
+            "tokens_estimated": tk_est or 0,
+            "input_tokens_estimated": input_tk_est or 0,
             "first_started_at": first_at, "deadline_at": effective_deadline,
             "version": ver or 0,
         }
@@ -707,8 +716,15 @@ class RunRepository:
         tool_calls: int = 0,
         steps: int = 0,
         tokens: int = 0,
+        input_tokens: int = 0,
+        tokens_estimated: int = 0,
+        input_tokens_estimated: int = 0,
     ) -> int:
         """按增量累计预算并 CAS 递增 budget_version（并发一致性）。
+
+        - ``tokens`` 保持历史语义 = 输出（生成）Token；
+        - ``input_tokens`` 为输入 Token 增量，独立累计（任务书 §6）；
+        - 总 Token 预算判定由调用方用两者之和。
 
         WHERE budget_version=expected_version 不匹配（并发写）则返回 -1，调用方重试。
         """
@@ -720,6 +736,13 @@ class RunRepository:
                 budget_tool_calls=AgentRun.budget_tool_calls + tool_calls,
                 budget_steps=AgentRun.budget_steps + steps,
                 budget_tokens=AgentRun.budget_tokens + tokens,
+                budget_input_tokens=AgentRun.budget_input_tokens + input_tokens,
+                budget_tokens_estimated=(
+                    AgentRun.budget_tokens_estimated + tokens_estimated
+                ),
+                budget_input_tokens_estimated=(
+                    AgentRun.budget_input_tokens_estimated + input_tokens_estimated
+                ),
                 budget_version=AgentRun.budget_version + 1,
                 updated_at=datetime.utcnow(),
             ),

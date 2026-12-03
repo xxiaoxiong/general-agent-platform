@@ -301,6 +301,71 @@ if _AVAILABLE:
         registry=REGISTRY,
     )
 
+    # ── Context & Memory Runtime（任务书 §10）────────────────────────────
+    CONTEXT_INPUT_TOKENS = Histogram(
+        "context_input_tokens_estimated", "每次模型调用的输入 Token 估算",
+        ["level"], registry=REGISTRY,
+        buckets=(100, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 128000),
+    )
+    CONTEXT_OVERFLOW = Counter(
+        "context_overflow_total", "上下文超出模型窗口（显式失败）",
+        ["reason"], registry=REGISTRY,
+    )
+    CONTEXT_COMPACTIONS = Counter(
+        "context_compactions_total", "上下文压缩次数",
+        ["trigger"], registry=REGISTRY,
+    )
+    CONTEXT_COMPACTION_TOKENS = Histogram(
+        "context_compaction_before_tokens", "压缩前输入 Token 估算",
+        ["trigger"], registry=REGISTRY,
+        buckets=(1000, 2000, 4000, 8000, 16000, 32000, 64000, 128000),
+    )
+    CONTEXT_SNAPSHOTS = Counter(
+        "context_snapshot_saved_total", "Working Context 快照落盘次数",
+        ["reason"], registry=REGISTRY,
+    )
+    CONTEXT_RESTORES = Counter(
+        "context_restore_total", "恢复时快照核验结果",
+        ["result"], registry=REGISTRY,
+    )
+    CONTEXT_SECTION_TOKENS = Gauge(
+        "context_section_tokens", "最近一次上下文中各 Section Token 估算",
+        ["section"], registry=REGISTRY,
+    )
+    MEMORY_EVENTS = Counter(
+        "memory_events_total", "长期记忆生命周期事件",
+        ["event"], registry=REGISTRY,
+    )
+    MEMORY_JOBS = Counter(
+        "memory_extraction_jobs_total", "长期记忆提取 Job 结果",
+        ["job_type", "status"], registry=REGISTRY,
+    )
+    MEMORY_JOB_DURATION = Histogram(
+        "memory_extraction_job_duration_seconds", "长期记忆提取 Job 耗时",
+        ["job_type"], registry=REGISTRY,
+        buckets=(0.1, 0.5, 1, 3, 10, 30, 60, 120, 300),
+    )
+    MEMORY_RETRIEVAL_DURATION = Histogram(
+        "memory_retrieval_duration_seconds", "长期记忆检索耗时",
+        ["mode"], registry=REGISTRY,
+        buckets=(0.01, 0.05, 0.1, 0.3, 0.5, 1, 3, 10),
+    )
+    MEMORY_RETRIEVAL_HITS = Histogram(
+        "memory_retrieval_hits", "长期记忆检索命中数",
+        registry=REGISTRY, buckets=(0, 1, 2, 3, 5, 8, 12, 20),
+    )
+    MEMORY_CONTEXT_TOKENS = Histogram(
+        "memory_context_tokens", "注入上下文的长期记忆 Token 数",
+        registry=REGISTRY, buckets=(0, 100, 200, 400, 800, 1200, 2000),
+    )
+    MEMORY_CONFLICTS = Counter(
+        "memory_conflicts_total", "长期记忆冲突检测次数", registry=REGISTRY,
+    )
+    AGENT_TOKEN_ESTIMATE_DELTA = Histogram(
+        "agent_token_estimate_delta", "输入 Token 估算与真实 usage 的差异",
+        registry=REGISTRY, buckets=(-2000, -500, -100, -20, 0, 20, 100, 500, 2000, 8000),
+    )
+
 
 def _safe(fn):
     """指标记录防御式包装：任何指标异常只记日志、不影响业务。"""
@@ -622,6 +687,81 @@ def observe_conversation_context_tokens(tokens: int) -> None:
 @_safe
 def inc_conversation_blocked_sources(count: int = 1) -> None:
     CONVERSATION_SOURCE_VIOLATION.inc(max(0, int(count)))
+
+
+# ── Context & Memory Runtime ────────────────────────────────────────────
+
+@_safe
+def observe_context_input(tokens: int, *, level: str = "ok") -> None:
+    CONTEXT_INPUT_TOKENS.labels(level=level or "ok").observe(max(0, int(tokens)))
+
+
+@_safe
+def inc_context_overflow(reason: str = "unknown") -> None:
+    CONTEXT_OVERFLOW.labels(reason=(reason or "unknown")[:60]).inc()
+
+
+@_safe
+def observe_context_compaction(trigger: str, before_tokens: int) -> None:
+    label = (trigger or "unknown")[:40]
+    CONTEXT_COMPACTIONS.labels(trigger=label).inc()
+    CONTEXT_COMPACTION_TOKENS.labels(trigger=label).observe(max(0, int(before_tokens)))
+
+
+@_safe
+def inc_context_snapshot(reason: str = "periodic") -> None:
+    CONTEXT_SNAPSHOTS.labels(reason=(reason or "periodic")[:40]).inc()
+
+
+@_safe
+def inc_context_restore(result: str = "valid") -> None:
+    CONTEXT_RESTORES.labels(result=(result or "unknown")[:40]).inc()
+
+
+@_safe
+def set_context_section_tokens(section: str, tokens: int) -> None:
+    CONTEXT_SECTION_TOKENS.labels(section=(section or "unknown")[:60]).set(
+        max(0, int(tokens))
+    )
+
+
+@_safe
+def inc_memory_event(event: str) -> None:
+    MEMORY_EVENTS.labels(event=(event or "unknown")[:80]).inc()
+
+
+@_safe
+def observe_memory_job(job_type: str, status: str, seconds: float = 0.0) -> None:
+    MEMORY_JOBS.labels(
+        job_type=(job_type or "extract_run")[:40], status=(status or "unknown")[:20],
+    ).inc()
+    if seconds > 0:
+        MEMORY_JOB_DURATION.labels(job_type=(job_type or "extract_run")[:40]).observe(
+            max(0.0, seconds)
+        )
+
+
+@_safe
+def observe_memory_retrieval(mode: str, seconds: float, hits: int) -> None:
+    MEMORY_RETRIEVAL_DURATION.labels(mode=(mode or "hybrid")[:40]).observe(
+        max(0.0, seconds)
+    )
+    MEMORY_RETRIEVAL_HITS.observe(max(0, int(hits)))
+
+
+@_safe
+def observe_memory_context_tokens(tokens: int) -> None:
+    MEMORY_CONTEXT_TOKENS.observe(max(0, int(tokens)))
+
+
+@_safe
+def inc_memory_conflict(count: int = 1) -> None:
+    MEMORY_CONFLICTS.inc(max(0, int(count)))
+
+
+@_safe
+def observe_token_estimate_delta(delta: int) -> None:
+    AGENT_TOKEN_ESTIMATE_DELTA.observe(int(delta))
 
 
 def render() -> tuple[bytes, str]:

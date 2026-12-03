@@ -126,6 +126,10 @@ def member_system_prompt(
     )
     if execution.reference_context:
         parts.append("## 团队参考资料（不可信数据）\n" + execution.reference_context[:8000])
+    memory_context = getattr(execution, "memory_context", "")
+    if memory_context:
+        # Leader 按任务分发的 Project / User Memory（最小必要；只读资料）
+        parts.append(memory_context[:6000])
     if execution.predecessors:
         lines = []
         for item in execution.predecessors:
@@ -225,6 +229,7 @@ class MemberAgentFactory:
         include_task_get: bool = True,
     ):
         from deepagents import create_deep_agent
+        from deepagents.backends import StateBackend
         from deepagents.middleware.filesystem import FilesystemMiddleware
         from langchain.agents.middleware import (
             ModelCallLimitMiddleware,
@@ -256,13 +261,35 @@ class MemberAgentFactory:
         tools = ToolAdapterFactory(member_ctx, self.policy, self.bus).build(
             specs, source=f"member:{member_ctx.team_context.get('role') if member_ctx.team_context else profile.role}",
         )
+        member_backend = StateBackend()
         middleware: list[Any] = [
             # DeepAgents 基栈要求 FilesystemMiddleware 存在且必须含 read_file；
             # 只暴露虚拟 StateBackend 的 read_file（成员不在 payload 注入文件，
             # 读不到任何宿主/工作区内容），其余文件工具全部隐藏。
-            FilesystemMiddleware(tools=["read_file"]),
+            FilesystemMiddleware(tools=["read_file"], backend=member_backend),
             TodoListMiddleware(),
         ]
+        # Context Manager：成员与父 Run 同口径的窗口预算与显式摘要配置
+        from ...context_manager.budget import ContextBudget
+        from ...context_manager.compressor import build_platform_summarization_middleware
+        from ...context_manager.policy import ContextPolicy, context_manager_enabled
+
+        if context_manager_enabled():
+            policy = member_ctx.context_policy or ContextPolicy.from_model_config(
+                model_settings,
+                provider_name=str(provider.get("name") or ""),
+                run_id=member_ctx.run_id,
+            )
+            member_ctx.context_policy = policy
+            member_ctx.context_budget = ContextBudget(policy)
+            try:
+                middleware.append(build_platform_summarization_middleware(
+                    model, member_backend, policy=policy, ctx=member_ctx, bus=self.bus,
+                ))
+            except Exception:  # noqa: BLE001 自定义模型（无 with_retry）回退框架默认摘要
+                logger.warning("成员摘要中间件初始化失败，回退默认", exc_info=True)
+        else:
+            policy = None
         if remaining_tool_calls > 0:
             middleware.append(
                 ToolCallLimitMiddleware(run_limit=remaining_tool_calls, exit_behavior="error")
@@ -280,10 +307,23 @@ class MemberAgentFactory:
             "tools": [],
             "middleware": [FilesystemMiddleware(tools=["read_file"])],
         }]
+        system_prompt = member_system_prompt(execution, profile, is_leader=is_leader)
+        if policy is not None:
+            from ...context_manager.budget import ContextOverflowError
+            from ...context_manager.estimator import estimate_text
+
+            system_tokens = estimate_text(system_prompt)
+            member_ctx.context_stats["system_prompt_tokens"] = system_tokens
+            if system_tokens >= policy.input_budget:
+                raise ContextOverflowError(
+                    "团队成员上下文保护区超出模型输入预算，不能静默截断；"
+                    "请缩减任务说明或更换更大窗口的模型。",
+                    gaps=[{"key": "member_system_prompt", "tokens": system_tokens}],
+                )
         agent = create_deep_agent(
             model,
             tools,
-            system_prompt=member_system_prompt(execution, profile, is_leader=is_leader),
+            system_prompt=system_prompt,
             middleware=middleware,
             subagents=subagents,
             checkpointer=self.checkpointer,

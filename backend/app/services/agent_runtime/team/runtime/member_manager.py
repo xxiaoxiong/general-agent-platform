@@ -20,6 +20,7 @@ from typing import Any, Awaitable, Callable, Optional
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphBubbleUp
 
+from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 
 from ...context import ExecutionBudget, ModelUsageCallback, RuntimeContext
@@ -443,9 +444,38 @@ class MemberRuntimeManager:
     ) -> _RunOutcome:
         provider, model_config, _snapshot = await self._resolve_model(profile)
         thread_id = thread_id or member["thread_id"]
+        # Leader → Member 最小必要记忆分发（任务书 §5.5 Agent Team）
+        member_memory_text = ""
+        if (bool(getattr(settings, "TEAM_MEMORY_HANDOFF_ENABLED", False))
+                and getattr(self.parent_ctx, "memory_bundle", None) is not None):
+            try:
+                bundle = self.parent_ctx.memory_bundle
+                if is_leader:
+                    # Leader 负责本次 Team Objective 的记忆检索与分发：
+                    # 团队目标相关记忆（约束必带）由 Leader 掌握，再拆给成员。
+                    leader_bundle = bundle.for_member(
+                        f"{execution.objective}\n{execution.task_brief}", max_items=6,
+                    )
+                    member_memory_text = leader_bundle.render(
+                        token_budget=int(getattr(
+                            settings, "LONG_TERM_MEMORY_TOKEN_BUDGET", 800) or 800),
+                    )
+                else:
+                    task_text = f"{execution.task_brief}\n{execution.objective}"
+                    member_bundle = bundle.for_member(task_text, max_items=4)
+                    member_memory_text = member_bundle.render(
+                        token_budget=int(getattr(
+                            settings, "LONG_TERM_MEMORY_TOKEN_BUDGET", 800) or 800),
+                    )
+                execution.memory_context = member_memory_text
+            except Exception:  # noqa: BLE001 记忆分发失败不阻断成员执行
+                logger.warning(
+                    "团队记忆分发失败 member=%s", execution.member_id, exc_info=True,
+                )
         member_ctx = self._member_runtime_context(
             member, execution.task_id, profile, provider, model_config,
             is_leader=is_leader, thread_id=thread_id,
+            memory_context=member_memory_text,
         )
         used_model = int(member.get("model_calls") or 0)
         used_tools = int(member.get("tool_calls") or 0)
@@ -692,6 +722,7 @@ class MemberRuntimeManager:
         *,
         is_leader: bool = False,
         thread_id: Optional[str] = None,
+        memory_context: str = "",
     ) -> RuntimeContext:
         parent = self.parent_ctx
         budget = ExecutionBudget(
@@ -713,7 +744,7 @@ class MemberRuntimeManager:
             trace_id=parent.trace_id,
             model_id=model_config.get("name"),
             agent_config=agent_config,
-            memory_context="",
+            memory_context=memory_context,
             history_context="",
             budget=budget,
             enable_hitl=False,

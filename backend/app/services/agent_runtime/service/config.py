@@ -85,10 +85,17 @@ class ConfigMixin:
             )
             return (
                 {"name": provider.name, "base_url": provider.base_url, "api_key": provider.api_key,
-                 "extra_config": provider.extra_config or {}},
-                {"name": mc.name, "max_tokens": mc.max_tokens, "supports_streaming": mc.supports_streaming,
+                 "extra_config": provider.extra_config or {},
+                 "provider_type": getattr(provider, "provider_type", "") or ""},
+                {"name": mc.name, "max_tokens": mc.max_tokens,
+                 # Context Manager（任务书 §5.1.1）：模型总窗口必须进入 Runtime，
+                 # 与单次输出上限 max_tokens 严格区分。
+                 "context_length": getattr(mc, "context_length", None),
+                 "model_type": getattr(mc, "model_type", "chat"),
+                 "supports_streaming": mc.supports_streaming,
                  "supports_vision": mc.supports_vision,
-                 "supports_function_call": mc.supports_function_call, "extra_params": mc.extra_params or {}},
+                 "supports_function_call": mc.supports_function_call,
+                 "extra_params": mc.extra_params or {}},
             )
 
     def _resolve_tool_specs(self, agent_config: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -323,6 +330,24 @@ class ConfigMixin:
                     await SessionRepository(db).release_execution(
                         run.session_id, run.run_id
                     )
+                if finished:
+                    # 长期记忆提取：与 Run 终态同事务入队（幂等键），
+                    # Worker 异步执行；入队失败不影响 Run 终态。
+                    try:
+                        from app.services.memory_runtime.extractor import enqueue_for_run
+
+                        async with db.begin_nested():
+                            await enqueue_for_run(
+                                db,
+                                run_id=run.run_id,
+                                user_id=run.user_id,
+                                session_id=run.session_id,
+                            )
+                    except Exception:  # noqa: BLE001 记忆入队失败不阻断终态
+                        logger.warning(
+                            "run %s 长期记忆提取入队失败（忽略）", run.run_id,
+                            exc_info=True,
+                        )
                 await db.commit()
         except (RunLeaseLost, IllegalTransition) as e:
             logger.warning(

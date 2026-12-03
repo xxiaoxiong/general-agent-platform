@@ -108,6 +108,9 @@ class RuntimeContext:
     model_node_runs: int = 0
     tokens_generated: int = 0
     input_tokens: int = 0
+    # 未返回 usage 时的估算来源（不得与真实 usage 混淆；任务书 §6）
+    tokens_estimated_generated: int = 0
+    input_tokens_estimated: int = 0
     steps: int = 0
 
     # ── Run 级预算（P1-05 §13）：跨崩溃/HITL 恢复不重置 ─────────────────
@@ -121,6 +124,9 @@ class RuntimeContext:
     _flushed_tool_calls: int = 0
     _flushed_steps: int = 0
     _flushed_tokens: int = 0
+    _flushed_input_tokens: int = 0
+    _flushed_tokens_estimated: int = 0
+    _flushed_input_tokens_estimated: int = 0
 
     # 安全策略开关
     enable_hitl: bool = True
@@ -133,6 +139,19 @@ class RuntimeContext:
     work_step_id: Optional[str] = None
     # Agent Team Runtime：团队成员身份与协作服务（仅 Leader/Member 执行上下文注入）
     team_context: Optional[Dict[str, Any]] = None
+
+    # ── Context & Memory Runtime（任务书 §5）─────────────────────────────
+    # Context Policy / Budget：由模型配置服务端推导，模型不可修改
+    context_policy: Any = None
+    context_budget: Any = None
+    # 运行期上下文统计（最近一次估算、压缩次数、快照版本等）
+    context_stats: Dict[str, Any] = field(default_factory=dict)
+    # 事件总线（供上下文/记忆事件发布；不参与序列化）
+    event_bus: Any = None
+    # 记忆路由结果（本轮注入的记忆Bundle与来源）
+    memory_bundle: Any = None
+    # 团队 Leader 分发给成员的记忆Bundle（Member 只读）
+    memory_handoff: Dict[str, Any] = field(default_factory=dict)
 
     def elapsed(self) -> float:
         return time.monotonic() - self.started_at
@@ -286,9 +305,26 @@ class ModelUsageCallback(BaseCallbackHandler):
     def _finish(self, run_id: Any, response: Any) -> None:
         streamed = self._streamed.pop(run_id, 0)
         prompt_tokens, completion_tokens = _usage_tokens(response)
+        estimated_output = completion_tokens is None
         tokens = completion_tokens if completion_tokens is not None else streamed
         self.ctx.tokens_generated += tokens
-        self.ctx.input_tokens += int(prompt_tokens or 0)
+        if estimated_output:
+            self.ctx.tokens_estimated_generated += tokens
+        estimated_input = False
+        if prompt_tokens is None:
+            # 输入缺失时使用 Context Manager 的最近一次请求估算，并单独标记来源
+            estimated = int(
+                (self.ctx.context_stats or {}).get("last_input_tokens") or 0
+            )
+            self.ctx.input_tokens += estimated
+            self.ctx.input_tokens_estimated += estimated
+            estimated_input = estimated > 0
+        else:
+            self.ctx.input_tokens += int(prompt_tokens)
+        if estimated_output or estimated_input:
+            self.ctx.context_stats["usage_estimated_calls"] = int(
+                self.ctx.context_stats.get("usage_estimated_calls") or 0
+            ) + 1
         # P1-05：模型调用/Token 指标（防御式，不影响计数路径）
         try:
             from app.observability import metrics
@@ -299,5 +335,9 @@ class ModelUsageCallback(BaseCallbackHandler):
                 status="completed",
                 completion_tokens=tokens,
             )
+            # Context Manager：估算输入 Token 与真实 usage 的差异（误差可观测）
+            estimated = (self.ctx.context_stats or {}).get("last_input_tokens")
+            if prompt_tokens is not None and estimated:
+                metrics.observe_token_estimate_delta(int(prompt_tokens) - int(estimated))
         except Exception:  # noqa: BLE001
             pass

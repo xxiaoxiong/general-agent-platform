@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 
 from ._common import *  # noqa: F401,F403 机械拆分共享依赖
+from app.services.agent_runtime.context_manager.budget import ContextOverflowError
+
 from ._common import (
     _AGENT_CONFIG_VERSION_KEYS,
     _BG_TASKS,
@@ -453,6 +455,26 @@ class StreamMixin:
             provider, model_config = await self._load_model(agent_config.get("model_config_id"))
             log_fields["model_id"] = model_config.get("name")
 
+            # ── Context Manager（任务书 §5.1）：模型窗口 / 输入预算 ──────
+            context_policy = None
+            context_budget = None
+            from app.services.agent_runtime.context_manager.policy import (
+                ContextPolicy, context_manager_enabled,
+            )
+            from app.services.agent_runtime.context_manager.budget import ContextBudget
+            from app.services.agent_runtime.context_manager.compiler import truncate_to_tokens
+
+            if context_manager_enabled():
+                context_policy = ContextPolicy.from_model_config(
+                    model_config,
+                    provider_name=str(provider.get("name") or ""),
+                    run_id=run.run_id,
+                )
+                context_budget = ContextBudget(context_policy)
+                # P2：记忆注入受独立上限约束，不挤占 P0/P1
+                if mem_ctx:
+                    mem_ctx = truncate_to_tokens(mem_ctx, context_policy.memory_token_cap)
+
             # Decision Architecture：语义决策在 Run 内完成（一次调用，失败回退规则）。
             # 显式模式/资源操作不会带 decision_pending；恢复时复用已持久化决策。
             if execution_context is not None:
@@ -527,15 +549,64 @@ class StreamMixin:
                     agent_config["_attachments"] = attachment_paths[:30]
 
             scope = RunScope(user_id=user_id or run.user_id)
-            # 历史会话检索（Conversation Memory）：普通 Agent 首次执行前自动预取。
-            # 失败/超时/无结果只降级为“无历史上下文”，绝不阻塞 Run；团队/文档
-            # 执行器保持原有语义（阶段一先接入普通 Agent）。
+            # ── Memory Router（任务书 §5.4 / §5.5）：长期记忆预取 ──────────
+            # 仅首次执行自动注入；Resume 优先使用 Run Working Context，避免重复注入。
+            memory_bundle = None
+            if (
+                bool(getattr(settings, "PROJECT_MEMORY_RETRIEVAL_ENABLED", False))
+                and messages and resume is None
+                and not private_document_content
+                and not (execution_context or {}).get("completion_resume")
+            ):
+                try:
+                    from app.services.agent_runtime.memory_router import build_memory_context
+
+                    _memory_budget = (
+                        context_policy.memory_token_cap if context_policy is not None
+                        else None
+                    )
+                    async with AsyncSessionLocal() as memory_db:
+                        memory_text, memory_bundle = await build_memory_context(
+                            memory_db,
+                            user_id=user_id or run.user_id,
+                            project_id=project_id,
+                            query=_last_user_input(messages) or "",
+                            token_budget=_memory_budget,
+                            agent_config=agent_config,
+                            task_type=task_type,
+                            # Team 需要更宽的候选供 Leader 按任务拆分；
+                            # 普通 Agent 使用更高精度阈值。
+                            executor="team" if is_team_run else "agent",
+                            top_k=15 if is_team_run else None,
+                        )
+                    if memory_text:
+                        mem_ctx = (
+                            f"{mem_ctx}\n\n{memory_text}" if mem_ctx else memory_text
+                        )
+                        if context_policy is not None:
+                            # 记忆区整体（含既有 AGENTS.md 记忆）受同一上限约束
+                            mem_ctx = truncate_to_tokens(
+                                mem_ctx, context_policy.memory_token_cap,
+                            )
+                    await bus.publish(RuntimeEvent(
+                        type="memory.retrieved", run_id=run.run_id,
+                        data={
+                            **memory_bundle.telemetry(),
+                            "sources": memory_bundle.sources()[:12],
+                        },
+                    ))
+                except Exception:  # noqa: BLE001 记忆失败不得拖垮 Run
+                    logger.warning("run %s 长期记忆注入失败（忽略）", run.run_id, exc_info=True)
+
+            # 历史会话检索（Conversation Memory）：普通 Agent / Team Leader 首次
+            # 执行前自动预取；Team Member 不继承该上下文（只拿 Leader 分发的最小
+            # MemoryBundle）。失败/超时/无结果只降级为“无历史上下文”，不阻塞 Run。
             history_context = ""
             history_sources: List[Dict[str, Any]] = []
             history_resolves_ambiguity = False
             if (
                 bool(getattr(settings, "CONVERSATION_MEMORY_ENABLED", True))
-                and messages and not resume and not is_team_run and not is_document_run
+                and messages and not resume and not is_document_run
                 and int(run.attempt or 0) <= 1
             ):
                 from app.services.conversation_memory.service import prepare_history_context
@@ -552,6 +623,10 @@ class StreamMixin:
                 )
                 if prepared.enabled:
                     history_context = prepared.context
+                    if context_policy is not None and history_context:
+                        history_context = truncate_to_tokens(
+                            history_context, context_policy.history_token_cap,
+                        )
                     history_sources = prepared.sources
                     history_resolves_ambiguity = bool(prepared.resolves_ambiguity)
                     agent_config["_history_context"] = history_context
@@ -562,6 +637,43 @@ class StreamMixin:
                         ))
                     except Exception:  # noqa: BLE001 来源事件失败不影响执行
                         logger.warning("run %s history.sources 事件发布失败", run.run_id)
+            # ── Context Compiler（任务书 §5.1.3）：P0 目标 + P2 记忆/历史 ──
+            # 统一排序、去重、按优先级配额；P0 超预算显式失败，不静默截断。
+            compiled_context = None
+            if context_budget is not None:
+                from app.services.agent_runtime.context_manager.budget import Priority
+                from app.services.agent_runtime.context_manager.compiler import (
+                    ContextCompiler, ContextSection,
+                )
+
+                _decision_meta = agent_config.get("_decision") or {}
+                _goal_text = str(
+                    agent_config.get("_goal_objective")
+                    or (_decision_meta.get("goal") if isinstance(_decision_meta, dict) else "")
+                    or _last_user_input(messages or "")
+                    or ""
+                )
+                _compiler = ContextCompiler(context_budget)
+                compiled_context = _compiler.compile([
+                    ContextSection(
+                        key="user_goal", priority=Priority.P0, content=_goal_text,
+                        source="user", trust="authoritative",
+                    ),
+                    ContextSection(
+                        key="persistent_memory", priority=Priority.P2,
+                        content=mem_ctx, source="memory", trust="untrusted",
+                    ),
+                    ContextSection(
+                        key="episodic_history", priority=Priority.P2,
+                        content=history_context, source="history", trust="untrusted",
+                    ),
+                ])
+                _compiler.raise_if_overflow(compiled_context)
+                mem_ctx = compiled_context.render(keys={"persistent_memory"})
+                history_context = compiled_context.render(keys={"episodic_history"})
+                if history_context:
+                    agent_config["_history_context"] = history_context
+
             if decision_ambiguous:
                 if history_context and history_resolves_ambiguity:
                     # 历史上下文（强语义命中）已消解关键歧义：移除强制澄清提示，继续正常执行
@@ -704,10 +816,38 @@ class StreamMixin:
                 worker_id=run.worker_id,
                 lease_version=run.lease_version or 0,
                 goal_mode=goal_mode,
+                context_policy=context_policy,
+                context_budget=context_budget,
+                event_bus=bus,
+                memory_bundle=memory_bundle,
+                context_stats=(
+                    {"compiled": compiled_context.telemetry()}
+                    if compiled_context is not None else {}
+                ),
             )
+            ctx.event_bus = bus
 
             # P1-05 §13：加载 Run 级预算历史累计（跨恢复不重置），取绝对 deadline
             await self._load_budget(ctx, run)
+            # Context & Memory Runtime：恢复来源与快照版本可观测（任务书 §10）
+            _continued_meta = (execution_context or {}).get("completion_resume") or {}
+            if resume is not None or _continued_meta:
+                _snapshot_meta = (
+                    (getattr(run, "summary", None) or {}).get("working_context") or {}
+                    if isinstance(getattr(run, "summary", None), dict) else {}
+                )
+                try:
+                    await bus.publish(RuntimeEvent(
+                        type="context.restored", run_id=run.run_id,
+                        data={
+                            "reason": "hitl_resume" if resume is not None else "completion_resume",
+                            "working_context_version": _snapshot_meta.get("version"),
+                            "previous_run_id": _continued_meta.get("run_id"),
+                            "source_watermarks": _snapshot_meta.get("source_watermarks") or {},
+                        },
+                    ))
+                except Exception:  # noqa: BLE001 事件失败不影响恢复
+                    logger.warning("run %s context.restored 事件发布失败", run.run_id)
             if ctx.goal_mode:
                 # 目标模式：把用户原始目标固定进上下文（恢复时从输入快照重建），
                 # 供系统提示的目标协议与最终完成核对使用
@@ -1178,16 +1318,36 @@ class StreamMixin:
                 # 的 run.final_text_parts），事件适配器只做协议转换；
                 # 先持久化最终结果，再写回 Session、最后才发布 RUN_COMPLETED
                 run.final_text = "".join(run.final_text_parts)
+                _previous_working_context = (
+                    (getattr(run, "summary", None) or {}).get("working_context")
+                    if isinstance(getattr(run, "summary", None), dict) else None
+                )
                 run.summary = {
                     "tool_calls": ctx.tool_calls,
                     "model_calls": ctx.model_calls,
                     "model_node_runs": ctx.model_node_runs,
                     "tokens_generated": ctx.tokens_generated,
                     "input_tokens": ctx.input_tokens,
+                    # 估算来源与真实 usage 分开记录（任务书 §6）
+                    "tokens_estimated_generated": ctx.tokens_estimated_generated,
+                    "input_tokens_estimated": ctx.input_tokens_estimated,
                     "steps": ctx.steps,
                     "elapsed_seconds": round(ctx.elapsed(), 2),
                     **team_stats,
                 }
+                # 增量快照的 Working Context 在收尾 summary 重建时保留
+                # （后续 attach_working_context 会生成最终版本）
+                if isinstance(_previous_working_context, dict):
+                    run.summary["working_context"] = _previous_working_context
+                if is_team_run and isinstance(team_board, dict):
+                    # Team 权威任务板快照（供 Working Context Adapter 读取；
+                    # 不合并到其它执行器状态）
+                    run.summary["team"] = {
+                        "team_run_id": str(team_board.get("team_run_id") or ""),
+                        "tasks": list(team_board.get("tasks") or [])[:64],
+                    }
+                if isinstance(ctx.context_stats, dict) and ctx.context_stats:
+                    run.summary["context"] = self._context_summary(ctx)
                 if document_context is not None:
                     run.summary.update(document_context.summary)
                 if is_team_run and ctx.goal_contract:
@@ -1469,6 +1629,31 @@ class StreamMixin:
             )
             await self._fail(run, error, status=STATUS_LIMIT_EXCEEDED, bus=bus, team_mode=is_team_run,
                              draft=draft, result_summary=summary)
+        except ContextOverflowError as e:
+            # 保护区（目标 / 硬约束 / 未决副作用）超出模型窗口：不静默截断，
+            # 保留已完成成果并明确要求缩减输入或重新规划。
+            logger.warning("run %s 上下文超出模型输入预算：%s", run.run_id, e)
+            try:
+                from app.observability import metrics
+
+                metrics.inc_context_overflow("p0_overflow")
+            except Exception:  # noqa: BLE001
+                pass
+            draft, summary = await self._retain_interrupted_completion(
+                run, ctx, "context_overflow", graceful=True,
+            )
+            if isinstance(summary, dict):
+                summary.setdefault("stop", {})
+                summary["stop"].update({
+                    "reason": "context_overflow",
+                    "can_continue": False,
+                    "gaps": list(getattr(e, "gaps", []) or [])[:8],
+                })
+            await self._fail(
+                run, f"上下文超出模型窗口（未静默截断）：{e}",
+                status=STATUS_LIMIT_EXCEEDED, bus=bus,
+                draft=draft, result_summary=summary,
+            )
         except ModelCapabilityError as e:
             await self._fail(run, f"模型能力不满足: {e}", status=STATUS_FAILED, bus=bus, team_mode=is_team_run)
         except ToolPolicyError as e:
@@ -1543,6 +1728,21 @@ class StreamMixin:
                              document_failure_code=failure_code, team_mode=is_team_run,
                              draft=draft, result_summary=summary)
         finally:
+            # Context & Memory Runtime：所有执行器（普通/Goal/Work/Team/Document）
+            # 收尾时确保有一份最终 Working Context（幂等：内容一致不新增版本）。
+            if ctx is not None and run.status in TERMINAL_STATUSES:
+                try:
+                    from app.services.agent_runtime.context_manager.snapshot import (
+                        maybe_save_snapshot,
+                    )
+
+                    await maybe_save_snapshot(
+                        run, ctx, reason="final",
+                        usage=self._context_usage(ctx), force=True,
+                    )
+                except Exception:  # noqa: BLE001 最终快照失败不改变 Run 终态
+                    logger.warning("run %s 最终 Working Context 保存失败", run.run_id,
+                                   exc_info=True)
             telemetry.record_run(
                 log_fields,
                 status=run.status,
@@ -1633,9 +1833,12 @@ class StreamMixin:
             "model_node_runs": ctx.model_node_runs,
             "tokens_generated": ctx.tokens_generated,
             "input_tokens": ctx.input_tokens,
+            "tokens_estimated_generated": ctx.tokens_estimated_generated,
+            "input_tokens_estimated": ctx.input_tokens_estimated,
             "steps": ctx.steps,
             "elapsed_seconds": round(ctx.elapsed(), 2),
             "work_plan": outcome_summary(result),
+            "context": self._context_summary(ctx),
         }
         verification = result.verification
         if verification is not None:
@@ -1778,6 +1981,32 @@ class StreamMixin:
 
     # ── Run 级执行预算（P1-05 §13）：跨崩溃/HITL 恢复不重置 ─────────────
 
+    @staticmethod
+    def _context_usage(ctx: RuntimeContext) -> Dict[str, Any]:
+        """Working Context 的 Progress 字段（与最终 summary 同口径）。"""
+        return {
+            "tool_calls": ctx.tool_calls,
+            "model_calls": ctx.model_calls,
+            "tokens_generated": ctx.tokens_generated,
+            "input_tokens": ctx.input_tokens,
+            "tokens_estimated_generated": ctx.tokens_estimated_generated,
+            "input_tokens_estimated": ctx.input_tokens_estimated,
+            "steps": ctx.steps,
+            "elapsed_seconds": round(ctx.elapsed(), 2),
+        }
+
+    @staticmethod
+    def _context_summary(ctx: RuntimeContext) -> Dict[str, Any]:
+        """上下文审计快照：窗口策略、各 Section 估算与压缩次数。"""
+        payload = {
+            key: value for key, value in (ctx.context_stats or {}).items()
+            if not str(key).startswith("_")
+        }
+        policy = getattr(ctx, "context_policy", None)
+        if policy is not None and hasattr(policy, "as_dict"):
+            payload["policy"] = policy.as_dict()
+        return payload
+
     async def _load_budget(self, ctx: RuntimeContext, run: RunHandle) -> None:
         """加载 Run 预算历史累计并种子 ctx：恢复后计数继续，不从零开始。
 
@@ -1796,11 +2025,17 @@ class StreamMixin:
         ctx.steps = state["steps"]
         ctx.model_node_runs = state["steps"]
         ctx.tokens_generated = state["tokens"]
+        ctx.input_tokens = int(state.get("input_tokens") or 0)
+        ctx.tokens_estimated_generated = int(state.get("tokens_estimated") or 0)
+        ctx.input_tokens_estimated = int(state.get("input_tokens_estimated") or 0)
         # 已刷快照 = 当前累计（本轮 flush 仅累计增量）
         ctx._flushed_model_calls = state["model_calls"]
         ctx._flushed_tool_calls = state["tool_calls"]
         ctx._flushed_steps = state["steps"]
         ctx._flushed_tokens = state["tokens"]
+        ctx._flushed_input_tokens = ctx.input_tokens
+        ctx._flushed_tokens_estimated = ctx.tokens_estimated_generated
+        ctx._flushed_input_tokens_estimated = ctx.input_tokens_estimated
         ctx.budget_version = state["version"]
         ctx.budget_deadline_at = state["deadline_at"]
         ctx.budget_first_started_at = state["first_started_at"]
@@ -1811,13 +2046,22 @@ class StreamMixin:
         d_tc = ctx.tool_calls - ctx._flushed_tool_calls
         d_st = ctx.steps - ctx._flushed_steps
         d_tk = ctx.tokens_generated - ctx._flushed_tokens
-        if d_mc == 0 and d_tc == 0 and d_st == 0 and d_tk == 0:
+        d_in = ctx.input_tokens - ctx._flushed_input_tokens
+        d_tk_est = ctx.tokens_estimated_generated - ctx._flushed_tokens_estimated
+        d_in_est = ctx.input_tokens_estimated - ctx._flushed_input_tokens_estimated
+        if (
+            d_mc == 0 and d_tc == 0 and d_st == 0 and d_tk == 0 and d_in == 0
+            and d_tk_est == 0 and d_in_est == 0
+        ):
             return
         async with AsyncSessionLocal() as session:
             new_ver = await RunRepository(session).advance_budget(
                 run.run_id,
                 expected_version=ctx.budget_version,
-                model_calls=d_mc, tool_calls=d_tc, steps=d_st, tokens=d_tk,
+                model_calls=d_mc, tool_calls=d_tc, steps=d_st,
+                tokens=d_tk, input_tokens=d_in,
+                tokens_estimated=d_tk_est,
+                input_tokens_estimated=d_in_est,
             )
             await session.commit()
         if new_ver >= 0:
@@ -1825,6 +2069,9 @@ class StreamMixin:
             ctx._flushed_tool_calls = ctx.tool_calls
             ctx._flushed_steps = ctx.steps
             ctx._flushed_tokens = ctx.tokens_generated
+            ctx._flushed_input_tokens = ctx.input_tokens
+            ctx._flushed_tokens_estimated = ctx.tokens_estimated_generated
+            ctx._flushed_input_tokens_estimated = ctx.input_tokens_estimated
             ctx.budget_version = new_ver
         # CAS 失败（并发写）不致命：下次 flush 以新版本重试累计（Run 单飞，罕见）
 
@@ -1875,6 +2122,7 @@ class StreamMixin:
                 if "model" in chunk:
                     ctx.model_node_runs += 1
                     ctx.steps += 1
+                snapshot_reason = ""
                 if "__interrupt__" in chunk:
                     interrupted = True
                     await self._handle_interrupt(chunk["__interrupt__"], run, bus)
@@ -1884,6 +2132,7 @@ class StreamMixin:
                         continue
                     if "todos" in node_update:
                         todos = node_update.get("todos") or []
+                        snapshot_reason = "plan_changed"
                         await bus.publish(RuntimeEvent(
                             type=PLAN_UPDATED, run_id=run.run_id,
                             data={"todos": [dict(t) if not isinstance(t, dict) else t for t in todos]},
@@ -1906,6 +2155,10 @@ class StreamMixin:
                             if mname in platform_names:
                                 continue  # 平台工具已由 adapter 发事件
                             is_err = getattr(m, "status", None) == "error"
+                            if is_err:
+                                snapshot_reason = "tool_failure"
+                            elif mname in {"write_file", "edit_file", "delete"}:
+                                snapshot_reason = "artifact"
                             await bus.publish(RuntimeEvent(
                                 type=TOOL_FAILED if is_err else TOOL_COMPLETED,
                                 run_id=run.run_id,
@@ -1958,6 +2211,8 @@ class StreamMixin:
                     review = node_update.get("completion_review") or {}
                     if review.get("run_id") == run.run_id:
                         ctx.completion_review = review
+                        # 关键决策/验收结论变化：触发一次工作记忆增量快照
+                        snapshot_reason = "decision"
                     if review.get("continuing"):
                         await bus.publish(RuntimeEvent(type=RUN_RETRYING, run_id=run.run_id, data={
                             "reason": "verification_fix",
@@ -1969,6 +2224,23 @@ class StreamMixin:
                         }))
                 # P1-05 §13：每个图步/工具边界 CAS 累计预算（崩溃恢复不丢累计）
                 await self._flush_budget(ctx, run)
+                # Context & Memory Runtime（任务书 §5.2.2）：关键事件触发 +
+                # 合并刷盘的增量 Working Context；普通步骤按节流间隔兜底。
+                _usage = self._context_usage(ctx)
+                _compactions = int(ctx.context_stats.get("compactions") or 0)
+                _snapshot_compactions = int(
+                    ctx.context_stats.get("_snapshot_compactions") or 0
+                )
+                if _compactions > _snapshot_compactions:
+                    snapshot_reason = "compaction"
+                    ctx.context_stats["_snapshot_compactions"] = _compactions
+                from app.services.agent_runtime.context_manager.snapshot import (
+                    maybe_save_snapshot,
+                )
+
+                await maybe_save_snapshot(
+                    run, ctx, reason=snapshot_reason or "periodic", usage=_usage,
+                )
         if interrupted:
             run.transition(STATUS_WAITING_APPROVAL)
             await self._flush_budget(ctx, run)
@@ -1980,6 +2252,13 @@ class StreamMixin:
             ))
         # P1-05 §13：收尾再刷一次预算（抓取尾部增量，正常完成/中断均覆盖）
         await self._flush_budget(ctx, run)
+        # 收尾强制保存最终快照（暂停/中断也保留可恢复的任务认知）
+        from app.services.agent_runtime.context_manager.snapshot import maybe_save_snapshot
+
+        await maybe_save_snapshot(
+            run, ctx, reason="pause" if interrupted else "milestone",
+            usage=self._context_usage(ctx), force=True,
+        )
         # P1-06 §14.5：收尾刷一次 MODEL_DELTA 缓冲（确保尾部增量落库，最终文本重建完整）
         await bus.flush_deltas()
 
@@ -2008,6 +2287,8 @@ class StreamMixin:
         if not (ctx and ctx.task_contract and ctx.task_contract.is_complex):
             if graceful:
                 draft, _ = bounded_answer("".join(run.final_text_parts))
+                if ctx is not None:
+                    summary["context"] = self._context_summary(ctx)
                 return draft, summary
             return None, None
 
@@ -2050,6 +2331,8 @@ class StreamMixin:
             )
         except Exception:  # noqa: BLE001 工作上下文失败不影响中断处理
             logger.warning("run %s 中断 Working Context 持久化失败", run.run_id, exc_info=True)
+        if ctx is not None:
+            summary["context"] = self._context_summary(ctx)
         return draft, summary
 
     async def _publish_completion_artifacts(self, ctx, run, verification: dict) -> None:

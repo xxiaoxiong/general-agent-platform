@@ -191,7 +191,13 @@ class AgentRun(Base):
     budget_model_calls = Column(Integer, default=0, nullable=False)  # 累计模型调用
     budget_tool_calls = Column(Integer, default=0, nullable=False)   # 累计工具调用
     budget_steps = Column(Integer, default=0, nullable=False)        # 累计图步数
-    budget_tokens = Column(Integer, default=0, nullable=False)       # 累计生成 Token
+    # 历史语义：budget_tokens 为输出（生成）Token；输入 Token 单独累计，
+    # max_tokens_budget 判定使用两者之和（任务书 §6）。
+    budget_tokens = Column(Integer, default=0, nullable=False)       # 累计生成（输出）Token
+    budget_input_tokens = Column(Integer, default=0, nullable=False)  # 累计输入 Token
+    # 其中来自估算（模型未返回 usage）的部分，跨恢复仍可区分真实/估算
+    budget_tokens_estimated = Column(Integer, default=0, nullable=False)
+    budget_input_tokens_estimated = Column(Integer, default=0, nullable=False)
     budget_first_started_at = Column(DateTime, nullable=True)        # 首次启动（Run 起点）
     budget_deadline_at = Column(DateTime, nullable=True)             # 绝对截止（不随重启重置）
     budget_version = Column(Integer, default=0, nullable=False)      # CAS 版本（并发一致性）

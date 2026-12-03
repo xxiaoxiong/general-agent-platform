@@ -213,7 +213,8 @@ def limit_for_context(
         rel = f"tool-outputs/{fname}"
         preview = text[:_TOOL_PREVIEW_CHARS]
         return (
-            f"{preview}\n\n...[输出过长已卸载：共 {len(text)} 字符。"
+            f"{preview}\n\n...[输出过长已卸载：共 {len(text)} 字符，"
+            f"来源工具 {tool_name}，sha256:{digest}。"
             f"完整内容见工作区文件 {rel}，可用 read_file 读取]"
         )
     except Exception:  # noqa: BLE001 卸载失败不得阻断工具结果交付
@@ -248,7 +249,8 @@ async def limit_for_context_async(
         await agent_client.write_file(ref.sandbox_id, f"/workspace/{name}", text)
         preview = text[:_TOOL_PREVIEW_CHARS]
         return (
-            f"{preview}\n\n...[输出过长已卸载：共 {len(text)} 字符。"
+            f"{preview}\n\n...[输出过长已卸载：共 {len(text)} 字符，"
+            f"来源工具 {tool_name}，sha256:{digest}。"
             f"完整内容见工作区文件 {name}，可用 read_file 读取]"
         )
     except SandboxError:

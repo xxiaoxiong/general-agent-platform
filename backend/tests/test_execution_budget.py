@@ -36,6 +36,45 @@ def test_usage_tokens_reads_input_and_output_metadata():
     assert _usage_tokens(LlmResponse()) == (9, 4)
 
 
+def test_execution_budget_guard_blocks_before_model_call():
+    """普通对话也必须真正拦截输入 + 输出 Token 总预算（任务书 §6）。"""
+    import pytest
+
+    from app.services.agent_runtime.context_manager.guard import ExecutionBudgetGuard
+    from app.services.agent_runtime.tools.policy import BudgetExceededError
+
+    ctx = RuntimeContext(
+        scope=RunScope(user_id=1), run_id="r-guard", thread_id="t-guard",
+        agent_id=1, budget=ExecutionBudget(max_tokens_budget=100),
+    )
+    guard = ExecutionBudgetGuard(ctx)
+    ctx.input_tokens = 60
+    ctx.tokens_generated = 60
+    with pytest.raises(BudgetExceededError):
+        guard.before_model({}, None)
+    ctx.input_tokens = 20
+    ctx.tokens_generated = 20
+    assert guard.before_model({}, None) is None
+
+
+def test_missing_usage_is_marked_as_estimated():
+    """模型未返回 usage 时，估算输入/输出必须单独标记来源（任务书 §6）。"""
+    ctx = RuntimeContext(scope=RunScope(user_id=1), run_id="r-est", thread_id="t-est", agent_id=1)
+    ctx.context_stats["last_input_tokens"] = 120
+    callback = ModelUsageCallback(ctx)
+
+    callback.on_chat_model_start({}, [], run_id="call-est")
+    callback.on_llm_new_token("a", run_id="call-est")
+    callback.on_llm_new_token("b", run_id="call-est")
+    callback.on_chat_model_end(object(), run_id="call-est")
+
+    assert ctx.tokens_generated == 2
+    assert ctx.tokens_estimated_generated == 2
+    assert ctx.input_tokens == 120
+    assert ctx.input_tokens_estimated == 120
+    assert ctx.context_stats["usage_estimated_calls"] == 1
+
+
 def test_model_usage_callback_accumulates_input_tokens():
     ctx = RuntimeContext(scope=RunScope(user_id=1), run_id="r", thread_id="t", agent_id=1)
     callback = ModelUsageCallback(ctx)

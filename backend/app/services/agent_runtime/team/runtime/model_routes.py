@@ -22,6 +22,7 @@ def model_snapshot(
         "name": model_config.get("name"),
         "provider": provider.get("name"),
         "max_tokens": model_config.get("max_tokens"),
+        "context_length": model_config.get("context_length"),
         "supports_function_call": bool(model_config.get("supports_function_call")),
         "supports_streaming": bool(model_config.get("supports_streaming")),
     }
@@ -56,6 +57,8 @@ async def load_model_route(model_config_id: int) -> tuple[dict[str, Any], dict[s
     model_data = {
         "name": mc.name,
         "max_tokens": mc.max_tokens,
+        # Context Manager：成员模型窗口同样进入 Runtime（与父 Run 同口径）
+        "context_length": getattr(mc, "context_length", None),
         "supports_streaming": mc.supports_streaming,
         "supports_vision": mc.supports_vision,
         "supports_function_call": mc.supports_function_call,

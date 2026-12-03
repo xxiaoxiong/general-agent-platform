@@ -80,6 +80,12 @@ async def lifespan(app: FastAPI):
     conversation_index_worker = get_conversation_index_worker()
     await conversation_index_worker.start()
 
+    # ── 长期记忆 Worker：Durable 提取 Job（Feature Flag 控制，默认 observe）──
+    from app.services.memory_runtime.worker import get_long_term_memory_worker
+
+    long_term_memory_worker = get_long_term_memory_worker()
+    await long_term_memory_worker.start()
+
     # ── 自进化闭环：周期评估（确定性指标 + LLM-as-judge）────────────────
     evolution_task = None
     if getattr(settings, "EVOLUTION_ENABLED", True):
@@ -116,6 +122,9 @@ async def lifespan(app: FastAPI):
     from app.services.conversation_memory.worker import get_conversation_index_worker
 
     await get_conversation_index_worker().stop()
+    from app.services.memory_runtime.worker import get_long_term_memory_worker
+
+    await get_long_term_memory_worker().stop()
     if runtime_worker is not None:
         await runtime_worker.stop()
     from app.services.agent_runtime.persistence import CheckpointerFactory

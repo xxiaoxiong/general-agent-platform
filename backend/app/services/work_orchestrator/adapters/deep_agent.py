@@ -9,6 +9,7 @@ import asyncio
 import logging
 from typing import Any
 
+from app.core.config import settings
 from app.services.agent_runtime.completion import _collect_evidence
 from app.services.agent_runtime.context import ModelUsageCallback, messages_to_langchain
 from app.services.agent_runtime.lifecycle import (
@@ -57,8 +58,21 @@ class DeepAgentAdapter:
         previous_step = ctx.work_step_id
         previous_contract = ctx.task_contract
         previous_review = ctx.completion_review
+        previous_memory = ctx.memory_context
         base_parts = list(run.final_text_parts)
         ctx.work_step_id = step.id
+        # 步骤执行前只注入该步骤所需的 Project Memory（任务书 §5.5 Work）
+        if getattr(ctx, "memory_bundle", None) is not None:
+            try:
+                step_bundle = ctx.memory_bundle.for_member(
+                    f"{step.title}\n{step.objective}", max_items=4,
+                )
+                ctx.memory_context = step_bundle.render(
+                    token_budget=int(getattr(
+                        settings, "LONG_TERM_MEMORY_TOKEN_BUDGET", 800) or 800),
+                )
+            except Exception:  # noqa: BLE001 记忆分发失败不阻断步骤
+                logger.warning("Work 步骤记忆分发失败 step=%s", step.id, exc_info=True)
         # 步骤级验收由编排层确定性完成；步骤内部不再挂 Run 级 CompletionMiddleware，
         # 避免把整体 TaskContract 的返工循环带进单一步骤。
         ctx.task_contract = None
@@ -194,3 +208,4 @@ class DeepAgentAdapter:
             ctx.work_step_id = previous_step
             ctx.task_contract = previous_contract
             ctx.completion_review = previous_review
+            ctx.memory_context = previous_memory

@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+import logging
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete, select, func
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +13,8 @@ from app.schemas.user import UserCreate, UserUpdate, UserOut, UserWithRoles, Rol
 from app.schemas.common import PageResponse
 from app.api.deps import get_current_user, get_current_superuser
 from app.services.audit import log_action
+
+logger = logging.getLogger("ai_plat.api.users")
 
 router = APIRouter(prefix="/users", tags=["用户管理"])
 
@@ -126,6 +130,17 @@ async def delete_user(
     if user.id == current_user.id:
         raise HTTPException(status_code=400, detail="不能删除自己")
     try:
+        # 用户删除：其 User/Project Memory 立即失效，派生向量索引异步清理
+        try:
+            from app.services.memory_runtime import repository as ltm_repository
+
+            await ltm_repository.expire_by_source(db, owner_user_id=user.id)
+            await ltm_repository.enqueue_job(
+                db, job_key=f"expire:owner:{user.id}", job_type="expire_owner",
+                user_id=user.id,
+            )
+        except Exception:  # noqa: BLE001 记忆失效失败不改变删除结果
+            logger.warning("用户 %s 长期记忆失效处理失败（忽略）", user.id, exc_info=True)
         await db.execute(delete(UserRole).where(UserRole.user_id == user.id))
         await db.delete(user)
         # 在发送响应前检查关联业务记录，避免提交被外键拒绝后前端已收到成功。

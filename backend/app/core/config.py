@@ -199,6 +199,44 @@ class Settings(BaseSettings):
     AGENT_TOOL_TIMEOUT_SECONDS: float = 120.0   # 单次工具执行超时（超时按瞬态失败处理）
     AGENT_INNER_TIMEOUT_RETRIES: int = 1        # 单步内层请求超时（模型流停滞等）从断点重试次数
 
+    # ── Context Manager（模型上下文窗口 / Token 预算 / 压缩）──────────────
+    CONTEXT_MANAGER_ENABLED: bool = True        # 平台级上下文预算控制（关闭回退 DeepAgents 默认）
+    CONTEXT_DEFAULT_WINDOW: int = 32768         # 模型未配置 context_length 时的保守默认窗口
+    CONTEXT_DEFAULT_OUTPUT_TOKENS: int = 4096   # 模型未配置 max_tokens 时的输出预留
+    CONTEXT_SAFETY_MARGIN_RATIO: float = 0.05   # 安全余量（窗口比例）
+    CONTEXT_SAFETY_MARGIN_MIN: int = 512        # 安全余量下限（Token）
+    CONTEXT_OUTPUT_RESERVE_RATIO_CAP: float = 0.25  # 输出预留不超过窗口的比例（防小窗口被输出占满）
+    CONTEXT_WARNING_RATIO: float = 0.75         # 预警阈值（输入预算使用率）
+    CONTEXT_COMPACT_RATIO: float = 0.85         # 触发摘要压缩阈值
+    CONTEXT_EMERGENCY_RATIO: float = 0.92       # 紧急安全裁剪阈值
+    CONTEXT_KEEP_RECENT_MESSAGES: int = 8       # 压缩后保留的最近消息数
+    CONTEXT_TOOL_PREVIEW_CHARS: int = 1200      # 工具输出外置后的上下文预览长度
+    CONTEXT_MEMORY_TOKEN_RATIO: float = 0.15    # 记忆注入最大占输入预算比例
+    CONTEXT_HISTORY_TOKEN_RATIO: float = 0.12   # 历史会话注入最大占输入预算比例
+    CONTEXT_SNAPSHOT_MIN_INTERVAL_SECONDS: float = 20.0   # 工作记忆增量落盘最小间隔
+    CONTEXT_SNAPSHOT_MAX_INTERVAL_SECONDS: float = 120.0  # 距上次落盘最大间隔（安全边界）
+    CONTEXT_SNAPSHOT_EVERY_STEPS: int = 12      # 每 N 步兜底保存一次快照
+
+    # ── Project / User Long-term Memory（阶段三）───────────────────────────
+    LONG_TERM_MEMORY_ENABLED: bool = True       # 长期记忆总开关（关闭时 API/Worker 不启用）
+    PROJECT_MEMORY_EXTRACTION_ENABLED: bool = False  # Run 终态异步提取（先 observe 再开启）
+    PROJECT_MEMORY_RETRIEVAL_ENABLED: bool = False   # 自动注入项目/用户记忆（Shadow 后开启）
+    # 按任务类型收窄检索（逗号分隔前缀；默认文档任务不自动注入长期记忆）
+    PROJECT_MEMORY_RETRIEVAL_SKIP_TASK_PREFIXES: str = "document"
+    TEAM_MEMORY_HANDOFF_ENABLED: bool = False        # Leader→Member MemoryBundle 分发
+    LONG_TERM_MEMORY_WORKER_ENABLED: bool = True     # Durable Extraction Worker
+    LONG_TERM_MEMORY_INTERVAL: float = 5.0      # Worker 轮询间隔（秒）
+    LONG_TERM_MEMORY_BATCH: int = 5             # 单轮最多处理 Job 数
+    LONG_TERM_MEMORY_MAX_ATTEMPTS: int = 3      # 提取失败最大重试次数
+    LONG_TERM_MEMORY_LEASE_SECONDS: int = 120   # Job 租约时长
+    LONG_TERM_MEMORY_EXTRACT_TIMEOUT: float = 60.0   # 单次提取模型调用超时
+    LONG_TERM_MEMORY_EXTRACT_MAX_TOKENS: int = 1200  # 单次提取输出上限
+    LONG_TERM_MEMORY_TOP_K: int = 6             # 检索返回条数
+    LONG_TERM_MEMORY_TOKEN_BUDGET: int = 800    # 注入上下文的记忆 Token 上限
+    LONG_TERM_MEMORY_QDRANT_COLLECTION: str = "long_term_memories"
+    LONG_TERM_MEMORY_MIN_CONFIDENCE: float = 0.55  # 低于该置信度不注入
+    LONG_TERM_MEMORY_MAX_ITEMS_PER_RUN: int = 8    # 单 Run 最多提取条目
+
     # ── Durable Execution（Phase 2）：Worker 租约协调 ────────────────────
     AGENT_RUNTIME_WORKER_ID: str = ""           # Worker 标识（空=自动生成 hostname-pid-随机）
     AGENT_RUNTIME_LEASE_SECONDS: int = 60       # Run 租约时长；过期后可被其他 Worker 接管

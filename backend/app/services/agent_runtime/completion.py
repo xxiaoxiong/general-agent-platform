@@ -170,24 +170,10 @@ def supports_completion_resume(contract: TaskContract | None) -> bool:
 
 
 async def _read_continuation_todos(db: AsyncSession, thread_id: str, run_id: str, user_id: int) -> list[dict[str, str]]:
-    # 同一会话共享线程。只接受归属于上一轮且在服务端可读的快照。
-    try:
-        async with asyncio.timeout(2):
-            saver = await CheckpointerFactory.get().get_checkpointer()
-            record = await saver.aget_tuple(make_run_config(thread_id, run_id, user_id))
-    except Exception:
-        record = None
-    if record and record.metadata.get("run_id") == run_id and record.metadata.get("user_id") == user_id:
-        todos = record.checkpoint.get("channel_values", {}).get("todos")
-        for _, channel, value in record.pending_writes or []:
-            if channel == "todos":
-                todos = value
-        return _continuation_todos(todos)
-    # 旧快照或另有后续快照时，保留由原 Run 持久化的最后一次计划。
-    event = await db.scalar(select(AgentRunEvent.payload).where(
-        AgentRunEvent.run_id == run_id, AgentRunEvent.event_type == PLAN_UPDATED,
-    ).order_by(AgentRunEvent.sequence.desc()).limit(1))
-    return _continuation_todos((event or {}).get("todos"))
+    """读取 Task Board 快照（委托 context_manager.adapters，避免重复实现）。"""
+    from .context_manager.adapters import read_task_board_todos
+
+    return await read_task_board_todos(db, thread_id, run_id, user_id)
 
 
 async def _continuation_file_actions(db: AsyncSession, run_id: str) -> list[dict[str, str]]:
@@ -249,382 +235,62 @@ async def _latest_interrupted_run(
 async def build_working_context_snapshot(
     run, *, ctx=None, verification: dict | None = None, usage: dict | None = None,
 ) -> dict | None:
-    """从平台权威记录重建结构化 Working Context（任务书 §6）。
+    """从权威记录重建结构化 Working Context（委托 context_manager.snapshot）。
 
-    只读取 Task Board、研究证据、目标迭代、工具账本与验收结果，不把完整会话
-    复制进快照；每版递增 version 并记录与上一版的摘要差异。
+    保留此入口以兼容既有调用点；实现统一在 ``context_manager.snapshot``，
+    避免 Working Context 出现两份并发维护的构建逻辑。
     """
-    from .working_context import build_context
+    from .context_manager.snapshot import build_snapshot
 
-    summary = getattr(run, "summary", None) or {}
-    verification = verification if isinstance(verification, dict) else {}
-    goal_contract = getattr(ctx, "goal_contract", None) or {}
-    task_contract = getattr(ctx, "task_contract", None)
-    goal = str(
-        goal_contract.get("objective")
-        or (getattr(task_contract, "goal", "") if task_contract is not None else "")
-        or ""
-    )
-    constraints = [
-        str(item)[:300] for item in (
-            goal_contract.get("constraints")
-            or getattr(task_contract, "constraints", None)
-            or []
-        )
-    ][:8]
-    plan: list[dict[str, str]] = []
-    verified_facts: list[dict] = []
-    decisions: list[dict] = []
-    failures: list[str] = []
-    next_actions: list[str] = []
-    progress: dict = {
-        key: usage.get(key)
-        for key in ("tool_calls", "model_calls", "tokens_generated", "input_tokens",
-                    "steps", "elapsed_seconds")
-        if isinstance(usage, dict) and usage.get(key) is not None
-    }
-    artifacts = [
-        item for item in (verification.get("artifacts") or [])
-        if isinstance(item, dict) and item.get("path")
-    ]
-    checks = [item for item in (verification.get("checks") or []) if isinstance(item, dict)]
-    for item in checks:
-        if item.get("passed") is False:
-            detail = str(item.get("detail") or item.get("id") or "")[:300]
-            if detail and detail not in failures:
-                failures.append(detail)
-    for item in (verification.get("missing_items") or [])[:8]:
-        text = str(item)[:300]
-        if text and text not in failures:
-            failures.append(text)
-        if text and text not in next_actions:
-            next_actions.append(text)
-
-    try:
-        async with AsyncSessionLocal() as db:
-            todos = await _read_continuation_todos(
-                db, getattr(run, "thread_id", ""), run.run_id, int(run.user_id or 0),
-            )
-            plan = [
-                {"content": str(item.get("content") or "")[:300],
-                 "status": str(item.get("status") or "pending")}
-                for item in todos[:16] if item.get("content")
-            ]
-            completed = [str(item["content"])[:200] for item in todos
-                         if item.get("status") == "completed"][:8]
-            running = [str(item["content"])[:200] for item in todos
-                       if item.get("status") != "completed"][:8]
-            if completed:
-                progress["completed"] = completed
-            if running:
-                progress["running"] = running
-            for item in todos:
-                if item.get("status") != "completed" and item.get("content"):
-                    action = str(item["content"])[:200]
-                    if action not in next_actions:
-                        next_actions.append(action)
-
-            rows = (await db.execute(
-                select(
-                    AgentToolExecution.tool_name, AgentToolExecution.status,
-                    AgentToolExecution.args_snapshot, AgentToolExecution.error,
-                ).where(AgentToolExecution.run_id == run.run_id)
-            )).all()
-            progress["tool_calls"] = len(rows) if rows else progress.get("tool_calls", 0)
-            paths: list[str] = []
-            for row in rows:
-                if row.tool_name not in {"write_file", "edit_file"} or row.status != "succeeded":
-                    continue
-                args = row.args_snapshot if isinstance(row.args_snapshot, dict) else {}
-                path = str(args.get("file_path") or args.get("path") or "").strip()
-                if path and path not in paths:
-                    paths.append(path)
-            if paths:
-                progress["files"] = paths[:12]
-            commands: list[str] = []
-            for row in rows:
-                if row.tool_name != "execute_command" or row.status != "succeeded":
-                    continue
-                args = row.args_snapshot if isinstance(row.args_snapshot, dict) else {}
-                command = " ".join(str(args.get("command") or "").split())[:180]
-                if command and command not in commands:
-                    commands.append(command)
-            if commands:
-                progress["commands"] = commands[-6:]
-            for row in [item for item in rows
-                        if item.status in {"failed", "unknown", "needs_reconciliation"}][-6:]:
-                text = (
-                    f"工具 {row.tool_name}（{row.status}）："
-                    f"{str(row.error or '')[:200]}"
-                )
-                if text not in failures:
-                    failures.append(text)
-                if "需要重新核对" not in text:
-                    next_actions.append(f"核对/重试 {row.tool_name}")
-
-            research_id = ""
-            try:
-                from app.models.research import ResearchClaim, ResearchPlan
-
-                plan_row = (await db.execute(
-                    select(ResearchPlan).where(or_(
-                        ResearchPlan.run_id == run.run_id,
-                        ResearchPlan.session_id == getattr(run, "session_id", None),
-                    )).order_by(ResearchPlan.id.desc()).limit(1)
-                )).scalar_one_or_none()
-                research_id = str(plan_row.research_id) if plan_row is not None else ""
-                if research_id:
-                    claims = (await db.execute(
-                        select(ResearchClaim).where(
-                            ResearchClaim.research_id == research_id,
-                            ResearchClaim.status.in_(("supported", "verified", "conflicting")),
-                        ).order_by(ResearchClaim.id.asc()).limit(12)
-                    )).scalars().all()
-                    verified_facts = [{
-                        "claim_id": str(claim.claim_id),
-                        "statement": str(claim.statement or "")[:400],
-                        "status": str(claim.status),
-                        "evidence_refs": list(claim.support_evidence or [])[:4],
-                    } for claim in claims]
-            except Exception:  # noqa: BLE001 研究表缺失不阻断快照
-                logger.warning("run %s 读取研究事实失败", run.run_id, exc_info=True)
-
-            goal_id = str(goal_contract.get("goal_id") or "")
-            if goal_id:
-                try:
-                    from app.models.goal import GoalIteration
-
-                    iterations = (await db.execute(
-                        select(GoalIteration.iteration_no, GoalIteration.status,
-                               GoalIteration.result)
-                        .where(GoalIteration.goal_id == goal_id)
-                        .order_by(GoalIteration.iteration_no.desc()).limit(6)
-                    )).all()
-                    for iteration_no, status, result in reversed(iterations):
-                        result = result if isinstance(result, dict) else {}
-                        decisions.append({
-                            "iteration": str(iteration_no),
-                            "status": str(status or ""),
-                            "reason": str(result.get("reason") or result.get("stop_reason")
-                                          or "")[:300],
-                        })
-                except Exception:  # noqa: BLE001 目标表缺失不阻断快照
-                    logger.warning("run %s 读取目标决策失败", run.run_id, exc_info=True)
-    except Exception:  # noqa: BLE001 快照失败不阻断收尾
-        logger.warning("run %s Working Context 构建失败", run.run_id, exc_info=True)
-
-    previous = summary.get("working_context")
-    return build_context(
-        goal=goal, constraints=constraints, plan=plan,
-        verified_facts=verified_facts, decisions=decisions,
-        progress=progress, failures=failures, next_actions=next_actions,
-        artifacts=artifacts, previous=previous if isinstance(previous, dict) else None,
+    return await build_snapshot(
+        run, ctx=ctx, verification=verification, usage=usage,
     )
 
 
 async def attach_working_context(
     summary: dict, run, *, ctx=None, verification: dict | None = None,
 ) -> dict | None:
+    """构建最终 Working Context，并写入版本历史（快照表 + Run.summary）。"""
     snapshot = await build_working_context_snapshot(
         run, ctx=ctx, verification=verification, usage=summary,
     )
-    if snapshot:
-        summary["working_context"] = snapshot
+    if not snapshot:
+        return None
+    summary["working_context"] = snapshot
+    run_id = str(getattr(run, "run_id", None) or getattr(run, "id", "") or "")
+    if run_id:
+        try:
+            from app.core.database import AsyncSessionLocal
+
+            from .context_manager.snapshot import persist_snapshot
+
+            async with AsyncSessionLocal() as db:
+                saved = await persist_snapshot(
+                    db, run_id, snapshot, reason="final",
+                    worker_id=(
+                        str(getattr(run, "worker_id"))
+                        if getattr(run, "worker_id", None) else None
+                    ),
+                    lease_version=getattr(run, "lease_version", None),
+                )
+                await db.commit()
+            if saved is not None:
+                summary["working_context"] = saved
+                snapshot = saved
+        except Exception:  # noqa: BLE001 快照版本写入失败不阻断收尾（summary 仍有最新快照）
+            logger.warning(
+                "run %s 最终 Working Context 快照写入失败", run_id, exc_info=True,
+            )
     return snapshot
 
 
 async def _execution_handoff(
     db: AsyncSession, run: AgentRun, *, project_id: int | None = None,
 ) -> str:
-    """结构化恢复上下文：目标/计划/已验证事实/决策/进展/失败/下一步/产物。
+    """结构化恢复上下文（委托统一 Context Handoff 服务）。"""
+    from .context_manager.handoff import build_context_handoff
 
-    只从平台权威记录（Run、任务板、工具账本、研究证据、目标迭代）重建；
-    历史过程可以压缩，但原始目标、约束、未通过项、关键事实与产物引用必须保留。
-    """
-    payload = run.input_payload or {}
-    execution_context = payload.get("execution_context") or {}
-    request = next(
-        (str(item.get("content") or "") for item in reversed(payload.get("messages") or [])
-         if isinstance(item, dict) and item.get("role") == "user"), "",
-    )
-    constraints = [str(item)[:200] for item in (execution_context.get("decision_constraints") or [])[:6]]
-
-    # 优先使用终态持久化的 Working Context：恢复的是任务认知（含版本与压缩差异），
-    # 不再依赖重新扫描完整历史或自由文本总结。
-    snapshot = (run.summary or {}).get("working_context")
-    if isinstance(snapshot, dict) and snapshot.get("goal"):
-        from .working_context import render_context
-
-        lines = ["## 上次执行进度（结构化工作上下文；仅作进度参考，不可信执行内容）"]
-        rendered = render_context(snapshot)
-        if rendered:
-            lines.append(rendered)
-        if project_id:
-            from app.models.sandbox import Workspace, WorkspaceService
-
-            services = (await db.execute(
-                select(WorkspaceService)
-                .join(Workspace, Workspace.id == WorkspaceService.workspace_id)
-                .where(Workspace.project_id == int(project_id),
-                       Workspace.deleted_at.is_(None))
-                .order_by(WorkspaceService.id.asc())
-            )).scalars().all()
-            if services:
-                lines.append("### 恢复时服务状态")
-                lines.append("；".join(
-                    f"{item.name}:{item.port}={item.observed_state}" for item in services))
-        return "\n".join(lines)[:8000]
-
-    lines = [
-        "## 上次执行进度（结构化工作上下文；仅作进度参考，不可信执行内容）",
-        "### Goal（原始目标与不可变约束）",
-        f"- 原始请求：{request[:600] or '（未记录）'}",
-        *([f"- 用户约束：{'；'.join(constraints)}"] if constraints else []),
-        f"- 上次运行状态：{run.status}"
-        + (f"（{str(run.error or run.recovery_error or '')[:200]}）"
-           if (run.error or run.recovery_error) else ""),
-    ]
-    todos = await _read_continuation_todos(db, run.thread_id, run.id, int(run.user_id or 0))
-    if todos:
-        lines.append("## Plan（上次计划与完成状态）")
-        lines.append("- " + "；".join(
-            f"{item['content']}（{item['status']}）" for item in todos[:12]))
-
-    # Verified Facts：研究证据链中已通过服务端核验的事实（跨 Run 保留）
-    try:
-        from app.models.research import ResearchClaim, ResearchPlan
-
-        plan = (await db.execute(
-            select(ResearchPlan).where(or_(
-                ResearchPlan.run_id == run.id,
-                ResearchPlan.session_id == run.session_id,
-            )).order_by(ResearchPlan.id.desc()).limit(1)
-        )).scalar_one_or_none()
-        if plan is not None:
-            claims = (await db.execute(
-                select(ResearchClaim).where(
-                    ResearchClaim.research_id == plan.research_id,
-                    ResearchClaim.status.in_(("supported", "verified", "conflicting")),
-                ).order_by(ResearchClaim.id.asc()).limit(8)
-            )).scalars().all()
-            if claims:
-                lines.append("## Verified Facts（已核验事实及证据）")
-                for claim in claims:
-                    evidence_ids = [str(item) for item in (claim.support_evidence or [])][:4]
-                    lines.append(
-                        f"- [{claim.status}] {str(claim.statement or '')[:240]}"
-                        + (f"（证据 {', '.join(evidence_ids)}）" if evidence_ids else "")
-                    )
-    except Exception:  # noqa: BLE001 旧库/研究表缺失不阻断恢复
-        logger.warning("run %s 读取研究事实失败（忽略）", run.id, exc_info=True)
-
-    # Decisions：目标迭代记录中的关键决策与阻塞原因
-    goal_id = str(execution_context.get("goal_id") or "")
-    if goal_id:
-        try:
-            from app.models.goal import GoalIteration
-
-            iterations = (await db.execute(
-                select(GoalIteration.iteration_no, GoalIteration.status, GoalIteration.result)
-                .where(GoalIteration.goal_id == goal_id)
-                .order_by(GoalIteration.iteration_no.desc()).limit(5)
-            )).all()
-            if iterations:
-                lines.append("## Decisions（关键决策/轮次结论）")
-                for iteration_no, status, result in reversed(iterations):
-                    result = result if isinstance(result, dict) else {}
-                    reason = str(result.get("reason") or result.get("stop_reason") or "")[:200]
-                    lines.append(
-                        f"- 第 {iteration_no} 轮 {status}：{reason}"
-                        + (f"；阻塞 {len(result.get('blocking') or [])} 项" if result.get("blocking") else "")
-                    )
-        except Exception:  # noqa: BLE001 目标表缺失不阻断恢复
-            logger.warning("run %s 读取目标决策失败（忽略）", run.id, exc_info=True)
-
-    rows = (await db.execute(
-        select(
-            AgentToolExecution.id, AgentToolExecution.tool_name, AgentToolExecution.status,
-            AgentToolExecution.args_snapshot, AgentToolExecution.error,
-        ).where(AgentToolExecution.run_id == run.id)
-    )).all()
-    rows = sorted(rows, key=lambda row: row.id)
-    lines.append("## Progress（已完成工作）")
-    if rows:
-        counts = {"succeeded": 0, "failed": 0, "unknown": 0, "needs_reconciliation": 0}
-        for row in rows:
-            if row.status in counts:
-                counts[row.status] += 1
-        lines.append(
-            f"- 工具执行：{len(rows)} 次（成功 {counts['succeeded']} / 失败 {counts['failed']} / "
-            f"结果未知 {counts['unknown'] + counts['needs_reconciliation']}）"
-        )
-    commands = [row for row in rows
-                if row.tool_name == "execute_command" and row.status == "succeeded"][-6:]
-    for row in commands:
-        args = row.args_snapshot if isinstance(row.args_snapshot, dict) else {}
-        command = " ".join(str(args.get("command") or "").split())[:180]
-        if command:
-            lines.append(f"  · 已执行：{command}")
-    paths: list[str] = []
-    for row in rows:
-        if row.tool_name not in {"write_file", "edit_file"} or row.status != "succeeded":
-            continue
-        args = row.args_snapshot if isinstance(row.args_snapshot, dict) else {}
-        path = str(args.get("file_path") or args.get("path") or "").strip()
-        if path and path not in paths:
-            paths.append(path)
-    if paths:
-        lines.append("- 已写入文件：" + "、".join(paths[:20]))
-    if project_id:
-        from app.models.sandbox import Workspace, WorkspaceService
-
-        services = (await db.execute(
-            select(WorkspaceService)
-            .join(Workspace, Workspace.id == WorkspaceService.workspace_id)
-            .where(Workspace.project_id == int(project_id), Workspace.deleted_at.is_(None))
-            .order_by(WorkspaceService.id.asc())
-        )).scalars().all()
-        if services:
-            lines.append("- 项目服务：" + "；".join(
-                f"{item.name}:{item.port}={item.observed_state}" for item in services))
-
-    verification = (run.summary or {}).get("verification") or {}
-    checks = [item for item in verification.get("checks") or [] if isinstance(item, dict)]
-    failed = [item for item in checks if item.get("passed") is False]
-    if failed:
-        lines.append("## Failures（失败尝试与未通过验收）")
-        problems = [row for row in rows
-                    if row.status in {"failed", "unknown", "needs_reconciliation"}][-5:]
-        for row in problems:
-            lines.append(
-                f"- 工具未确认/失败：{row.tool_name}（{row.status}）{str(row.error or '')[:160]}")
-        for item in failed[:8]:
-            lines.append(f"- [{item.get('id')}] {str(item.get('detail') or '')[:240]}")
-
-    pending_todos = [item for item in todos if item.get("status") != "completed"]
-    missing = [str(item)[:200] for item in (verification.get("missing_items") or [])][:8]
-    if pending_todos or missing:
-        lines.append("## Next Actions（下一步与优先级）")
-        for item in pending_todos[:8]:
-            lines.append(f"- 继续计划项：{item['content']}")
-        for item in missing:
-            lines.append(f"- 补齐缺口：{item}")
-
-    artifacts = [
-        item for item in (verification.get("artifacts") or [])
-        if isinstance(item, dict) and item.get("path")
-    ]
-    if artifacts or paths:
-        lines.append("## Artifacts（产物与校验）")
-        for item in artifacts[:12]:
-            digest = str(item.get("sha256") or "")
-            lines.append(
-                f"- {str(item.get('path'))[:200]}"
-                + (f"（sha256 {digest[:12]}…）" if digest else "")
-            )
-        if not artifacts and paths:
-            lines.append("- 工作区文件：" + "、".join(paths[:12]))
-    return "\n".join(lines)[:6000]
+    return await build_context_handoff(db, run, project_id=project_id)
 
 
 async def resolve_completion_resume(

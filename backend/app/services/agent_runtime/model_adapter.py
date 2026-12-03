@@ -65,6 +65,25 @@ def build_chat_model(
     if max_tokens:
         kwargs["max_tokens"] = int(max_tokens)
 
+    # Context Manager（任务书 §5.1.1）：把平台模型窗口写入 LangChain model profile。
+    # DeepAgents 摘要中间件据此判断输入预算（而不再依赖缺失 profile 时的 170k 默认值）；
+    # 平台仍显式配置摘要阈值，profile 只作为框架级兜底与溢出检查依据。
+    try:
+        from .context_manager.policy import ContextPolicy
+
+        policy = ContextPolicy.from_model_config(model_config)
+        kwargs["profile"] = {
+            "max_input_tokens": int(policy.input_budget),
+            "max_output_tokens": int(policy.reserved_output_tokens),
+        }
+    except Exception as exc:  # noqa: BLE001 profile 注入失败不阻断模型构造
+        import logging
+
+        logging.getLogger("ai_plat.context_manager").warning(
+            "模型 %s 上下文 profile 注入失败（回退框架默认）：%s",
+            model_config.get("name"), exc,
+        )
+
     # TLS：verify=False 仅在显式配置 AGENT_TLS_VERIFY=false 时允许
     # P2-03：非默认 TLS 配置经 ModelClientFactory 复用连接（不再每构一建）
     if not verify or ca_bundle:

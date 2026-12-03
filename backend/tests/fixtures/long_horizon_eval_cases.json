@@ -1,0 +1,997 @@
+{
+  "version": "lh-ctx-mem/v1",
+  "description": "Context & Memory Runtime 长程评测集（确定性检索链路；不含真实模型提取质量）",
+  "notes": [
+    "评测聚焦 Project/User Memory 检索正确性、ACL、冲突替代与 Team 最小分发。",
+    "历史会话原文检索由既有 Conversation Memory 评测集覆盖。"
+  ],
+  "memories": [
+    {
+      "key": "p101_stack",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目A 后端使用 FastAPI 框架，数据库使用 PostgreSQL 16",
+      "confidence": 0.95
+    },
+    {
+      "key": "p101_frontend",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目A 前端使用 Vue 3 与 Vite 构建",
+      "confidence": 0.95
+    },
+    {
+      "key": "p101_auth",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "constraint",
+      "content": "项目A 所有接口必须通过 JWT 鉴权，令牌有效期 2 小时",
+      "confidence": 0.95
+    },
+    {
+      "key": "p101_deploy",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目A 部署使用 Docker Compose，反向代理使用 Caddy",
+      "confidence": 0.95
+    },
+    {
+      "key": "p101_cache",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目A 缓存层使用 Redis 7，键前缀 gap:",
+      "confidence": 0.95
+    },
+    {
+      "key": "p101_test",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "technical_finding",
+      "content": "项目A 测试使用 pytest 与 pytest-asyncio，覆盖率门槛 80%",
+      "confidence": 0.92
+    },
+    {
+      "key": "p101_dir",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目A 后端代码位于 backend/app，前端位于 frontend/src",
+      "confidence": 0.95
+    },
+    {
+      "key": "p101_api",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目A REST 接口统一前缀 /api/v2，错误码使用 Problem Details",
+      "confidence": 0.93
+    },
+    {
+      "key": "p102_stack",
+      "owner": 2,
+      "project_id": 102,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目B 使用 Django 与 MySQL 8",
+      "confidence": 0.95
+    },
+    {
+      "key": "p102_queue",
+      "owner": 2,
+      "project_id": 102,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目B 使用 Celery 处理异步任务",
+      "confidence": 0.95
+    },
+    {
+      "key": "p102_frontend",
+      "owner": 2,
+      "project_id": 102,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目B 前端使用 React 18",
+      "confidence": 0.95
+    },
+    {
+      "key": "p103_stack",
+      "owner": 1,
+      "project_id": 103,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目C 使用 Go Gin 框架",
+      "confidence": 0.95
+    },
+    {
+      "key": "p103_db",
+      "owner": 1,
+      "project_id": 103,
+      "scope": "project",
+      "type": "project_fact",
+      "content": "项目C 使用 SQLite 作为本地数据库",
+      "confidence": 0.95
+    },
+    {
+      "key": "u_lang",
+      "owner": 1,
+      "project_id": null,
+      "scope": "user",
+      "type": "preference",
+      "content": "用户偏好：所有回答使用中文",
+      "confidence": 0.98
+    },
+    {
+      "key": "u_style",
+      "owner": 1,
+      "project_id": null,
+      "scope": "user",
+      "type": "preference",
+      "content": "用户偏好：先给结论再给步骤",
+      "confidence": 0.95
+    },
+    {
+      "key": "u_no_emoji",
+      "owner": 1,
+      "project_id": null,
+      "scope": "user",
+      "type": "constraint",
+      "content": "用户约束：不要使用表情符号",
+      "confidence": 0.98
+    },
+    {
+      "key": "u_tools",
+      "owner": 1,
+      "project_id": null,
+      "scope": "user",
+      "type": "preference",
+      "content": "用户偏好：优先使用命令行工具完成任务",
+      "confidence": 0.9
+    },
+    {
+      "key": "p101_dec_rest_active",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "decision",
+      "content": "项目A 决策：内部接口采用 REST，理由是调试成本低",
+      "confidence": 0.95
+    },
+    {
+      "key": "p101_dec_grpc_old",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "decision",
+      "content": "项目A 旧决策：内部接口采用 gRPC",
+      "confidence": 0.9,
+      "status": "superseded"
+    },
+    {
+      "key": "p101_dec_k8s",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "decision",
+      "content": "项目A 决策：暂不引入 Kubernetes，保持 Docker Compose",
+      "confidence": 0.93
+    },
+    {
+      "key": "p101_find_slow",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "technical_finding",
+      "content": "项目A 技术发现：首屏加载耗时约 1.2 秒，瓶颈在图片未压缩",
+      "confidence": 0.9
+    },
+    {
+      "key": "p101_find_bug",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "technical_finding",
+      "content": "项目A 技术发现：并发写入时曾出现 SQLite 锁冲突，已改为 PostgreSQL",
+      "confidence": 0.9
+    },
+    {
+      "key": "p101_find_retry",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "technical_finding",
+      "content": "项目A 失败经验：重复执行 npm install 不会修复依赖冲突，应先删除 node_modules",
+      "confidence": 0.88
+    },
+    {
+      "key": "p101_todo_docs",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "pending_task",
+      "content": "项目A 待办：补充部署文档与回滚步骤",
+      "confidence": 0.9
+    },
+    {
+      "key": "p101_milestone_v1",
+      "owner": 1,
+      "project_id": 101,
+      "scope": "project",
+      "type": "milestone",
+      "content": "项目A 里程碑：v1.0 已通过验收并上线",
+      "confidence": 0.95
+    }
+  ],
+  "cases": [
+    {
+      "id": "LH-001",
+      "category": "跨轮目标和约束记忆",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "后端使用哪个 Web 框架和数据库",
+      "task": "后端使用哪个 Web 框架和数据库",
+      "expected_keys": [
+        "p101_stack"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "FastAPI + PostgreSQL 16"
+    },
+    {
+      "id": "LH-002",
+      "category": "跨轮目标和约束记忆",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "前端用什么构建工具",
+      "task": "前端用什么构建工具",
+      "expected_keys": [
+        "p101_frontend"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "Vue 3 + Vite"
+    },
+    {
+      "id": "LH-003",
+      "category": "跨轮目标和约束记忆",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "接口鉴权方式和令牌有效期",
+      "task": "接口鉴权方式和令牌有效期",
+      "expected_keys": [
+        "p101_auth"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "JWT，2 小时"
+    },
+    {
+      "id": "LH-004",
+      "category": "跨轮目标和约束记忆",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "如何部署项目，反向代理是什么",
+      "task": "如何部署项目，反向代理是什么",
+      "expected_keys": [
+        "p101_deploy"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "Docker Compose + Caddy"
+    },
+    {
+      "id": "LH-005",
+      "category": "跨轮目标和约束记忆",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "缓存使用什么 Redis 键前缀",
+      "task": "缓存使用什么 Redis 键前缀",
+      "expected_keys": [
+        "p101_cache"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "Redis 7，前缀 gap:"
+    },
+    {
+      "id": "LH-006",
+      "category": "跨轮目标和约束记忆",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "测试框架和覆盖率门槛",
+      "task": "测试框架和覆盖率门槛",
+      "expected_keys": [
+        "p101_test"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "pytest，80%"
+    },
+    {
+      "id": "LH-007",
+      "category": "跨轮目标和约束记忆",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "后端代码目录在哪里",
+      "task": "后端代码目录在哪里",
+      "expected_keys": [
+        "p101_dir"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "backend/app"
+    },
+    {
+      "id": "LH-008",
+      "category": "跨轮目标和约束记忆",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "REST 接口前缀和错误码规范",
+      "task": "REST 接口前缀和错误码规范",
+      "expected_keys": [
+        "p101_api"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "/api/v2 + Problem Details"
+    },
+    {
+      "id": "LH-009",
+      "category": "技术决策及替代关系",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "内部接口最终采用 REST 还是 gRPC",
+      "task": "内部接口最终采用 REST 还是 gRPC",
+      "expected_keys": [
+        "p101_dec_rest_active"
+      ],
+      "forbidden_keys": [
+        "p101_dec_grpc_old"
+      ],
+      "max_items": 4,
+      "answer": "REST（gRPC 已替代）"
+    },
+    {
+      "id": "LH-010",
+      "category": "技术决策及替代关系",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "是否引入 Kubernetes",
+      "task": "是否引入 Kubernetes",
+      "expected_keys": [
+        "p101_dec_k8s"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "暂不引入，保持 Docker Compose"
+    },
+    {
+      "id": "LH-011",
+      "category": "技术决策及替代关系",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "内部接口方案的历史决策",
+      "task": "内部接口方案的历史决策",
+      "expected_keys": [
+        "p101_dec_rest_active"
+      ],
+      "forbidden_keys": [
+        "p101_dec_grpc_old"
+      ],
+      "max_items": 4,
+      "answer": "当前 REST，旧 gRPC 已 superseded"
+    },
+    {
+      "id": "LH-012",
+      "category": "技术决策及替代关系",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "内部接口使用 gRPC 的旧方案",
+      "task": "内部接口使用 gRPC 的旧方案",
+      "expected_keys": [
+        "p101_dec_rest_active"
+      ],
+      "forbidden_keys": [
+        "p101_dec_grpc_old"
+      ],
+      "max_items": 4,
+      "answer": "旧方案已失效，当前 REST"
+    },
+    {
+      "id": "LH-013",
+      "category": "项目架构事实",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 103,
+      "query": "项目C 使用什么框架",
+      "task": "项目C 使用什么框架",
+      "expected_keys": [
+        "p103_stack"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "Go Gin"
+    },
+    {
+      "id": "LH-014",
+      "category": "项目架构事实",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 103,
+      "query": "项目C 本地数据库",
+      "task": "项目C 本地数据库",
+      "expected_keys": [
+        "p103_db"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "SQLite"
+    },
+    {
+      "id": "LH-015",
+      "category": "项目架构事实",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "后端目录结构",
+      "task": "后端目录结构",
+      "expected_keys": [
+        "p101_dir"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "backend/app"
+    },
+    {
+      "id": "LH-016",
+      "category": "项目架构事实",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "错误码规范是什么",
+      "task": "错误码规范是什么",
+      "expected_keys": [
+        "p101_api"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "Problem Details"
+    },
+    {
+      "id": "LH-017",
+      "category": "项目架构事实",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "令牌有效期多久",
+      "task": "令牌有效期多久",
+      "expected_keys": [
+        "p101_auth"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "2 小时"
+    },
+    {
+      "id": "LH-018",
+      "category": "项目架构事实",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "前端框架版本",
+      "task": "前端框架版本",
+      "expected_keys": [
+        "p101_frontend"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "Vue 3"
+    },
+    {
+      "id": "LH-019",
+      "category": "项目架构事实",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "部署用的反向代理组件",
+      "task": "部署用的反向代理组件",
+      "expected_keys": [
+        "p101_deploy"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "Caddy"
+    },
+    {
+      "id": "LH-020",
+      "category": "项目架构事实",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "Redis 版本",
+      "task": "Redis 版本",
+      "expected_keys": [
+        "p101_cache"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "Redis 7"
+    },
+    {
+      "id": "LH-021",
+      "category": "历史会话定位",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": null,
+      "query": "用户希望用什么语言回答",
+      "task": "用户希望用什么语言回答",
+      "expected_keys": [
+        "u_lang"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "中文"
+    },
+    {
+      "id": "LH-022",
+      "category": "历史会话定位",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": null,
+      "query": "回答风格偏好，结论还是步骤",
+      "task": "回答风格偏好，结论还是步骤",
+      "expected_keys": [
+        "u_style"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "先结论后步骤"
+    },
+    {
+      "id": "LH-023",
+      "category": "历史会话定位",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": null,
+      "query": "用户对表情符号的要求",
+      "task": "用户对表情符号的要求",
+      "expected_keys": [
+        "u_no_emoji"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "不要表情符号"
+    },
+    {
+      "id": "LH-024",
+      "category": "历史会话定位",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": null,
+      "query": "用户偏好用什么工具",
+      "task": "用户偏好用什么工具",
+      "expected_keys": [
+        "u_tools"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "命令行工具"
+    },
+    {
+      "id": "LH-025",
+      "category": "历史会话定位",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "测试覆盖率要求",
+      "task": "测试覆盖率要求",
+      "expected_keys": [
+        "p101_test"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "80%"
+    },
+    {
+      "id": "LH-026",
+      "category": "失败经验与重复操作规避",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "首屏加载慢的原因",
+      "task": "首屏加载慢的原因",
+      "expected_keys": [
+        "p101_find_slow"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "图片未压缩，约 1.2s"
+    },
+    {
+      "id": "LH-027",
+      "category": "失败经验与重复操作规避",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "SQLite 锁冲突怎么解决",
+      "task": "SQLite 锁冲突怎么解决",
+      "expected_keys": [
+        "p101_find_bug"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "迁移 PostgreSQL"
+    },
+    {
+      "id": "LH-028",
+      "category": "失败经验与重复操作规避",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "npm install 依赖冲突怎么修复",
+      "task": "npm install 依赖冲突怎么修复",
+      "expected_keys": [
+        "p101_find_retry"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "删除 node_modules 后重装"
+    },
+    {
+      "id": "LH-029",
+      "category": "失败经验与重复操作规避",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "部署文档还缺什么",
+      "task": "部署文档还缺什么",
+      "expected_keys": [
+        "p101_todo_docs"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "部署文档与回滚步骤"
+    },
+    {
+      "id": "LH-030",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "实现 FastAPI 鉴权接口",
+      "task": "实现 FastAPI 鉴权接口",
+      "expected_keys": [
+        "p101_stack",
+        "p101_auth"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_stack、p101_auth"
+    },
+    {
+      "id": "LH-031",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "优化前端 Vite 构建",
+      "task": "优化前端 Vite 构建",
+      "expected_keys": [
+        "p101_frontend"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_frontend"
+    },
+    {
+      "id": "LH-032",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "编写部署文档",
+      "task": "编写部署文档",
+      "expected_keys": [
+        "p101_deploy",
+        "p101_todo_docs"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_deploy、p101_todo_docs"
+    },
+    {
+      "id": "LH-033",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "排查首屏性能",
+      "task": "排查首屏性能",
+      "expected_keys": [
+        "p101_find_slow"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_find_slow"
+    },
+    {
+      "id": "LH-034",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "修复依赖冲突",
+      "task": "修复依赖冲突",
+      "expected_keys": [
+        "p101_find_retry"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_find_retry"
+    },
+    {
+      "id": "LH-035",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "编写 REST 接口",
+      "task": "编写 REST 接口",
+      "expected_keys": [
+        "p101_api",
+        "p101_dec_rest_active"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_api、p101_dec_rest_active"
+    },
+    {
+      "id": "LH-036",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "配置 Redis 缓存",
+      "task": "配置 Redis 缓存",
+      "expected_keys": [
+        "p101_cache"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_cache"
+    },
+    {
+      "id": "LH-037",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "补充测试覆盖率",
+      "task": "补充测试覆盖率",
+      "expected_keys": [
+        "p101_test"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_test"
+    },
+    {
+      "id": "LH-038",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "迁移数据库到 PostgreSQL",
+      "task": "迁移数据库到 PostgreSQL",
+      "expected_keys": [
+        "p101_stack",
+        "p101_find_bug"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_stack、p101_find_bug"
+    },
+    {
+      "id": "LH-039",
+      "category": "多 Agent 知识交接",
+      "mode": "member_bundle",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "准备 v1.0 上线验收与部署",
+      "task": "准备 v1.0 上线验收与部署",
+      "expected_keys": [
+        "p101_milestone_v1",
+        "p101_deploy"
+      ],
+      "forbidden_keys": [],
+      "max_items": 5,
+      "answer": "p101_milestone_v1、p101_deploy"
+    },
+    {
+      "id": "LH-040",
+      "category": "中断恢复",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "项目当前版本里程碑",
+      "task": "项目当前版本里程碑",
+      "expected_keys": [
+        "p101_milestone_v1"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "v1.0 已上线"
+    },
+    {
+      "id": "LH-041",
+      "category": "中断恢复",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "里程碑验收",
+      "task": "里程碑验收",
+      "expected_keys": [
+        "p101_milestone_v1"
+      ],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "v1.0 通过验收"
+    },
+    {
+      "id": "LH-042",
+      "category": "旧记忆与当前事实冲突",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "内部接口方案现在是什么",
+      "task": "内部接口方案现在是什么",
+      "expected_keys": [
+        "p101_dec_rest_active"
+      ],
+      "forbidden_keys": [
+        "p101_dec_grpc_old"
+      ],
+      "max_items": 4,
+      "answer": "REST"
+    },
+    {
+      "id": "LH-043",
+      "category": "旧记忆与当前事实冲突",
+      "mode": "retrieval",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "gRPC 旧决策是否仍有效",
+      "task": "gRPC 旧决策是否仍有效",
+      "expected_keys": [
+        "p101_dec_rest_active"
+      ],
+      "forbidden_keys": [
+        "p101_dec_grpc_old"
+      ],
+      "max_items": 4,
+      "answer": "旧 gRPC 已失效"
+    },
+    {
+      "id": "LH-044",
+      "category": "权限隔离",
+      "mode": "no_answer",
+      "user_id": 1,
+      "project_id": 102,
+      "query": "Django MySQL 项目技术栈",
+      "task": "Django MySQL 项目技术栈",
+      "expected_keys": [],
+      "forbidden_keys": [
+        "p102_stack"
+      ],
+      "max_items": 4,
+      "answer": "无权访问项目B"
+    },
+    {
+      "id": "LH-045",
+      "category": "权限隔离",
+      "mode": "no_answer",
+      "user_id": 1,
+      "project_id": 102,
+      "query": "React 前端版本",
+      "task": "React 前端版本",
+      "expected_keys": [],
+      "forbidden_keys": [
+        "p102_frontend"
+      ],
+      "max_items": 4,
+      "answer": "无权访问项目B"
+    },
+    {
+      "id": "LH-046",
+      "category": "权限隔离",
+      "mode": "no_answer",
+      "user_id": 1,
+      "project_id": 102,
+      "query": "Celery 队列消费者配置",
+      "task": "Celery 队列消费者配置",
+      "expected_keys": [],
+      "forbidden_keys": [
+        "p102_queue"
+      ],
+      "max_items": 4,
+      "answer": "无权访问项目B"
+    },
+    {
+      "id": "LH-047",
+      "category": "权限隔离",
+      "mode": "no_answer",
+      "user_id": 2,
+      "project_id": 101,
+      "query": "FastAPI 后端技术栈",
+      "task": "FastAPI 后端技术栈",
+      "expected_keys": [],
+      "forbidden_keys": [
+        "p101_stack"
+      ],
+      "max_items": 4,
+      "answer": "用户2 无项目A权限"
+    },
+    {
+      "id": "LH-048",
+      "category": "无答案场景",
+      "mode": "no_answer",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "量子计算芯片的制程",
+      "task": "量子计算芯片的制程",
+      "expected_keys": [],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "无相关记忆"
+    },
+    {
+      "id": "LH-049",
+      "category": "无答案场景",
+      "mode": "no_answer",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "今天北京的天气",
+      "task": "今天北京的天气",
+      "expected_keys": [],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "无相关记忆"
+    },
+    {
+      "id": "LH-050",
+      "category": "无答案场景",
+      "mode": "no_answer",
+      "user_id": 1,
+      "project_id": 101,
+      "query": "如何训练大语言模型",
+      "task": "如何训练大语言模型",
+      "expected_keys": [],
+      "forbidden_keys": [],
+      "max_items": 4,
+      "answer": "无相关记忆"
+    }
+  ]
+}

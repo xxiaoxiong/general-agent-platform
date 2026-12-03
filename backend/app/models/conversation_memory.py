@@ -93,6 +93,10 @@ class ConversationMemorySetting(BaseModel):
     history_enabled = Column(Boolean, default=True, nullable=False)
     auto_retrieval_enabled = Column(Boolean, default=True, nullable=False)
     project_memory_enabled = Column(Boolean, default=True, nullable=False)
+    # 长期记忆（Project / User Memory）用户级开关：可分别关闭自动提取与自动检索
+    long_term_enabled = Column(Boolean, default=True, nullable=False)
+    long_term_extraction_enabled = Column(Boolean, default=True, nullable=False)
+    long_term_retrieval_enabled = Column(Boolean, default=True, nullable=False)
 
 
 class ConversationMemoryExclusion(BaseModel):

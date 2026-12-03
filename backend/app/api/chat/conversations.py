@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Optional
 
@@ -28,6 +29,8 @@ from app.api.common.schemas import (
     ConversationCreate, ConversationPatch, ConversationProjectPatch,
 )
 from app.api.common.serializers import conversation_to_dict
+
+logger = logging.getLogger("ai_plat.api.conversations")
 
 router = APIRouter(prefix="/conversations", tags=["conversations-v2"])
 
@@ -287,6 +290,17 @@ async def delete_conversation(
 
     await mark_session_deleted(db, session_id)
     await enqueue_delete_job(db, session_id=session_id, user_id=current_user.id)
+    # 长期记忆来源失效：立即标记不可检索，并异步清理派生向量索引
+    try:
+        from app.services.memory_runtime import repository as ltm_repository
+
+        await ltm_repository.expire_by_source(db, conversation_id=session_id)
+        await ltm_repository.enqueue_job(
+            db, job_key=f"expire:session:{session_id}", job_type="expire_source",
+            session_id=session_id, user_id=current_user.id,
+        )
+    except Exception:  # noqa: BLE001 记忆失效失败不阻断会话删除
+        logger.warning("会话 %s 长期记忆失效处理失败（忽略）", session_id, exc_info=True)
     await db.execute(
         delete(ConversationMemoryExclusion).where(
             ConversationMemoryExclusion.conversation_id == session_id

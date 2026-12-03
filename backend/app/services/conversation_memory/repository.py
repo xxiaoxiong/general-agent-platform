@@ -27,7 +27,11 @@ DEFAULT_SETTINGS = {
     "history_enabled": True,
     "auto_retrieval_enabled": True,
     "project_memory_enabled": True,
+    "long_term_enabled": True,
+    "long_term_extraction_enabled": True,
+    "long_term_retrieval_enabled": True,
 }
+_SETTING_KEYS = tuple(DEFAULT_SETTINGS.keys())
 
 
 async def load_settings(db: AsyncSession, user_id: int) -> Dict[str, Any]:
@@ -43,6 +47,13 @@ async def load_settings(db: AsyncSession, user_id: int) -> Dict[str, Any]:
         "history_enabled": bool(row.history_enabled),
         "auto_retrieval_enabled": bool(row.auto_retrieval_enabled),
         "project_memory_enabled": bool(row.project_memory_enabled),
+        "long_term_enabled": bool(getattr(row, "long_term_enabled", True)),
+        "long_term_extraction_enabled": bool(
+            getattr(row, "long_term_extraction_enabled", True)
+        ),
+        "long_term_retrieval_enabled": bool(
+            getattr(row, "long_term_retrieval_enabled", True)
+        ),
     }
 
 
@@ -57,21 +68,18 @@ async def update_settings(
     if row is None:
         row = ConversationMemorySetting(
             user_id=int(user_id),
-            history_enabled=bool(values.get("history_enabled", True)),
-            auto_retrieval_enabled=bool(values.get("auto_retrieval_enabled", True)),
-            project_memory_enabled=bool(values.get("project_memory_enabled", True)),
+            **{
+                key: bool(values.get(key, True))
+                for key in _SETTING_KEYS
+            },
         )
         db.add(row)
     else:
-        for key in ("history_enabled", "auto_retrieval_enabled", "project_memory_enabled"):
+        for key in _SETTING_KEYS:
             if key in values and values[key] is not None:
                 setattr(row, key, bool(values[key]))
     await db.flush()
-    return {
-        "history_enabled": bool(row.history_enabled),
-        "auto_retrieval_enabled": bool(row.auto_retrieval_enabled),
-        "project_memory_enabled": bool(row.project_memory_enabled),
-    }
+    return {key: bool(getattr(row, key, True)) for key in _SETTING_KEYS}
 
 
 def memory_enabled_for_run(agent_config: Optional[Dict[str, Any]], user_settings: Dict[str, Any]) -> bool:

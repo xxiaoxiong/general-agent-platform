@@ -137,6 +137,23 @@ def build_agent(
         temperature=ctx.agent_config.get("temperature"),
     )
 
+    # ── Context Manager（任务书 §5.1）：模型窗口 / 预算 / 摘要阈值 ──────
+    # Policy 由服务端模型配置推导；未配置窗口时使用保守默认值并记录 fallback。
+    from .context_manager.policy import ContextPolicy, context_manager_enabled
+    from .context_manager.budget import ContextBudget
+
+    ctx.event_bus = ctx.event_bus or bus
+    if context_manager_enabled():
+        context_policy = ctx.context_policy or ContextPolicy.from_model_config(
+            model_config,
+            provider_name=str(provider.get("name") or ""),
+            run_id=ctx.run_id,
+        )
+        ctx.context_policy = context_policy
+        ctx.context_budget = ctx.context_budget or ContextBudget(context_policy)
+    else:
+        context_policy = None
+
     adapter = ToolAdapterFactory(ctx, policy, bus)
     langchain_tools = adapter.build(tool_specs)
 
@@ -165,13 +182,30 @@ def build_agent(
 
     loop_guard = InternalToolLoopGuard()
     subagent_specs = build_subagents(policy)
+
+    def _summarization_middleware():
+        """显式配置摘要中间件（按名替换 DeepAgents 默认实现，避免双摘要）。"""
+        if context_policy is None:
+            return None
+        from .context_manager.compressor import build_platform_summarization_middleware
+
+        return build_platform_summarization_middleware(
+            chat_model, backend, policy=context_policy, ctx=ctx, bus=bus,
+        )
+
+    summary_middleware = _summarization_middleware()
     if ctx.agent_config.get("_browser_required") and ctx.agent_config.get("browser_enabled"):
         # 用户明确要求浏览器检索时，researcher 子代理的协议仍要求 web_search，
         # 而本轮 web 检索工具已被收窄；移除该子代理，避免委派后无工具可用或编造结果。
         subagent_specs = [item for item in subagent_specs if item.get("name") != "researcher"]
     subagents = [
         {**sa, "tools": _subagent_tools(sa, adapter),
-         "middleware": [loop_guard, FilesystemMiddleware(tools=file_tools, backend=backend)]}
+         "middleware": [
+             loop_guard,
+             FilesystemMiddleware(tools=file_tools, backend=backend),
+             # 子代理与主代理同一套上下文策略（独立实例，按名替换自身默认摘要）
+             *([_summarization_middleware()] if context_policy is not None else []),
+         ]}
         for sa in subagent_specs
     ]
 
@@ -190,7 +224,15 @@ def build_agent(
     # limit_exceeded 状态（任务书 P0-A：超限返回明确 failed/limit_exceeded）
     # 预算 <=0 = 不限制：不挂对应 Limit 中间件（防真死循环仍由重复调用防护兜底）
     # FilesystemMiddleware 替换基栈同名中间件（按名替换、保留顺序），继承 permissions
-    middleware = [loop_guard, fs_middleware, TodoListMiddleware(), NativeToolBatchMiddleware()]
+    from .context_manager.guard import ExecutionBudgetGuard
+
+    middleware = [
+        loop_guard, fs_middleware, TodoListMiddleware(), NativeToolBatchMiddleware(),
+        # 普通对话/所有执行器的 Run 级预算闸门（含输入 + 输出 Token 总预算）
+        ExecutionBudgetGuard(ctx),
+    ]
+    if summary_middleware is not None:
+        middleware.append(summary_middleware)
     # 执行中补充要求是通用能力（不限目标模式）：每次模型调用前按稳定 ID 注入
     from .steering import SteeringMiddleware
 
@@ -210,6 +252,26 @@ def build_agent(
         )
 
     system_prompt = _compose_system_prompt(ctx, tool_specs)
+
+    # P0 保护区检查（任务书 §5.1.2）：系统规则 / 原始目标 / 硬约束 / 未决副作用
+    # 不能静默截断。System Prompt 本身已超输入预算时显式失败，要求重新规划。
+    if context_policy is not None:
+        from .context_manager.budget import ContextOverflowError
+        from .context_manager.estimator import estimate_text
+
+        system_tokens = estimate_text(system_prompt)
+        ctx.context_stats["system_prompt_tokens"] = system_tokens
+        if system_tokens >= context_policy.input_budget:
+            raise ContextOverflowError(
+                "上下文中保护区（系统规则 / 原始目标 / 硬约束 / 未决副作用）"
+                f"估算 {system_tokens} Token，已超过模型输入预算 {context_policy.input_budget}；"
+                "不能静默截断，请缩减注入内容或更换更大窗口的模型后重试。",
+                gaps=[{
+                    "key": "system_prompt",
+                    "priority": "P0",
+                    "tokens": system_tokens,
+                }],
+            )
 
     agent = create_deep_agent(
         chat_model,

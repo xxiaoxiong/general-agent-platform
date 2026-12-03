@@ -1,7 +1,10 @@
 # 长期记忆与项目记忆设计（阶段二，预留）
 
-状态：**设计预留，未实现**。阶段一已交付历史会话检索 MVP；本文件定义阶段二的
-数据模型、接口边界与演进路径，避免阶段一实现阻碍后续扩展。
+状态：**已实现（Context & Memory Runtime，Phase 3）**。阶段一已交付历史会话检索
+MVP；本文件定义阶段二的数据模型、接口边界与演进路径。实现与差异说明见
+`docs/historyFile/context-memory-runtime-delivery.md`（长期记忆表、Durable
+Extraction Worker、Candidate/Active 生命周期、ACL 检索与 API 已落地；
+StoreBackend 保留为轻量兼容入口）。
 
 ## 1. 目标
 

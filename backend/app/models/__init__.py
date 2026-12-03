@@ -12,6 +12,10 @@ from app.models.conversation_memory import (
     ConversationIndexEntry, ConversationIndexJob, ConversationMemoryExclusion,
     ConversationMemorySetting, ConversationMemoryShare,
 )
+from app.models.context_snapshot import AgentRunContextSnapshot
+from app.models.long_term_memory import (
+    LongTermMemory, LongTermMemoryFeedback, LongTermMemoryJob,
+)
 from app.models.team import (
     TeamArtifact, TeamMember, TeamMessage, TeamRun, TeamTask, TeamTaskDependency,
 )
@@ -52,6 +56,8 @@ __all__ = [
     "Agent", "AgentSession",
     "ConversationIndexEntry", "ConversationIndexJob", "ConversationMemorySetting",
     "ConversationMemoryExclusion", "ConversationMemoryShare",
+    "AgentRunContextSnapshot",
+    "LongTermMemory", "LongTermMemoryJob", "LongTermMemoryFeedback",
     "TeamRun", "TeamMember", "TeamTask", "TeamTaskDependency", "TeamMessage", "TeamArtifact",
     "DatabaseConnection",
     "AgentEvaluation", "EvolutionReport", "EvolutionChangeLog",

@@ -23,6 +23,8 @@ class MemberExecutionContext:
     acceptance: list[str] = field(default_factory=list)
     findings: list[dict[str, Any]] = field(default_factory=list)
     prior_result: str = ""
+    # Leader 按任务拆分的最小必要长期记忆（只读；成员不得据此扩大权限）
+    memory_context: str = ""
     profile: Optional[MemberProfile] = None
     # 追加输入（成员被消息/任务唤醒时注入；为空表示恢复原 Thread）
     incoming_messages: list[dict[str, Any]] = field(default_factory=list)
