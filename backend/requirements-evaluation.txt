@@ -1,0 +1,15 @@
+# Evaluation Runtime 专用依赖：在 Backend 依赖之上固定 DeepEval。
+# 安装：pip install -r requirements-evaluation.txt
+# 约束：不得为了安装 DeepEval 升级 LangGraph / LangChain / Pydantic /
+# OpenTelemetry / Langfuse；依赖冲突时优先隔离 Evaluation Worker。
+-r requirements.txt
+
+# DeepEval 评测引擎（Agent / Trajectory / Component / RAG / 多轮 / LLM-as-a-Judge）
+deepeval==4.3.7
+
+# ── 依赖冲突隔离（不升级 Runtime 核心依赖）──
+# DeepEval 4.3.7 要求 click>=8.0,<8.4；huggingface-hub 1.x 要求 click>=8.4.2。
+# 将 huggingface-hub 锁到 0.36.2（fastembed 0.9.1 的 >=0.20,<2.0 约束仍满足），
+# 使 click 保持 DeepEval 可接受版本，避免升级/降级 LangChain、Pydantic、OTel。
+huggingface-hub==0.36.2
+click==8.3.3

@@ -1237,6 +1237,26 @@ class StreamMixin:
                     lf_handler = None if private_document_content or is_team_run else make_callback_handler(run.run_id)
                     if lf_handler is not None:
                         callbacks.append(lf_handler)
+                    # DeepEval Callback 只对 Evaluation Run 启用（默认关闭）；普通对话
+                    # 与隐私场景（私有文档 / Team）不挂载，避免绕过既有脱敏策略。
+                    if (str(getattr(run, "source", "") or "") == "evaluation"
+                            and not private_document_content and not is_team_run):
+                        try:
+                            from app.services.evaluation.adapters.langgraph_callback import (
+                                build_evaluation_callback_handler,
+                                evaluation_trace_metadata,
+                            )
+
+                            eval_metadata = evaluation_trace_metadata(
+                                agent_config, run.run_id)
+                            eval_handler = build_evaluation_callback_handler(
+                                eval_metadata)
+                            if eval_handler is not None:
+                                callbacks.append(eval_handler)
+                        except Exception:  # noqa: BLE001 Trace 故障不得影响 Agent
+                            logger.warning(
+                                "run %s DeepEval Callback 接入失败（忽略）",
+                                run.run_id, exc_info=True)
                     config["callbacks"] = callbacks
                     if execution_context and run.attempt == 1:
                         with platform_span("task_route", run_id=run.run_id, attributes={

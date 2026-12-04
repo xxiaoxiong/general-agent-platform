@@ -1,4 +1,10 @@
-"""测评 Judge：基于完整执行证据的主观质量评估（任务书 §4.4）。
+"""Legacy LLM Judge（过渡期兼容；DeepEval 模式不再作为主路径）。
+
+主路径已迁移到 ``engines/deepeval_engine.py``（独立 Metric + Quality Gate）；
+本模块仅在 ``EVALUATION_ENGINE_MODE=legacy|shadow`` 时被旧评分路径调用，
+以及作为 DeepEval 不可用时的回滚适配器保留。新功能不得继续依赖本模块。
+
+测评 Judge：基于完整执行证据的主观质量评估（任务书 §4.4）。
 
 与旧版只读最终回答不同，Judge 输入包含：
 - 任务输入 / 期望 / 评分标准；

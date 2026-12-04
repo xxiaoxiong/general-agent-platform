@@ -1,9 +1,12 @@
-"""Agent 测评数据模型：数据集 / 测评运行 / 测评结果。
+"""Agent 测评数据模型：数据集 / 指标 Profile / 测评运行 / 测评结果 / Trace。
 
 - eval_datasets：测评数据集（含社区通用基准导入），可指定默认评分方式；
 - eval_dataset_items：数据集用例（输入 / 期望 / 评分标准）；
+- eval_metric_profiles / versions：可版本化的指标配置（Metric Profile）；
 - eval_runs：一次测评任务（对某 Agent × 某数据集批量跑用例）；
-- eval_run_items：单用例测评结果（快照 + 实际输出 + 评分 + 运行统计）。
+- eval_run_items：单用例测评结果（快照 + 实际输出 + 评分 + 运行统计）；
+- eval_traces：Trial 执行 Trace（DeepEval Callback / 平台事件适配，脱敏后持久化）；
+- eval_grades：Verifier / Judge / 独立 Metric 的评分历史。
 
 新表由 init_db() 自动创建（开发环境），生产环境由 Alembic 迁移创建。
 """
@@ -11,7 +14,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text,
-    Index, func,
+    Index, UniqueConstraint, func,
 )
 
 from app.models.base import Base
@@ -79,14 +82,64 @@ class EvalSuiteVersion(Base):
     )
 
 
+class EvalMetricProfile(Base):
+    """指标配置档案（Metric Profile）：一个可版本化的评测口径。
+
+    Profile 只维护身份与启停；具体指标、阈值、门禁和聚合策略固化在
+    EvalMetricProfileVersion 快照中，Campaign 创建时固定到具体版本。
+    """
+
+    __tablename__ = "eval_metric_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(64), nullable=False, unique=True, index=True)
+    name = Column(String(120), nullable=False)
+    description = Column(Text, default="")
+    # 适用任务类型（空=通用）；仅用于缺省 Profile 解析，不限制显式选择
+    task_types = Column(JSON, default=list)
+    is_active = Column(Boolean, default=True, nullable=False, server_default="1")
+    # 内置 Profile 由代码播种，允许随版本升级重建；用户 Profile 不允许覆盖
+    builtin = Column(Boolean, default=False, nullable=False, server_default="0")
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+    updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class EvalMetricProfileVersion(Base):
+    """Metric Profile 版本快照：指标、参数、阈值、硬门禁、聚合策略与摘要。"""
+
+    __tablename__ = "eval_metric_profile_versions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    profile_id = Column(Integer, ForeignKey("eval_metric_profiles.id"),
+                        nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    # 完整快照：{"key","version","metrics":[...],"hard_gates":[...],
+    #             "aggregation_policy":"no_blind_average","digest":...}
+    snapshot = Column(JSON, nullable=False)
+    digest = Column(String(64), nullable=False, index=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    published_at = Column(DateTime, nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("profile_id", "version_no",
+                         name="uq_eval_metric_profile_version"),
+    )
+
+
 class EvalGrade(Base):
-    """评分记录：Verifier / Judge 对 Trial 的评分历史（支持重新评分与追溯）。"""
+    """评分记录：Verifier / Judge / 独立 Metric 对 Trial 的评分历史。
+
+    兼容说明：旧记录 ``kind`` 为 verifier / judge / manual，score 为 0~10；
+    新引擎独立 Metric 记录 ``kind="metric"``，score 原样保存 0~1。两类记录
+    分开保存、禁止混合计算；高频筛选字段结构化并建索引。
+    """
 
     __tablename__ = "eval_grades"
 
     id = Column(Integer, primary_key=True, index=True)
     trial_id = Column(Integer, ForeignKey("eval_run_items.id"), nullable=False, index=True)
-    # verifier（确定性验证）/ judge（主观质量评估）
+    # verifier（确定性验证）/ judge（旧 LLM Judge）/ metric（新引擎独立指标）/ manual
     kind = Column(String(16), nullable=False, default="verifier")
     name = Column(String(64), nullable=False, default="")
     status = Column(String(16), nullable=False, default="unscored")
@@ -96,10 +149,53 @@ class EvalGrade(Base):
     evidence = Column(JSON, default=dict)
     model_config_id = Column(Integer, nullable=True)
     prompt_version = Column(String(32), nullable=True)
+    # ── 新引擎独立 Metric 字段（任务书 §8.2 / §4）──
+    engine = Column(String(24), nullable=True, index=True)
+    engine_version = Column(String(32), nullable=True)
+    metric_key = Column(String(64), nullable=True, index=True)
+    metric_version = Column(String(32), nullable=True)
+    threshold = Column(Float, nullable=True)
+    latency_ms = Column(Integer, nullable=True)
+    trace_id = Column(Integer, nullable=True, index=True)
+    profile_version_id = Column(
+        Integer, ForeignKey("eval_metric_profile_versions.id"),
+        nullable=True, index=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
 
     __table_args__ = (
         Index("ix_eval_grade_trial_kind", "trial_id", "kind"),
+        Index("ix_eval_grade_trial_metric", "trial_id", "metric_key"),
+    )
+
+
+class EvalTrace(Base):
+    """Trial 执行 Trace：避免把大 Trace 全部塞进 EvalRunItem.stats。
+
+    一个 Trial 可关联多个 Run Trace（多轮），scope=run 为单轮，
+    scope=trial 为 Trial 级聚合证据。Payload 必须脱敏并限制大小。
+    """
+
+    __tablename__ = "eval_traces"
+
+    id = Column(Integer, primary_key=True, index=True)
+    eval_run_item_id = Column(Integer, ForeignKey("eval_run_items.id"),
+                              nullable=False, index=True)
+    run_id = Column(String(36), nullable=True, index=True)
+    turn_index = Column(Integer, nullable=False, default=0, server_default="0")
+    # run（单轮 Run Trace）/ trial（Trial 级聚合）
+    scope = Column(String(16), nullable=False, default="run", index=True)
+    # deepeval_callback / platform_event_adapter
+    source = Column(String(32), nullable=False, default="platform_event_adapter")
+    trace_schema_version = Column(String(16), nullable=False, default="1")
+    trace_payload = Column(JSON, nullable=False, default=dict)
+    trace_digest = Column(String(64), nullable=False, index=True)
+    # redacted / redaction_failed / raw（仅内部调试，默认不写）
+    redaction_status = Column(String(24), nullable=False, default="redacted")
+    captured_at = Column(DateTime, nullable=False, server_default=func.now())
+    trace_metadata = Column("metadata", JSON, default=dict)
+
+    __table_args__ = (
+        Index("ix_eval_trace_item_run_scope", "eval_run_item_id", "run_id", "scope"),
     )
 
 
@@ -184,6 +280,14 @@ class EvalRun(Base):
     agent_id = Column(Integer, ForeignKey("agents.id"), nullable=False, index=True)
     # 被测对象固定版本（P0）：Campaign 创建时固定，执行期不再解析最新版本
     agent_version_id = Column(Integer, ForeignKey("agent_versions.id"), nullable=True)
+    # 指标 Profile（Campaign 创建时固定，执行期只读快照）
+    metric_profile_id = Column(Integer, ForeignKey("eval_metric_profiles.id"),
+                               nullable=True, index=True)
+    metric_profile_version_id = Column(
+        Integer, ForeignKey("eval_metric_profile_versions.id"),
+        nullable=True, index=True)
+    # 评分引擎模式快照：legacy / shadow / deepeval（创建时固定，重评分可显式覆盖）
+    engine_mode = Column(String(16), nullable=True)
     # pending / running / completed / failed / cancelled / cancel_requested
     status = Column(String(24), nullable=False, default="pending", index=True)
     # 同一 Case 重复 Trial 数（稳定性评估：pass@k / pass^k）

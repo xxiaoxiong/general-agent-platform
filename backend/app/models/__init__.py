@@ -24,8 +24,9 @@ from app.models.evolution import AgentEvaluation, EvolutionReport, EvolutionChan
 from app.models.skill import Skill
 from app.models.mcp_server import MCPServer
 from app.models.evaluation import (
-    EvalDataset, EvalDatasetItem, EvalGrade, EvalRun, EvalRunItem,
-    EvalSuite, EvalSuiteDataset, EvalSuiteVersion,
+    EvalDataset, EvalDatasetItem, EvalGrade, EvalMetricProfile,
+    EvalMetricProfileVersion, EvalRun, EvalRunItem,
+    EvalSuite, EvalSuiteDataset, EvalSuiteVersion, EvalTrace,
 )
 from app.models.document import (
     DocumentAsset, DocumentProfile, DocumentProfileVersion, DocumentVersion, RunInputRequest,
@@ -64,6 +65,7 @@ __all__ = [
     "Skill", "MCPServer",
     "EvalDataset", "EvalDatasetItem", "EvalRun", "EvalRunItem",
     "EvalSuite", "EvalSuiteDataset", "EvalSuiteVersion", "EvalGrade",
+    "EvalMetricProfile", "EvalMetricProfileVersion", "EvalTrace",
     "DocumentAsset", "DocumentProfile", "DocumentProfileVersion", "DocumentVersion", "RunInputRequest",
     "Project", "ProjectMember", "Workspace", "SandboxRunnerNode", "SandboxInstance",
     "SandboxJob", "SandboxResourceReservation", "WorkspaceService", "PreviewGrant",

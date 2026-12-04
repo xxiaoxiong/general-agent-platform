@@ -16,11 +16,13 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_superuser
+from app.core.config import settings
 from app.core.database import get_db
 from app.models.agent import Agent
 from app.models.evaluation import (
-    EvalDataset, EvalDatasetItem, EvalGrade, EvalRun, EvalRunItem,
-    EvalSuite, EvalSuiteDataset, EvalSuiteVersion,
+    EvalDataset, EvalDatasetItem, EvalGrade, EvalMetricProfile,
+    EvalMetricProfileVersion, EvalRun, EvalRunItem,
+    EvalSuite, EvalSuiteDataset, EvalSuiteVersion, EvalTrace,
 )
 
 router = APIRouter(prefix="/evaluation", tags=["evaluation"],
@@ -579,6 +581,193 @@ async def publish_suite(suite_id: int,
     }
 
 
+# ────────────────────────────── Metric Profile ──────────────────────────────
+
+
+class MetricProfileCreate(BaseModel):
+    key: str = Field(..., min_length=1, max_length=64)
+    name: str = Field(..., min_length=1, max_length=120)
+    description: str = ""
+    task_types: List[str] = Field(default_factory=list)
+    metrics: List[Dict[str, Any]] = Field(default_factory=list)
+    hard_gates: List[Dict[str, Any]] = Field(default_factory=list)
+    aggregation_policy: str = "no_blind_average"
+
+
+class MetricProfileVersionCreate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    metrics: List[Dict[str, Any]] = Field(default_factory=list)
+    hard_gates: List[Dict[str, Any]] = Field(default_factory=list)
+    aggregation_policy: str = "no_blind_average"
+
+
+async def _seed_builtin_profiles(db: AsyncSession) -> None:
+    from app.services.evaluation.profiles.builtin import builtin_profile_keys
+    from app.services.evaluation.profiles.resolver import (
+        ensure_builtin_profile_version,
+    )
+
+    for key in builtin_profile_keys():
+        await ensure_builtin_profile_version(db, key)
+
+
+@router.get("/metric-profiles")
+async def list_metric_profiles(
+    include_builtin: bool = True,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Metric Profile 列表（内置 Profile 自动播种，可版本化）。"""
+    from app.services.evaluation.profiles.resolver import (
+        latest_profile_version, profile_dict,
+    )
+
+    if include_builtin:
+        await _seed_builtin_profiles(db)
+        await db.commit()
+    profiles = (await db.execute(
+        select(EvalMetricProfile).order_by(
+            EvalMetricProfile.builtin.desc(), EvalMetricProfile.id)
+    )).scalars().all()
+    items = []
+    for profile in profiles:
+        if not include_builtin and profile.builtin:
+            continue
+        version = await latest_profile_version(db, profile.id)
+        items.append(profile_dict(profile, version))
+    return {"items": items}
+
+
+@router.post("/metric-profiles")
+async def create_metric_profile(
+    body: MetricProfileCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_superuser),
+) -> Dict[str, Any]:
+    """创建用户自定义 Metric Profile；metrics 非空时自动发布 v1。"""
+    from app.services.evaluation.profiles.resolver import (
+        latest_profile_version, profile_dict, publish_profile_version,
+    )
+
+    exists = (await db.execute(
+        select(EvalMetricProfile).where(EvalMetricProfile.key == body.key)
+    )).scalar_one_or_none()
+    if exists is not None:
+        raise HTTPException(409, "Metric Profile key 已存在")
+    profile = EvalMetricProfile(
+        key=body.key, name=body.name, description=body.description,
+        task_types=list(body.task_types), is_active=True, builtin=False,
+        created_by=current_user.id,
+    )
+    db.add(profile)
+    await db.flush()
+    version = None
+    if body.metrics:
+        try:
+            version = await publish_profile_version(
+                db, profile,
+                {
+                    "key": profile.key,
+                    "name": body.name,
+                    "description": body.description,
+                    "task_types": body.task_types,
+                    "metrics": body.metrics,
+                    "hard_gates": body.hard_gates,
+                    "aggregation_policy": body.aggregation_policy,
+                },
+                created_by=current_user.id,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+    await db.commit()
+    await db.refresh(profile)
+    if version is None:
+        version = await latest_profile_version(db, profile.id)
+    return profile_dict(profile, version)
+
+
+@router.get("/metric-profiles/{profile_id}")
+async def get_metric_profile(
+    profile_id: int, db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    from app.services.evaluation.profiles.resolver import (
+        latest_profile_version, profile_dict, version_brief,
+    )
+
+    profile = (await db.execute(
+        select(EvalMetricProfile).where(EvalMetricProfile.id == profile_id)
+    )).scalar_one_or_none()
+    if profile is None:
+        raise HTTPException(404, "Metric Profile 不存在")
+    versions = (await db.execute(
+        select(EvalMetricProfileVersion)
+        .where(EvalMetricProfileVersion.profile_id == profile_id)
+        .order_by(EvalMetricProfileVersion.version_no.desc())
+    )).scalars().all()
+    return {
+        **profile_dict(profile, versions[0] if versions else None),
+        "versions": [version_brief(version) for version in versions],
+        "latest_snapshot": (versions[0].snapshot if versions else None),
+    }
+
+
+@router.get("/metric-profiles/{profile_id}/versions")
+async def list_metric_profile_versions(
+    profile_id: int, db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    from app.services.evaluation.profiles.resolver import version_brief
+
+    rows = (await db.execute(
+        select(EvalMetricProfileVersion)
+        .where(EvalMetricProfileVersion.profile_id == profile_id)
+        .order_by(EvalMetricProfileVersion.version_no.desc())
+    )).scalars().all()
+    return {
+        "items": [{**version_brief(row), "snapshot": row.snapshot}
+                  for row in rows]
+    }
+
+
+@router.post("/metric-profiles/{profile_id}/versions")
+async def publish_metric_profile_version(
+    profile_id: int, body: MetricProfileVersionCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_superuser),
+) -> Dict[str, Any]:
+    """发布 Profile 新版本（历史版本不可变，可回滚到任意版本）。"""
+    from app.services.evaluation.profiles.resolver import (
+        publish_profile_version, version_brief,
+    )
+
+    profile = (await db.execute(
+        select(EvalMetricProfile).where(EvalMetricProfile.id == profile_id)
+    )).scalar_one_or_none()
+    if profile is None:
+        raise HTTPException(404, "Metric Profile 不存在")
+    if not body.metrics:
+        raise HTTPException(422, "metrics 不能为空")
+    try:
+        version = await publish_profile_version(
+            db, profile,
+            {
+                "key": profile.key,
+                "name": body.name or profile.name,
+                "description": (body.description
+                                if body.description is not None
+                                else profile.description),
+                "task_types": list(profile.task_types or []),
+                "metrics": body.metrics,
+                "hard_gates": body.hard_gates,
+                "aggregation_policy": body.aggregation_policy,
+            },
+            created_by=current_user.id,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    await db.commit()
+    return {**version_brief(version), "snapshot": version.snapshot}
+
+
 # ────────────────────────────── 测评任务 ──────────────────────────────
 
 
@@ -589,6 +778,11 @@ class RunCreateRequest(BaseModel):
     suite_version_id: Optional[int] = None
     agent_id: int
     agent_version_id: Optional[int] = None
+    # Metric Profile（为空=按任务类型解析内置 Profile）
+    metric_profile_id: Optional[int] = None
+    metric_profile_version_id: Optional[int] = None
+    # legacy / shadow / deepeval（为空=使用服务端默认配置）
+    engine_mode: Optional[str] = None
     approval_mode: str = "auto"
     use_memory: bool = False
     timeout_s: int = Field(180, ge=10, le=3600)
@@ -610,6 +804,9 @@ def _run_dict(r: EvalRun) -> Dict[str, Any]:
         "trials_per_case": int(r.trials_per_case or 1),
         "agent_id": r.agent_id,
         "agent_version_id": r.agent_version_id,
+        "metric_profile_id": r.metric_profile_id,
+        "metric_profile_version_id": r.metric_profile_version_id,
+        "engine_mode": r.engine_mode,
         "status": r.status,
         "config": r.config or {},
         "environment": r.environment or {},
@@ -632,6 +829,9 @@ async def create_run(body: RunCreateRequest, background: BackgroundTasks,
 
     name = (body.name or "").strip() or (
         f"测评-{datetime.utcnow():%Y%m%d-%H%M%S}")
+    if body.engine_mode and body.engine_mode not in (
+            "legacy", "shadow", "deepeval"):
+        raise HTTPException(422, f"不支持的评测引擎模式: {body.engine_mode}")
     if not body.dataset_id and not (body.suite_id or body.suite_version_id):
         raise HTTPException(422, "dataset_id 或 suite_id 至少提供一个")
     try:
@@ -642,6 +842,8 @@ async def create_run(body: RunCreateRequest, background: BackgroundTasks,
             suite_version_id=body.suite_version_id,
             agent_version_id=body.agent_version_id,
             trials_per_case=body.trials_per_case,
+            metric_profile_id=body.metric_profile_id,
+            metric_profile_version_id=body.metric_profile_version_id,
             config={
                 "approval_mode": body.approval_mode,
                 "use_memory": body.use_memory,
@@ -650,6 +852,9 @@ async def create_run(body: RunCreateRequest, background: BackgroundTasks,
                 "trials_per_case": body.trials_per_case,
                 "campaign_timeout_s": body.campaign_timeout_s,
                 "campaign_max_tokens": body.campaign_max_tokens,
+                "metric_profile_id": body.metric_profile_id,
+                "metric_profile_version_id": body.metric_profile_version_id,
+                "engine_mode": body.engine_mode,
             },
         )
     except ValueError as e:
@@ -817,7 +1022,9 @@ async def list_runs(
     stmt = select(
         EvalRun.id, EvalRun.name, EvalRun.dataset_id, EvalRun.agent_id,
         EvalRun.suite_id, EvalRun.suite_version_id, EvalRun.trials_per_case,
-        EvalRun.agent_version_id, EvalRun.status, EvalRun.aggregate,
+        EvalRun.agent_version_id, EvalRun.metric_profile_id,
+        EvalRun.metric_profile_version_id, EvalRun.engine_mode,
+        EvalRun.status, EvalRun.aggregate,
         EvalRun.config, EvalRun.environment, EvalRun.error,
         EvalRun.attempt, EvalRun.started_at, EvalRun.finished_at, EvalRun.created_at,
     )
@@ -835,6 +1042,9 @@ async def list_runs(
                 "suite_id": r.suite_id, "suite_version_id": r.suite_version_id,
                 "trials_per_case": int(r.trials_per_case or 1),
                 "agent_version_id": r.agent_version_id,
+                "metric_profile_id": r.metric_profile_id,
+                "metric_profile_version_id": r.metric_profile_version_id,
+                "engine_mode": r.engine_mode,
                 "status": r.status,
                 "aggregate": r.aggregate or {}, "config": r.config or {},
                 "environment": r.environment or {},
@@ -968,6 +1178,11 @@ async def get_run_item(item_id: int,
                 "id": g.id, "kind": g.kind, "name": g.name, "status": g.status,
                 "score": g.score, "passed": g.passed,
                 "detail": g.detail or {}, "evidence": g.evidence or {},
+                "engine": g.engine, "engine_version": g.engine_version,
+                "metric_key": g.metric_key, "metric_version": g.metric_version,
+                "threshold": g.threshold, "latency_ms": g.latency_ms,
+                "trace_id": g.trace_id,
+                "profile_version_id": g.profile_version_id,
                 "model_config_id": g.model_config_id,
                 "prompt_version": g.prompt_version,
                 "created_at": g.created_at.isoformat() if g.created_at else None,
@@ -1030,6 +1245,47 @@ async def regrade_item(item_id: int,
             for t in turns[:-1])
     else:
         judge_input = item.snap_input or ""
+    requested_mode = str(
+        body.get("engine_mode") or run.engine_mode
+        or getattr(settings, "EVALUATION_ENGINE_MODE", "legacy")
+        or "legacy").strip().lower()
+    if requested_mode not in ("legacy", "shadow", "deepeval"):
+        raise HTTPException(422, f"不支持的评测引擎模式: {requested_mode}")
+
+    # deepeval 模式：只执行新引擎，不调用旧 LLM Judge（避免重复计分/额外成本）
+    if requested_mode == "deepeval":
+        from app.services.evaluation.runner import _evaluate_with_engines
+
+        item.stats = stats
+        item.actual_output = item.actual_output or ""
+        item.execution_status = "succeeded"
+        evaluated = await _evaluate_with_engines(
+            db, run, item, engine_mode=requested_mode)
+        await db.execute(
+            update(EvalRunItem).where(EvalRunItem.id == item.id).values(
+                status=evaluated["legacy_status"],
+                execution_status=evaluated["execution_status"],
+                verification_status=evaluated["verification_status"],
+                grading_status=evaluated["grading_status"],
+                outcome=evaluated["outcome"],
+                score=evaluated["score"], passed=evaluated["passed"],
+                score_detail=evaluated["detail"], stats=stats,
+                snap_scoring_method=method,
+                snap_scoring_config=scoring_config,
+                error=None))
+        await db.commit()
+        await _refresh_aggregate(db, item.eval_run_id)
+        return {
+            "item_id": item.id,
+            "outcome": evaluated["outcome"],
+            "status": evaluated["legacy_status"],
+            "verification_status": evaluated["verification_status"],
+            "grading_status": evaluated["grading_status"],
+            "score": evaluated["score"],
+            "passed": evaluated["passed"],
+            "engine_mode": requested_mode,
+        }
+
     graded = await _grade_trial(
         db,
         item_id=item.id,
@@ -1046,6 +1302,22 @@ async def regrade_item(item_id: int,
         workspace_text=workspace_text,
         execution_status="succeeded",
     )
+    if requested_mode == "shadow":
+        from app.services.evaluation.runner import _evaluate_with_engines
+
+        item.stats = graded["stats"]
+        item.actual_output = item.actual_output or ""
+        item.execution_status = "succeeded"
+        evaluated = await _evaluate_with_engines(
+            db, run, item, engine_mode=requested_mode,
+            legacy_outcome=graded["outcome"],
+            legacy_detail=graded["detail"],
+        )
+        detail = dict(graded["detail"])
+        detail["shadow_evaluation"] = evaluated["detail"]
+        detail["quality_gate"] = evaluated["detail"].get("quality_gate")
+        graded = {**graded, "detail": detail}
+
     await db.execute(
         update(EvalRunItem).where(EvalRunItem.id == item.id).values(
             status=graded["legacy_status"],
@@ -1072,6 +1344,7 @@ async def regrade_item(item_id: int,
         "grading_status": graded["grading_status"],
         "score": graded["score"],
         "passed": graded["passed"],
+        "engine_mode": requested_mode,
     }
 
 
@@ -1342,6 +1615,160 @@ async def get_run_item_trace(
             ],
         })
     return {"item_id": item.id, "runs": runs_trace}
+
+
+@router.get("/run-items/{item_id}/traces")
+async def list_run_item_traces(
+    item_id: int,
+    scope: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Trial 全部 Run Trace（DeepEval Callback / 平台事件适配，已脱敏）。"""
+    item = (await db.execute(
+        select(EvalRunItem.id).where(EvalRunItem.id == item_id))).scalar_one_or_none()
+    if item is None:
+        raise HTTPException(404, "测评结果不存在")
+    stmt = select(EvalTrace).where(EvalTrace.eval_run_item_id == item_id)
+    if scope:
+        stmt = stmt.where(EvalTrace.scope == scope)
+    rows = (await db.execute(
+        stmt.order_by(EvalTrace.turn_index, EvalTrace.id))).scalars().all()
+    return {
+        "item_id": item_id,
+        "items": [
+            {
+                "id": row.id,
+                "run_id": row.run_id,
+                "turn_index": int(row.turn_index or 0),
+                "scope": row.scope,
+                "source": row.source,
+                "trace_schema_version": row.trace_schema_version,
+                "trace_digest": row.trace_digest,
+                "redaction_status": row.redaction_status,
+                "captured_at": (row.captured_at.isoformat()
+                                if row.captured_at else None),
+                "metadata": row.trace_metadata or {},
+                "trace": row.trace_payload or {},
+            }
+            for row in rows
+        ],
+    }
+
+
+@router.get("/run-items/{item_id}/grades")
+async def list_run_item_grades(
+    item_id: int,
+    kind: Optional[str] = None,
+    metric_key: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Trial 的独立 Metric Grade（0~1 原样保存，历史版本不覆盖）。"""
+    item = (await db.execute(
+        select(EvalRunItem.id).where(EvalRunItem.id == item_id))).scalar_one_or_none()
+    if item is None:
+        raise HTTPException(404, "测评结果不存在")
+    stmt = select(EvalGrade).where(EvalGrade.trial_id == item_id)
+    if kind:
+        stmt = stmt.where(EvalGrade.kind == kind)
+    if metric_key:
+        stmt = stmt.where(EvalGrade.metric_key == metric_key)
+    rows = (await db.execute(
+        stmt.order_by(EvalGrade.id.desc()).limit(200))).scalars().all()
+    return {
+        "item_id": item_id,
+        "items": [
+            {
+                "id": row.id, "kind": row.kind, "name": row.name,
+                "status": row.status, "score": row.score,
+                "passed": row.passed, "detail": row.detail or {},
+                "evidence": row.evidence or {},
+                "engine": row.engine, "engine_version": row.engine_version,
+                "metric_key": row.metric_key,
+                "metric_version": row.metric_version,
+                "threshold": row.threshold, "latency_ms": row.latency_ms,
+                "trace_id": row.trace_id,
+                "profile_version_id": row.profile_version_id,
+                "model_config_id": row.model_config_id,
+                "prompt_version": row.prompt_version,
+                "created_at": (row.created_at.isoformat()
+                               if row.created_at else None),
+            }
+            for row in rows
+        ],
+    }
+
+
+@router.get("/runs/{run_id}/metrics")
+async def get_run_metrics(
+    run_id: int, db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Campaign 指标聚合（按 metric_key / engine / status，纯客观统计）。"""
+    run = (await db.execute(
+        select(EvalRun).where(EvalRun.id == run_id))).scalar_one_or_none()
+    if run is None:
+        raise HTTPException(404, "测评任务不存在")
+    rows = (await db.execute(
+        select(EvalGrade, EvalRunItem.outcome)
+        .join(EvalRunItem, EvalGrade.trial_id == EvalRunItem.id)
+        .where(EvalRunItem.eval_run_id == run_id,
+               EvalGrade.kind == "metric")
+    )).all()
+    # Regrade 会追加历史 Grade；聚合只取每个 Trial + Metric 的最新一条
+    latest_rows = []
+    seen: set = set()
+    for grade, outcome in sorted(rows, key=lambda item: item[0].id, reverse=True):
+        key = (grade.trial_id, grade.metric_key)
+        if key in seen:
+            continue
+        seen.add(key)
+        latest_rows.append((grade, outcome))
+    groups: Dict[str, Dict[str, Any]] = {}
+    for grade, outcome in latest_rows:
+        key = grade.metric_key or grade.name or "unknown"
+        group = groups.setdefault(key, {
+            "metric_key": key,
+            "engine": grade.engine,
+            "metric_version": grade.metric_version,
+            "total": 0, "completed": 0, "failed": 0, "error": 0,
+            "skipped": 0, "not_applicable": 0, "needs_review": 0,
+            "scored": 0, "score_sum": 0.0, "passed": 0,
+            "latency": [],
+        })
+        group["total"] += 1
+        if grade.status in group:
+            group[grade.status] += 1
+        if grade.score is not None:
+            group["scored"] += 1
+            group["score_sum"] += float(grade.score)
+        if grade.passed is True:
+            group["passed"] += 1
+        if grade.latency_ms is not None:
+            group["latency"].append(float(grade.latency_ms))
+    items = []
+    for group in groups.values():
+        latencies = sorted(group.pop("latency"))
+        scored = group.pop("scored")
+        score_sum = group.pop("score_sum")
+        group["avg_score"] = (round(score_sum / scored, 4) if scored else None)
+        group["pass_rate"] = (
+            round(group["passed"] / scored, 4) if scored else None)
+        if latencies:
+            group["p50_latency_ms"] = round(
+                latencies[max(0, int((len(latencies) - 1) * 0.5))], 2)
+            group["p95_latency_ms"] = round(
+                latencies[min(len(latencies) - 1,
+                              int((len(latencies) - 1) * 0.95))], 2)
+        items.append(group)
+    items.sort(key=lambda item: item["metric_key"])
+    outcomes = (run.aggregate or {}).get("outcomes") or {}
+    return {
+        "run_id": run_id,
+        "engine_mode": run.engine_mode,
+        "metric_profile_version_id": run.metric_profile_version_id,
+        "aggregation_policy": "no_blind_average",
+        "metrics": items,
+        "outcomes": outcomes,
+    }
 
 
 @router.post("/runs/{run_id}/cancel")
@@ -1657,6 +2084,21 @@ async def export_markdown(run_id: int,
             f"覆盖 {cap.get('constraint_items', 0)} 条用例）",
         ]
     tool_usage = agg.get("tool_usage") or {}
+    metric_aggregate = agg.get("metric_aggregate") or {}
+    if metric_aggregate:
+        lines += [
+            "",
+            "## 指标聚合（DeepEval / Custom，0~1 口径）",
+            "",
+            "| 指标 | 引擎 | 样本 | 已评分 | 失败 | 异常 | 平均分 | P95 耗时(ms) |",
+            "|------|------|------|--------|------|------|--------|--------------|",
+        ]
+        for key, item in sorted(metric_aggregate.items()):
+            lines.append(
+                f"| {key} | {item.get('engine') or '—'} | {item.get('total')} "
+                f"| {item.get('completed')} | {item.get('failed')} "
+                f"| {item.get('error')} | {item.get('avg_score')} "
+                f"| {item.get('p95_latency_ms')} |")
     if tool_usage:
         lines += ["", "## 工具使用统计", "",
                   "| 工具 | 调用 | 失败 |", "|------|------|------|"]

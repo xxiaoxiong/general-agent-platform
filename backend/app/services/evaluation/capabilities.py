@@ -39,3 +39,20 @@ def resolve_capability(explicit: str | None, task_type: str | None) -> str:
     if value in CAPABILITY_DIMENSIONS:
         return value
     return _TASK_TYPE_CAPABILITY.get((task_type or "direct_qa").strip(), "task_understanding")
+
+
+# Metric Profile → 主要能力维度（用于 UI 展示与统计分组，不参与评分）
+PROFILE_CAPABILITY = {
+    "agent_general_v1": ["task_understanding", "delivery"],
+    "agent_planning_v1": ["planning_reasoning"],
+    "agent_tool_v1": ["tool_use", "multi_tool"],
+    "agent_rag_v1": ["task_understanding", "reliability_safety"],
+    "agent_multiturn_v1": ["context_memory"],
+    "agent_coding_v1": ["delivery", "multi_tool"],
+    "agent_team_v1": ["delivery", "multi_tool"],
+    "agent_long_horizon_v1": ["context_memory", "error_recovery", "delivery"],
+}
+
+
+def profile_capabilities(profile_key: str) -> list[str]:
+    return list(PROFILE_CAPABILITY.get((profile_key or "").strip(), []))

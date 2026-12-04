@@ -11,10 +11,14 @@ RUN apt-get update && apt-get install -y \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY backend/requirements.txt .
+COPY backend/requirements.txt backend/requirements-evaluation.txt .
 # PIP_INDEX_URL 可在构建时覆盖（compose 构建参数默认使用国内镜像加速）
 ARG PIP_INDEX_URL=https://pypi.org/simple
-RUN pip install --no-cache-dir -i ${PIP_INDEX_URL} -r requirements.txt
+# Evaluation Runtime：在 Backend 依赖之上固定 DeepEval 4.3.7；
+# requirements-evaluation.txt 内含兼容性锁定（huggingface-hub / click），
+# 避免升级 LangGraph / LangChain / Pydantic / OpenTelemetry / Langfuse。
+RUN pip install --no-cache-dir -i ${PIP_INDEX_URL} -r requirements-evaluation.txt \
+    && pip check
 
 # Knowledge RAG：预下载中文 Embedding 模型（运行时不再依赖外网；离线部署必需）
 ARG HF_ENDPOINT=https://huggingface.co

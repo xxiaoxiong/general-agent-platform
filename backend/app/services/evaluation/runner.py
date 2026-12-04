@@ -37,9 +37,12 @@ from app.models.evaluation import (
 from app.services.agent_runtime.events import TOOL_COMPLETED, TOOL_FAILED, TOOL_STARTED
 from app.services.agent_runtime.lifecycle import STATUS_COMPLETED, TERMINAL_STATUSES
 
+from .adapters import deepeval_compat
 from .artifacts import collect_workspace_artifacts
 from .capabilities import CAPABILITY_TEXT, resolve_capability
 from .judge import judge_trial
+from .profiles.resolver import resolve_profile_version
+from .profiles.schema import parse_profile_snapshot
 from .scoring import ScoringError, resolve_method
 from .suites import suite_dataset_ids
 from .verifiers import VerifyContext, verify_output
@@ -221,6 +224,60 @@ def _pass_k_metrics(items: List[EvalRunItem]) -> Dict[str, Any]:
         "pass_at_k": round(any_pass / len(evaluated), 4),
         "pass_hat_k": round(all_pass / len(evaluated), 4),
     }
+
+
+def _metric_aggregate(items: List[EvalRunItem]) -> Dict[str, Any]:
+    """Campaign 级指标聚合（来自 Trial score_detail 的 metrics 快照）。"""
+    groups: Dict[str, Dict[str, Any]] = {}
+    for item in items:
+        detail = item.score_detail or {}
+        metrics = detail.get("metrics")
+        if not metrics and isinstance(detail.get("shadow_evaluation"), dict):
+            metrics = detail["shadow_evaluation"].get("metrics")
+        for metric in metrics or []:
+            if not isinstance(metric, dict):
+                continue
+            key = str(metric.get("metric_key") or "unknown")
+            group = groups.setdefault(key, {
+                "metric_key": key,
+                "metric_name": metric.get("metric_name") or key,
+                "engine": metric.get("engine"),
+                "engine_version": metric.get("engine_version"),
+                "total": 0,
+                "completed": 0,
+                "failed": 0,
+                "error": 0,
+                "skipped": 0,
+                "not_applicable": 0,
+                "scored": 0,
+                "score_sum": 0.0,
+                "latencies": [],
+            })
+            group["total"] += 1
+            status = str(metric.get("status") or "")
+            if status in group:
+                group[status] += 1
+            score = metric.get("score")
+            if score is not None:
+                group["scored"] += 1
+                group["score_sum"] += float(score)
+            if metric.get("latency_ms") is not None:
+                group["latencies"].append(float(metric["latency_ms"]))
+    out: Dict[str, Any] = {}
+    for key, group in groups.items():
+        latencies = sorted(group.pop("latencies"))
+        scored = group.pop("scored")
+        score_sum = group.pop("score_sum")
+        group["avg_score"] = round(score_sum / scored, 4) if scored else None
+        group["p50_latency_ms"] = (
+            round(latencies[max(0, int((len(latencies) - 1) * 0.5))], 2)
+            if latencies else None)
+        group["p95_latency_ms"] = (
+            round(latencies[min(len(latencies) - 1,
+                                int((len(latencies) - 1) * 0.95))], 2)
+            if latencies else None)
+        out[key] = group
+    return out
 
 
 def compute_aggregate(items: List[EvalRunItem]) -> Dict[str, Any]:
@@ -471,6 +528,8 @@ def compute_aggregate(items: List[EvalRunItem]) -> Dict[str, Any]:
             "regression_note": "需要同模型/配置/预算/任务集的基线对比，单次测评不计算",
         },
         "problem_items": problem_items[:100],
+        # ── DeepEval / Custom Metric 聚合（0~1 口径，不参与 pass_rate 混合计算）──
+        "metric_aggregate": _metric_aggregate(items),
     }
 
 
@@ -561,6 +620,26 @@ async def _model_snapshot(
     }
 
 
+async def _judge_snapshot(db: AsyncSession) -> Dict[str, Any]:
+    """固定 Judge 模型快照（不含密钥；无法解析时明确标记）。"""
+    from .scoring import ScoringError, _pick_judge_model
+
+    try:
+        provider, model_config, model_config_id = await _pick_judge_model(db)
+    except Exception as exc:  # noqa: BLE001 Judge 快照失败不阻塞 Campaign 创建
+        return {"resolved": False, "reason": str(exc)[:300]}
+    return {
+        "resolved": True,
+        "model_config_id": model_config_id,
+        "model_config_name": model_config.name,
+        "model_display_name": model_config.display_name,
+        "provider_id": model_config.provider_id,
+        "provider_name": provider.name,
+        "provider_type": getattr(provider, "provider_type", None),
+        "configuration_version": getattr(model_config, "configuration_version", None),
+    }
+
+
 def _suite_version_items(
     suite_version: EvalSuiteVersion,
 ) -> List[Tuple[int, Dict[str, Any]]]:
@@ -585,13 +664,17 @@ async def create_eval_run(
     suite_version_id: Optional[int] = None,
     agent_version_id: Optional[int] = None,
     trials_per_case: int = 1,
+    metric_profile_id: Optional[int] = None,
+    metric_profile_version_id: Optional[int] = None,
 ) -> EvalRun:
     """创建测评任务（Campaign）与 Trial 快照。
 
     - 数据集模式：dataset_id 必填，使用数据集当前内容；
     - 套件模式：suite_id / suite_version_id，使用固定版本快照（多数据集）；
     - trials_per_case：同一 Case 的重复 Trial 数（稳定性评估）；
-    - agent_version_id：显式固定被测版本；未指定时固定当前最新版本（不再漂移）。
+    - agent_version_id：显式固定被测版本；未指定时固定当前最新版本（不再漂移）；
+    - metric_profile_version_id：显式固定 Metric Profile；未指定时按任务类型解析
+      内置 Profile 并在创建时固定，执行期不再漂移。
     """
     agent = (await db.execute(
         select(Agent).where(Agent.id == agent_id))).scalar_one_or_none()
@@ -684,6 +767,29 @@ async def create_eval_run(
     if not cases:
         raise ValueError("数据集/套件没有用例")
 
+    # ── Metric Profile 固定（任务书 §7 / Phase 3）──
+    engine_mode = str(
+        config.get("engine_mode") or getattr(
+            settings, "EVALUATION_ENGINE_MODE", "legacy") or "legacy"
+    ).strip().lower()
+    if engine_mode not in ("legacy", "shadow", "deepeval"):
+        engine_mode = "legacy"
+    task_types = [
+        str(snap.get("task_type") or "direct_qa") for _, snap in cases
+    ]
+    primary_task_type = max(set(task_types), key=task_types.count)
+    try:
+        profile, profile_version, profile_snapshot = await resolve_profile_version(
+            db,
+            profile_id=(metric_profile_id or config.get("metric_profile_id")),
+            version_id=(metric_profile_version_id
+                        or config.get("metric_profile_version_id")),
+            task_type=primary_task_type,
+            created_by=created_by,
+        )
+    except ValueError as exc:
+        raise ValueError(f"Metric Profile 解析失败: {exc}") from exc
+
     model_config_id = None
     if version is not None:
         model_config_id = ((version.snapshot or {}).get("model_policy") or {}).get(
@@ -692,6 +798,26 @@ async def create_eval_run(
         model_config_id = agent.model_config_id
     model_info = await _model_snapshot(db, model_config_id)
 
+    environment = _environment_snapshot(
+        agent, version, suite_version=suite_version,
+        dataset_ids=dataset_ids, config=config, model_info=model_info)
+    environment["metric_profile"] = {
+        "profile_id": profile.id,
+        "profile_key": profile.key,
+        "profile_version_id": profile_version.id,
+        "profile_version_no": profile_version.version_no,
+        "profile_digest": profile_version.digest,
+        "aggregation_policy": profile_snapshot.aggregation_policy,
+        "metrics": [metric.model_dump() for metric in profile_snapshot.metrics],
+    }
+    environment["engine_mode"] = engine_mode
+    environment["judge"] = await _judge_snapshot(db)
+    environment["evaluation_engine"] = {
+        "deepeval_version": deepeval_compat.deepeval_version(),
+        "trace_schema_version": "1",
+        "profile_version_id": profile_version.id,
+        "profile_digest": profile_version.digest,
+    }
     eval_run = EvalRun(
         name=name,
         dataset_id=dataset_id,
@@ -699,11 +825,12 @@ async def create_eval_run(
         suite_version_id=suite_version.id if suite_version is not None else None,
         agent_id=agent_id,
         agent_version_id=version.id if version is not None else None,
+        metric_profile_id=profile.id,
+        metric_profile_version_id=profile_version.id,
+        engine_mode=engine_mode,
         status="pending",
         config=config,
-        environment=_environment_snapshot(
-            agent, version, suite_version=suite_version,
-            dataset_ids=dataset_ids, config=config, model_info=model_info),
+        environment=environment,
         aggregate={"total": len(cases) * trials_per_case, "completed": 0,
                    "passed": 0, "failed": 0, "error": 0, "skipped": 0,
                    "pending": len(cases) * trials_per_case,
@@ -1405,6 +1532,64 @@ async def _record_grades(
     await db.flush()
 
 
+async def _capture_trial_traces(
+    db: AsyncSession, item: EvalRunItem, run_ids: List[str],
+) -> None:
+    """采集并持久化 Trial Trace（只读证据；失败不影响执行与评分）。"""
+    if not bool(getattr(settings, "EVALUATION_TRACE_CAPTURE_ENABLED", True)):
+        return
+    if not run_ids:
+        return
+    try:
+        from .adapters.trace_adapter import (
+            collect_trial_traces, persist_trial_traces,
+        )
+
+        traces = await collect_trial_traces(
+            db, run_ids=run_ids, input_text=item.snap_input or "",
+            output_text=item.actual_output or "")
+        await persist_trial_traces(db, item_id=item.id, trial_traces=traces)
+    except Exception:  # noqa: BLE001 Trace 故障只影响证据，不影响 Agent
+        logger.warning("Trial Trace 采集失败 item=%s", item.id, exc_info=True)
+
+
+async def _evaluate_with_engines(
+    db: AsyncSession, eval_run: EvalRun, item: EvalRunItem, *,
+    engine_mode: str, legacy_outcome: Optional[str] = None,
+    legacy_detail: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """加载 Campaign 固定的 Metric Profile 并执行新引擎评测。"""
+    from .orchestrator import evaluate_trial_with_profile
+
+    version = None
+    if eval_run.metric_profile_version_id:
+        from app.models.evaluation import EvalMetricProfileVersion
+
+        version = (await db.execute(
+            select(EvalMetricProfileVersion).where(
+                EvalMetricProfileVersion.id == eval_run.metric_profile_version_id)
+        )).scalar_one_or_none()
+    if version is None:
+        # 历史 Campaign 没有固定 Profile：按任务类型解析内置 Profile 并补记
+        profile, version, _snapshot = await resolve_profile_version(
+            db, task_type=item.snap_task_type or "direct_qa",
+            created_by=eval_run.created_by)
+        eval_run.metric_profile_id = profile.id
+        eval_run.metric_profile_version_id = version.id
+    snapshot = parse_profile_snapshot(dict(version.snapshot or {}))
+    return await evaluate_trial_with_profile(
+        db,
+        eval_run=eval_run,
+        item=item,
+        profile=snapshot,
+        profile_version_id=version.id,
+        engine_mode=engine_mode,
+        legacy_outcome=legacy_outcome,
+        legacy_detail=legacy_detail,
+        persist_traces=False,
+    )
+
+
 async def _execute_item(
     db: AsyncSession,
     eval_run_id: int,
@@ -1414,6 +1599,7 @@ async def _execute_item(
     user_id: Optional[int],
     *,
     campaign_runtime: Any = None,
+    eval_run: Optional[EvalRun] = None,
 ) -> None:
     """执行单条 Trial：恢复检查 →（多轮）执行 → 事实/产物采集 → Verifier/Judge → 回写。"""
     from app.services.agent_runtime import get_runtime_service
@@ -1426,6 +1612,16 @@ async def _execute_item(
     snap_method = item.snap_scoring_method or "none"
     snap_config = dict(item.snap_scoring_config or {})
     snap_meta = dict(item.snap_meta or {})
+    # eval_run 在执行过程中会因 db.rollback()（恢复等待、加载 Run）而过期；
+    # 先异步重新填充并快照所需字段，避免后续同步属性访问触发异步懒加载。
+    eval_run = (await db.execute(
+        select(EvalRun).where(EvalRun.id == eval_run_id)
+        .execution_options(populate_existing=True)
+    )).scalar_one_or_none()
+    eval_run_agent_version_id = getattr(eval_run, "agent_version_id", None)
+    eval_run_metric_profile_version_id = getattr(
+        eval_run, "metric_profile_version_id", None)
+    eval_run_engine_mode = getattr(eval_run, "engine_mode", None)
     # 数据集可通过 metadata.execution_context 声明显式执行路线（如多 Agent 团队），
     # 仅用于测评场景复现，不接受模型自行指定。
     meta_payload = snap_meta.get("metadata") if isinstance(snap_meta.get("metadata"), dict) else {}
@@ -1445,6 +1641,17 @@ async def _execute_item(
     run_id: Optional[str] = None
     active_run_id: Optional[str] = None
     principal = user_id or 0
+    # DeepEval Callback（可选路径 A）关联元数据：只对 Evaluation Run 启用，
+    # 不包含密钥/凭证；Path B 仍以平台事件账本为准。
+    agent_config = dict(agent_config)
+    agent_config["_evaluation_trace"] = {
+        "eval_run_id": eval_run_id,
+        "trial_id": item_id,
+        "agent_id": agent_config.get("id"),
+        "agent_version_id": eval_run_agent_version_id,
+        "metric_profile_version_id": eval_run_metric_profile_version_id,
+        "trace_name": "evaluation-trial",
+    }
     runtime = get_runtime_service()
     clock = asyncio.get_running_loop().time
     deadline = clock() + timeout_s
@@ -1590,6 +1797,13 @@ async def _execute_item(
             if not execution_status:
                 execution_status = _execution_status_from_run(last_run_status)
             outcome = _outcome_from_execution(execution_status)
+            item.stats = stats
+            item.actual_output = actual_output or ""
+            item.execution_status = execution_status
+            item.run_id = run_id
+            await _capture_trial_traces(
+                db, item,
+                [str(t.get("run_id")) for t in turn_stats if t.get("run_id")])
             await db.execute(update(EvalRunItem).where(EvalRunItem.id == item_id).values(
                 status=_legacy_status(outcome), execution_status=execution_status,
                 verification_status="unscored", grading_status="unscored",
@@ -1628,6 +1842,62 @@ async def _execute_item(
         stats["artifact_source"] = "workspace" if workspace.get("files") else "tool_call"
         stats["artifacts"] = artifacts[:100]
 
+        mode = str(eval_run_engine_mode or getattr(
+            settings, "EVALUATION_ENGINE_MODE", "legacy") or "legacy").lower()
+        # 恢复/加载 Run 过程中的 rollback 会使 eval_run 过期；重新填充后再读属性
+        eval_run = (await db.execute(
+            select(EvalRun).where(EvalRun.id == eval_run_id)
+            .execution_options(populate_existing=True)
+        )).scalar_one_or_none()
+        if eval_run is not None:
+            mode = str(eval_run.engine_mode or mode).lower()
+        if mode not in ("legacy", "shadow", "deepeval"):
+            mode = "legacy"
+        # 让引擎读取到最新的执行事实（此前通过 update() 落库，ORM 属性可能过期）
+        item.stats = stats
+        item.actual_output = actual_output or ""
+        item.execution_status = "succeeded"
+        item.run_id = run_id
+        item.snap_meta = snap_meta
+        await _capture_trial_traces(db, item, run_ids)
+
+        if mode == "deepeval" and eval_run is not None:
+            try:
+                evaluated = await _evaluate_with_engines(
+                    db, eval_run, item, engine_mode=mode)
+            except Exception as exc:  # noqa: BLE001 指标故障不得改变 Agent 执行状态
+                logger.exception("新评测引擎执行失败 item=%s", item_id)
+                await db.rollback()
+                await db.execute(
+                    update(EvalRunItem).where(EvalRunItem.id == item_id).values(
+                        status="error", execution_status="succeeded",
+                        verification_status="unscored", grading_status="error",
+                        outcome="inconclusive", passed=None, run_id=run_id,
+                        actual_output=actual_output, stats=stats,
+                        score_detail={"engine_error": str(exc)[:2000]},
+                        error=f"评测引擎异常（不影响 Agent 执行）: {str(exc)[:1500]}",
+                        finished_at=_now()))
+                await db.commit()
+                return
+            await db.execute(
+                update(EvalRunItem).where(EvalRunItem.id == item_id).values(
+                    status=evaluated["legacy_status"],
+                    execution_status=evaluated["execution_status"],
+                    verification_status=evaluated["verification_status"],
+                    grading_status=evaluated["grading_status"],
+                    outcome=evaluated["outcome"],
+                    run_id=run_id,
+                    actual_output=actual_output,
+                    score=evaluated["score"],
+                    passed=evaluated["passed"],
+                    score_detail=evaluated["detail"],
+                    stats=stats,
+                    error=None,
+                    finished_at=_now(),
+                ))
+            await db.commit()
+            return
+
         graded = await _grade_trial(
             db,
             item_id=item_id,
@@ -1644,6 +1914,20 @@ async def _execute_item(
             workspace_text=workspace_text,
             execution_status="succeeded",
         )
+        if mode == "shadow" and eval_run is not None:
+            try:
+                item.stats = graded["stats"]
+                evaluated = await _evaluate_with_engines(
+                    db, eval_run, item, engine_mode=mode,
+                    legacy_outcome=graded["outcome"],
+                    legacy_detail=graded["detail"])
+                detail = dict(graded["detail"])
+                detail["shadow_evaluation"] = evaluated["detail"]
+                detail["quality_gate"] = evaluated["detail"].get("quality_gate")
+                graded = {**graded, "detail": detail}
+            except Exception:  # noqa: BLE001 Shadow 失败只丢新评分，保留旧结果
+                logger.warning("Shadow 评测失败 item=%s（保留旧结果）", item_id,
+                               exc_info=True)
         await db.execute(
             update(EvalRunItem).where(EvalRunItem.id == item_id).values(
                 status=graded["legacy_status"],
@@ -1964,7 +2248,8 @@ async def execute_eval_run(eval_run_id: int) -> None:
 
                 await _execute_item(db, eval_run_id, item, agent_config,
                                     timeout_s, user_id,
-                                    campaign_runtime=campaign_runtime)
+                                    campaign_runtime=campaign_runtime,
+                                    eval_run=eval_run)
                 # 基础设施故障的保守重试：仅当没有成功工具调用（无副作用证据）
                 await _maybe_retry_infra(db, item.id, infra_retry_max)
                 await _refresh_aggregate(db, eval_run_id)

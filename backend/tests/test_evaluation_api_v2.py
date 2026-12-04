@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 from app.core.database import AsyncSessionLocal, init_db
 from app.models.agent import Agent, AgentRun
 from app.models.evaluation import (
-    EvalDataset, EvalDatasetItem, EvalGrade, EvalRun, EvalRunItem,
-    EvalSuite, EvalSuiteDataset, EvalSuiteVersion,
+    EvalDataset, EvalDatasetItem, EvalGrade, EvalMetricProfile,
+    EvalMetricProfileVersion, EvalRun, EvalRunItem,
+    EvalSuite, EvalSuiteDataset, EvalSuiteVersion, EvalTrace,
 )
 from app.models.user import User
 
@@ -35,9 +36,10 @@ def users():
         s.commit()
         admin_id = admin.id
         yield {"admin_id": admin_id}
-        for model in (EvalGrade, EvalRunItem, EvalRun, EvalSuiteDataset,
-                      EvalSuiteVersion, EvalSuite, EvalDatasetItem, EvalDataset,
-                      AgentRun, Agent):
+        for model in (EvalTrace, EvalGrade, EvalRunItem, EvalRun,
+                      EvalMetricProfileVersion, EvalMetricProfile,
+                      EvalSuiteDataset, EvalSuiteVersion, EvalSuite,
+                      EvalDatasetItem, EvalDataset, AgentRun, Agent):
             s.query(model).delete()
         s.query(User).filter(User.id == admin_id).delete()
         s.commit()
@@ -330,3 +332,108 @@ class TestSuiteCampaignApi:
         detail = client.get(f"/api/v2/evaluation/run-items/{item_id}",
                             headers=headers).json()
         assert detail["grades"], "重新评分必须留痕"
+
+
+class TestEvaluationRuntimeApi:
+    def test_metric_profile_endpoints(self, client, users):
+        headers = _auth(users["admin_id"])
+        r = client.get("/api/v2/evaluation/metric-profiles", headers=headers)
+        assert r.status_code == 200, r.text
+        keys = {item["key"] for item in r.json()["items"]}
+        assert {"agent_general_v1", "agent_planning_v1",
+                "agent_coding_v1"} <= keys
+
+        key = f"custom-{uuid.uuid4().hex[:6]}"
+        r = client.post("/api/v2/evaluation/metric-profiles", headers=headers,
+                        json={
+                            "key": key, "name": "自定义 Profile",
+                            "task_types": ["direct_qa"],
+                            "metrics": [
+                                {"key": "task_completion",
+                                 "engine": "deepeval",
+                                 "metric": "TaskCompletionMetric",
+                                 "enabled": True, "required": True,
+                                 "threshold": 0.6, "primary": True},
+                            ],
+                        })
+        assert r.status_code == 200, r.text
+        profile = r.json()
+        assert profile["key"] == key
+        assert profile["latest_version"]["version_no"] == 1
+
+        r = client.get(f"/api/v2/evaluation/metric-profiles/{profile['id']}",
+                       headers=headers)
+        assert r.status_code == 200
+        assert r.json()["versions"]
+
+        r = client.post(
+            f"/api/v2/evaluation/metric-profiles/{profile['id']}/versions",
+            headers=headers,
+            json={"metrics": [
+                {"key": "task_completion", "engine": "deepeval",
+                 "metric": "TaskCompletionMetric", "enabled": True,
+                 "required": True, "threshold": 0.7, "primary": True},
+                {"key": "step_efficiency", "engine": "deepeval",
+                 "metric": "StepEfficiencyMetric", "enabled": True,
+                 "required": False},
+            ]})
+        assert r.status_code == 200, r.text
+        assert r.json()["version_no"] == 2
+
+    def test_traces_grades_and_metric_aggregate_endpoints(
+            self, client, users):
+        headers = _auth(users["admin_id"])
+        agent_id = _mk_agent()
+        ds_id = _mk_dataset(client, headers,
+                            f"runtime-ds-{uuid.uuid4().hex[:6]}", ["q"])
+        with Session(_sync()) as s:
+            run = EvalRun(
+                name="runtime-api", dataset_id=ds_id, agent_id=agent_id,
+                status="completed", engine_mode="deepeval")
+            s.add(run)
+            s.flush()
+            item = EvalRunItem(
+                eval_run_id=run.id, dataset_id=ds_id, position=0,
+                snap_input="q", snap_expected="a",
+                snap_scoring_method="exact_match", status="passed",
+                execution_status="succeeded", verification_status="passed",
+                grading_status="graded", outcome="pass",
+                actual_output="a", passed=True,
+            )
+            s.add(item)
+            s.flush()
+            s.add(EvalTrace(
+                eval_run_item_id=item.id, run_id="run-x", scope="run",
+                source="platform_event_adapter", trace_schema_version="1",
+                trace_payload={"name": "agent_run", "children": []},
+                trace_digest="a" * 64, redaction_status="redacted",
+            ))
+            s.add(EvalGrade(
+                trial_id=item.id, kind="metric", name="TaskCompletionMetric",
+                status="completed", score=0.8, passed=True,
+                engine="deepeval", engine_version="4.3.7",
+                metric_key="task_completion", metric_version="1",
+                threshold=0.5, latency_ms=120,
+            ))
+            s.commit()
+            run_id, item_id = run.id, item.id
+
+        r = client.get(f"/api/v2/evaluation/run-items/{item_id}/traces",
+                       headers=headers)
+        assert r.status_code == 200, r.text
+        assert r.json()["items"][0]["scope"] == "run"
+
+        r = client.get(f"/api/v2/evaluation/run-items/{item_id}/grades",
+                       headers=headers)
+        assert r.status_code == 200, r.text
+        grade = r.json()["items"][0]
+        assert grade["kind"] == "metric" and grade["score"] == 0.8
+        assert grade["engine"] == "deepeval"
+
+        r = client.get(f"/api/v2/evaluation/runs/{run_id}/metrics",
+                       headers=headers)
+        assert r.status_code == 200, r.text
+        metrics = r.json()["metrics"]
+        assert metrics and metrics[0]["metric_key"] == "task_completion"
+        assert metrics[0]["avg_score"] == 0.8
+

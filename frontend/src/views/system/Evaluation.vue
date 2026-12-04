@@ -18,25 +18,19 @@
       <!-- ── 能力总览 ── -->
       <EvalCapabilityPanel ref="capabilityPanel" :section-loading="sectionLoading" />
       <!-- ── 数据集 ── -->
-      <el-tab-pane label="数据集" name="datasets">
-        <EvalDatasetsPanel ref="datasetsPanel" v-model:loading="loading" :section-loading="sectionLoading" />
-      </el-tab-pane>
+      <EvalDatasetsPanel ref="datasetsPanel" v-model:loading="loading" :section-loading="sectionLoading" />
       <!-- ── 测评套件 ── -->
       <EvalSuitesPanel ref="suitesPanel" :section-loading="sectionLoading" />
+      <!-- ── 指标档案（Metric Profile） ── -->
+      <EvalMetricProfilesPanel ref="profilesPanel" :section-loading="sectionLoading" />
       <!-- ── 运行评估（概览 + 评估记录） ── -->
-      <el-tab-pane label="运行评估" name="overview">
-        <EvolutionOverviewPanel ref="overviewPanel" v-model:loading="loading" v-model:agent-id="agentId"
-          v-model:window-hours="windowHours" :section-loading="sectionLoading" @reload="loadSection" />
-      </el-tab-pane>
+      <EvolutionOverviewPanel ref="overviewPanel" v-model:loading="loading" v-model:agent-id="agentId"
+        v-model:window-hours="windowHours" :section-loading="sectionLoading" @reload="loadSection" />
       <!-- ── 开发简报（客观数据） ── -->
-      <el-tab-pane label="开发简报" name="briefing">
-        <EvolutionBriefingPanel v-model:loading="loading" v-model:agent-id="agentId" v-model:window-hours="windowHours" />
-      </el-tab-pane>
+      <EvolutionBriefingPanel v-model:loading="loading" v-model:agent-id="agentId" v-model:window-hours="windowHours" />
       <!-- ── 优化建议（报告 + 变更审计） ── -->
-      <el-tab-pane label="优化建议" name="reports">
-        <EvolutionChangesPanel ref="changesPanel" v-model:loading="loading" v-model:agent-id="agentId"
-          v-model:window-hours="windowHours" :section-loading="sectionLoading" />
-      </el-tab-pane>
+      <EvolutionChangesPanel ref="changesPanel" v-model:loading="loading" v-model:agent-id="agentId"
+        v-model:window-hours="windowHours" :section-loading="sectionLoading" />
     </el-tabs>
   </div>
 </template>
@@ -50,6 +44,7 @@ import EvalRunsPanel from './evaluation/EvalRunsPanel.vue'
 import EvalCapabilityPanel from './evaluation/EvalCapabilityPanel.vue'
 import EvalDatasetsPanel from './evaluation/EvalDatasetsPanel.vue'
 import EvalSuitesPanel from './evaluation/EvalSuitesPanel.vue'
+import EvalMetricProfilesPanel from './evaluation/EvalMetricProfilesPanel.vue'
 import EvolutionOverviewPanel from './evolution/EvolutionOverviewPanel.vue'
 import EvolutionBriefingPanel from './evolution/EvolutionBriefingPanel.vue'
 import EvolutionChangesPanel from './evolution/EvolutionChangesPanel.vue'
@@ -68,6 +63,7 @@ const runsPanel = ref<InstanceType<typeof EvalRunsPanel> | null>(null)
 const capabilityPanel = ref<InstanceType<typeof EvalCapabilityPanel> | null>(null)
 const datasetsPanel = ref<InstanceType<typeof EvalDatasetsPanel> | null>(null)
 const suitesPanel = ref<InstanceType<typeof EvalSuitesPanel> | null>(null)
+const profilesPanel = ref<InstanceType<typeof EvalMetricProfilesPanel> | null>(null)
 const overviewPanel = ref<InstanceType<typeof EvolutionOverviewPanel> | null>(null)
 const changesPanel = ref<InstanceType<typeof EvolutionChangesPanel> | null>(null)
 
@@ -86,6 +82,7 @@ async function loadSection() {
     case 'capability': requests = [capabilityPanel.value?.loadAll() ?? Promise.resolve()]; break
     case 'datasets': requests = [datasetsPanel.value?.loadAll() ?? Promise.resolve()]; break
     case 'suites': requests = [suitesPanel.value?.loadAll() ?? Promise.resolve()]; break
+    case 'metric-profiles': requests = [profilesPanel.value?.loadAll() ?? Promise.resolve()]; break
     case 'overview': requests = [overviewPanel.value?.loadAll() ?? Promise.resolve()]; break
     case 'reports': requests = [changesPanel.value?.loadAll() ?? Promise.resolve()]; break
     default:
@@ -110,6 +107,7 @@ async function refreshAll() {
       capabilityPanel.value?.loadAll() ?? Promise.resolve(),
       datasetsPanel.value?.loadAll() ?? Promise.resolve(),
       suitesPanel.value?.loadAll() ?? Promise.resolve(),
+      profilesPanel.value?.loadAll() ?? Promise.resolve(),
       overviewPanel.value?.loadAll() ?? Promise.resolve(),
       changesPanel.value?.loadAll() ?? Promise.resolve(),
     ])

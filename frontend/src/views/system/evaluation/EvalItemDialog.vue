@@ -120,15 +120,29 @@
         </el-table>
       </template>
       <template v-if="(currentItem.grades || []).length">
-        <h4>评分记录（Verifier / Judge 历史）</h4>
-        <el-table :data="currentItem.grades" size="small" stripe max-height="220">
-          <el-table-column prop="kind" label="类型" width="90" />
-          <el-table-column prop="name" label="评分器" width="130" />
-          <el-table-column prop="status" label="状态" width="90" />
-          <el-table-column prop="score" label="得分" width="70" />
-          <el-table-column label="证据/理由" min-width="260">
+        <h4>评分记录（Verifier / Judge / Metric）</h4>
+        <el-table :data="currentItem.grades" size="small" stripe max-height="260">
+          <el-table-column prop="kind" label="类型" width="80" />
+          <el-table-column label="引擎 / 指标" min-width="180">
             <template #default="{ row }">
-              {{ row.detail?.reasoning || row.detail?.error || JSON.stringify(row.evidence || {}) }}
+              {{ row.engine || '-' }}
+              <span v-if="row.metric_key" class="hint"> / {{ row.metric_key }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="name" label="评分器" width="130" show-overflow-tooltip />
+          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="得分" width="80">
+            <template #default="{ row }">{{ gradeScore(row) }}</template>
+          </el-table-column>
+          <el-table-column label="阈值" width="70">
+            <template #default="{ row }">{{ row.threshold ?? '-' }}</template>
+          </el-table-column>
+          <el-table-column label="耗时" width="80">
+            <template #default="{ row }">{{ row.latency_ms != null ? `${row.latency_ms}ms` : '-' }}</template>
+          </el-table-column>
+          <el-table-column label="证据/理由" min-width="240">
+            <template #default="{ row }">
+              {{ row.detail?.reason || row.detail?.reasoning || row.detail?.error || JSON.stringify(row.evidence || {}) }}
             </template>
           </el-table-column>
         </el-table>
@@ -153,6 +167,17 @@
         <h4>错误</h4>
         <pre class="block error">{{ currentItem.error }}</pre>
       </template>
+      <section class="trace-section" aria-label="结构化 Trace">
+        <div class="toolbar trace-heading">
+          <h4>结构化 Trace（Metric 证据）</h4>
+          <UiButton size="sm" :loading="metricTraceLoading" @click="loadMetricTraces">
+            {{ metricTraceTree.length ? '刷新 Trace' : '加载 Trace' }}
+          </UiButton>
+        </div>
+        <p v-if="metricTraceError" class="hint" role="alert">结构化 Trace 加载失败，请重试。</p>
+        <el-tree v-if="metricTraceTree.length" :data="metricTraceTree" node-key="id"
+          default-expand-all :expand-on-click-node="false" class="metric-trace-tree" />
+      </section>
       <section class="trace-section" aria-label="执行轨迹">
         <div class="toolbar trace-heading">
           <h4>执行轨迹</h4>
@@ -205,6 +230,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import {
   evaluationApi,
   type EvalRunItemBrief, type EvalRunItemDetail, type EvalRunItemTrace,
+  type EvalTraceRow,
 } from '@/api/evaluation'
 import {
   formatDate, pct, complexityText, complexityTagType, taskTypeText, itemStatusText,
@@ -216,6 +242,9 @@ const currentItem = ref<EvalRunItemDetail | null>(null)
 const itemTrace = ref<EvalRunItemTrace | null>(null)
 const traceLoading = ref(false)
 const traceError = ref(false)
+const metricTraces = ref<EvalTraceRow[]>([])
+const metricTraceLoading = ref(false)
+const metricTraceError = ref(false)
 const regrading = ref(false)
 const archiving = ref(false)
 const artifactVisible = ref(false)
@@ -228,6 +257,49 @@ const isPassed = computed(() =>
 function legacyOutcome(status: string) {
   return ({ passed: 'pass', failed: 'fail', error: 'inconclusive',
     skipped: 'cancelled', unscored: 'unscored' } as any)[status] || 'pending'
+}
+
+/** 旧 Verifier/Judge 得分 0~10；独立 Metric Grade 得分 0~1。 */
+function gradeScore(grade: any) {
+  if (grade?.score == null) return '-'
+  if (grade.kind === 'metric' || grade.engine === 'deepeval'
+      || grade.engine === 'custom') return Number(grade.score).toFixed(4)
+  return grade.score
+}
+
+let traceNodeSeq = 0
+function traceNode(node: any): any {
+  const id = `n-${traceNodeSeq++}`
+  const name = node?.name || node?.type || 'span'
+  const type = node?.type ? ` [${node.type}]` : ''
+  const status = node?.status ? ` · ${node.status}` : ''
+  const input = node?.input != null
+    ? ` · in: ${String(node.input).slice(0, 80)}` : ''
+  const output = node?.output != null
+    ? ` · out: ${String(node.output).slice(0, 80)}` : ''
+  return {
+    id,
+    label: `${name}${type}${status}${input}${output}`,
+    children: (node?.children || []).map((child: any) => traceNode(child)),
+  }
+}
+const metricTraceTree = computed(() => metricTraces.value.map(row => ({
+  id: `trace-${row.id}`,
+  label: `${row.scope} · ${row.run_id || 'trial'} · ${row.source} · ${row.trace_schema_version}`,
+  children: [traceNode(row.trace || {})],
+})))
+async function loadMetricTraces() {
+  if (!currentItem.value) return
+  metricTraceLoading.value = true
+  metricTraceError.value = false
+  try {
+    const response = await evaluationApi.getRunItemTraces(currentItem.value.id)
+    metricTraces.value = response.items || []
+  } catch {
+    metricTraceError.value = true
+  } finally {
+    metricTraceLoading.value = false
+  }
 }
 
 // 客观约束检查清单（constraint 评分明细）
@@ -243,6 +315,8 @@ async function open(row: EvalRunItemBrief) {
   currentItem.value = await evaluationApi.getRunItem(row.id)
   itemTrace.value = null
   traceError.value = false
+  metricTraces.value = []
+  metricTraceError.value = false
   itemVisible.value = true
 }
 async function loadTrace() {
@@ -352,5 +426,13 @@ defineExpose({ open })
 .trace-tool-title { justify-content: flex-start; margin-bottom: 6px; }
 @media (max-width: 680px) {
   .fact-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.metric-trace-tree {
+  margin-top: var(--ui-space-2);
+  padding: var(--ui-space-2);
+  background: var(--ui-surface-muted);
+  border-radius: var(--ui-radius-sm);
+  max-height: 320px;
+  overflow: auto;
 }
 </style>

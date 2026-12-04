@@ -145,6 +145,18 @@ export interface EvalRunAggregate {
     recovery_rate?: number | null
   }
   problem_items?: ProblemItem[]
+  /** DeepEval / Custom 指标聚合（0~1 口径） */
+  metric_aggregate?: Record<string, {
+    metric_key: string
+    metric_name?: string
+    engine?: string | null
+    total: number
+    completed: number
+    failed: number
+    error: number
+    avg_score: number | null
+    p95_latency_ms?: number | null
+  }>
 }
 
 export interface EvalRun {
@@ -158,6 +170,11 @@ export interface EvalRun {
   trials_per_case?: number
   agent_id: number
   agent_version_id: number | null
+  /** 固定的 Metric Profile（创建后不漂移） */
+  metric_profile_id?: number | null
+  metric_profile_version_id?: number | null
+  /** legacy / shadow / deepeval */
+  engine_mode?: string | null
   status: string
   config: Record<string, any>
   environment?: Record<string, any>
@@ -210,6 +227,15 @@ export interface EvalGrade {
   evidence: Record<string, any>
   model_config_id: number | null
   prompt_version: string | null
+  /** DeepEval / Custom Metric 独立 Grade 字段（score 为 0~1） */
+  engine?: string | null
+  engine_version?: string | null
+  metric_key?: string | null
+  metric_version?: string | null
+  threshold?: number | null
+  latency_ms?: number | null
+  trace_id?: number | null
+  profile_version_id?: number | null
   created_at: string | null
 }
 
@@ -263,6 +289,11 @@ export interface RunCreatePayload {
   suite_version_id?: number
   agent_id: number
   agent_version_id?: number
+  /** Metric Profile：为空时按任务类型自动解析内置 Profile */
+  metric_profile_id?: number
+  metric_profile_version_id?: number
+  /** legacy / shadow / deepeval */
+  engine_mode?: string
   approval_mode?: string
   use_memory?: boolean
   timeout_s?: number
@@ -272,6 +303,93 @@ export interface RunCreatePayload {
   /** Campaign 总 Token 上限（0=不限） */
   campaign_max_tokens?: number
   trials_per_case?: number
+}
+
+/** Metric Profile（可版本化的指标配置） */
+export interface EvalMetricSpec {
+  key: string
+  engine: 'deepeval' | 'platform' | 'custom'
+  metric: string
+  enabled: boolean
+  required: boolean
+  threshold: number | null
+  params: Record<string, any>
+  preconditions: string[]
+  metric_version: string
+  primary?: boolean
+  description?: string
+}
+
+export interface EvalMetricProfileVersionBrief {
+  id: number
+  profile_id: number
+  version_no: number
+  digest: string
+  metrics_count: number
+  published_at: string | null
+}
+
+export interface EvalMetricProfile {
+  id: number
+  key: string
+  name: string
+  description: string
+  task_types: string[]
+  is_active: boolean
+  builtin: boolean
+  latest_version: EvalMetricProfileVersionBrief | null
+  versions?: EvalMetricProfileVersionBrief[]
+  latest_snapshot?: Record<string, any> | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface EvalTraceRow {
+  id: number
+  run_id: string | null
+  turn_index: number
+  scope: string
+  source: string
+  trace_schema_version: string
+  trace_digest: string
+  redaction_status: string
+  captured_at: string | null
+  metadata: Record<string, any>
+  trace: Record<string, any>
+}
+
+/** Trial 独立 Metric Grade */
+export interface EvalMetricGrade extends EvalGrade {
+  metric_key?: string | null
+  engine?: string | null
+}
+
+/** Campaign 指标聚合 */
+export interface EvalRunMetricAggregate {
+  run_id: number
+  engine_mode?: string | null
+  metric_profile_version_id?: number | null
+  aggregation_policy: string
+  outcomes: Record<string, number>
+  metrics: Array<{
+    metric_key: string
+    metric_name?: string
+    engine?: string | null
+    engine_version?: string | null
+    metric_version?: string | null
+    total: number
+    completed: number
+    failed: number
+    error: number
+    skipped: number
+    not_applicable: number
+    needs_review: number
+    passed: number
+    avg_score: number | null
+    pass_rate: number | null
+    p50_latency_ms?: number | null
+    p95_latency_ms?: number | null
+  }>
 }
 
 /** 测评套件（多数据集组合 + 不可变版本快照） */
@@ -367,6 +485,42 @@ export const evaluationApi = {
     request.delete<any, { deleted: boolean }>(`/evaluation/suites/${id}`),
   publishSuiteVersion: (id: number) =>
     request.post<any, EvalSuiteVersionBrief>(`/evaluation/suites/${id}/versions`, {}),
+
+  // ── Metric Profile ──
+  listMetricProfiles: () =>
+    request.get<any, { items: EvalMetricProfile[] }>('/evaluation/metric-profiles'),
+  createMetricProfile: (data: {
+    key: string
+    name: string
+    description?: string
+    task_types?: string[]
+    metrics?: EvalMetricSpec[]
+    hard_gates?: Array<Record<string, any>>
+    aggregation_policy?: string
+  }) => request.post<any, EvalMetricProfile>('/evaluation/metric-profiles', data),
+  getMetricProfile: (id: number) =>
+    request.get<any, EvalMetricProfile>(`/evaluation/metric-profiles/${id}`),
+  listMetricProfileVersions: (id: number) =>
+    request.get<any, { items: Array<EvalMetricProfileVersionBrief & { snapshot: Record<string, any> }> }>(
+      `/evaluation/metric-profiles/${id}/versions`),
+  publishMetricProfileVersion: (id: number, data: {
+    name?: string
+    description?: string
+    metrics: EvalMetricSpec[]
+    hard_gates?: Array<Record<string, any>>
+    aggregation_policy?: string
+  }) => request.post<any, EvalMetricProfileVersionBrief & { snapshot: Record<string, any> }>(
+    `/evaluation/metric-profiles/${id}/versions`, data),
+
+  // ── Trace / 独立 Grade / Metric 聚合 ──
+  getRunItemTraces: (itemId: number, scope?: string) =>
+    request.get<any, { item_id: number; items: EvalTraceRow[] }>(
+      `/evaluation/run-items/${itemId}/traces`, { params: scope ? { scope } : undefined }),
+  getRunItemGrades: (itemId: number, params?: { kind?: string; metric_key?: string }) =>
+    request.get<any, { item_id: number; items: EvalGrade[] }>(
+      `/evaluation/run-items/${itemId}/grades`, { params }),
+  getRunMetrics: (runId: number) =>
+    request.get<any, EvalRunMetricAggregate>(`/evaluation/runs/${runId}/metrics`),
 
   // ── 版本对比 / 质量审计 / 重新评分 ──
   compareRuns: (baseRunId: number, targetRunId: number) =>

@@ -14,6 +14,12 @@
           <span class="hint">v{{ versionLabel(row as EvalRun) }}</span>
         </template>
       </el-table-column>
+      <el-table-column label="指标档案" width="160" show-overflow-tooltip>
+        <template #default="{ row }">
+          {{ profileLabel(row as EvalRun) }}
+          <div class="hint">{{ row.engine_mode || 'legacy' }}</div>
+        </template>
+      </el-table-column>
       <el-table-column label="重复" width="58">
         <template #default="{ row }">{{ row.trials_per_case ?? 1 }}</template>
       </el-table-column>
@@ -29,13 +35,15 @@
           <span class="progress-text">{{ row.aggregate?.completed ?? 0 }}/{{ row.aggregate?.total ?? 0 }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="通过率" width="90">
+      <el-table-column label="通过率" width="110">
         <template #default="{ row }">
-          <el-tag v-if="row.aggregate?.pass_rate != null" size="small"
-            :type="row.aggregate.pass_rate >= 0.8 ? 'success' : row.aggregate.pass_rate >= 0.5 ? 'warning' : 'danger'">
-            {{ pct(row.aggregate.pass_rate) }}
-          </el-tag>
-          <span v-else>-</span>
+          <el-tooltip :content="outcomeBreakdown(row as EvalRun)" placement="top">
+            <el-tag v-if="row.aggregate?.pass_rate != null" size="small"
+              :type="row.aggregate.pass_rate >= 0.8 ? 'success' : row.aggregate.pass_rate >= 0.5 ? 'warning' : 'danger'">
+              {{ pct(row.aggregate.pass_rate) }}
+            </el-tag>
+            <span v-else>-</span>
+          </el-tooltip>
         </template>
       </el-table-column>
       <el-table-column label="平均分" width="80">
@@ -159,6 +167,19 @@
           <div v-else class="hint">暂无工具调用</div>
         </el-card>
       </div>
+      <el-card v-if="metricRows.length" shadow="never" class="metric-card">
+        <h4>指标聚合（DeepEval / Custom，0~1；仅辅助，不参与 Outcome）</h4>
+        <el-table :data="metricRows" size="small" stripe max-height="260">
+          <el-table-column prop="metric_key" label="指标" min-width="170" show-overflow-tooltip />
+          <el-table-column prop="engine" label="引擎" width="100" />
+          <el-table-column prop="total" label="样本" width="70" />
+          <el-table-column prop="completed" label="已评分" width="80" />
+          <el-table-column prop="failed" label="失败" width="70" />
+          <el-table-column prop="error" label="异常" width="70" />
+          <el-table-column prop="avg_score" label="平均分" width="90" />
+          <el-table-column prop="p95_latency_ms" label="P95(ms)" width="90" />
+        </el-table>
+      </el-card>
       <el-card v-if="problemRows.length" shadow="never" class="problem-card">
         <h4>问题用例清单（客观事实，供开发分析）</h4>
         <el-table :data="problemRows" size="small" stripe max-height="260">
@@ -283,6 +304,23 @@
           <el-option v-for="a in agents" :key="a.id" :label="a.name" :value="a.id" />
         </el-select>
       </el-form-item>
+      <el-form-item label="指标档案">
+        <el-select v-model="runForm.metric_profile_id" clearable
+          placeholder="自动（按任务类型解析内置 Profile）" style="width:100%;">
+          <el-option v-for="p in metricProfiles" :key="p.id"
+            :label="`${p.name}（${p.key}${p.latest_version ? ` · v${p.latest_version.version_no}` : ''}）`"
+            :value="p.id" />
+        </el-select>
+        <div class="hint">创建时固定版本；Profile 决定指标、阈值与确定性硬门禁。</div>
+      </el-form-item>
+      <el-form-item label="评测引擎">
+        <el-radio-group v-model="runForm.engine_mode">
+          <el-radio value="">服务端默认</el-radio>
+          <el-radio value="legacy">legacy（旧评分）</el-radio>
+          <el-radio value="shadow">shadow（新旧并行）</el-radio>
+          <el-radio value="deepeval">deepeval（新引擎）</el-radio>
+        </el-radio-group>
+      </el-form-item>
       <el-form-item label="重复执行">
         <el-input-number v-model="runForm.trials_per_case" :min="1" :max="10" />
         <span class="hint" style="margin-left:8px;">每条用例执行次数（用于 pass@k / pass^k 稳定性）</span>
@@ -360,8 +398,8 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import dayjs from 'dayjs'
 import {
   evaluationApi,
-  type EvalCompareResult, type EvalDataset, type EvalRun,
-  type EvalRunItemBrief, type EvalSuite,
+  type EvalCompareResult, type EvalDataset, type EvalMetricProfile,
+  type EvalRun, type EvalRunItemBrief, type EvalSuite,
 } from '@/api/evaluation'
 import { agentOptionApi } from '@/api/assistants'
 import {
@@ -391,6 +429,7 @@ const loading = computed({ get: () => props.loading, set: v => emit('update:load
 const runs = ref<EvalRun[]>([])
 const datasets = ref<EvalDataset[]>([])
 const suites = ref<EvalSuite[]>([])
+const metricProfiles = ref<EvalMetricProfile[]>([])
 const agents = ref<Array<{ id: number; name: string }>>([])
 const createRunVisible = ref(false)
 const runForm = ref({
@@ -398,6 +437,8 @@ const runForm = ref({
   dataset_id: undefined as number | undefined,
   suite_id: undefined as number | undefined,
   agent_id: undefined as number | undefined,
+  metric_profile_id: undefined as number | undefined,
+  engine_mode: '',
   trials_per_case: 1,
   approval_mode: 'auto', use_memory: false, timeout_s: 180, limit: 0,
   campaign_timeout_s: 0, campaign_max_tokens: 0,
@@ -435,8 +476,17 @@ const capFacts = computed(() => resultRun.value?.aggregate?.capability || {})
 const capabilityRows = computed(() => Object.entries(resultRun.value?.aggregate?.by_capability || {})
   .map(([cap, s]) => ({ cap, text: s.name || capabilityText[cap] || cap, ...s })))
 const problemRows = computed(() => resultRun.value?.aggregate?.problem_items || [])
+const metricRows = computed(() => Object.values(
+  resultRun.value?.aggregate?.metric_aggregate || {}))
 function datasetName(id: number) { return datasets.value.find(d => d.id === id)?.name || `#${id}` }
 function suiteName(id?: number | null) { return suites.value.find(s => s.id === id)?.name || `#${id}` }
+function profileLabel(row: EvalRun) {
+  const profile = metricProfiles.value.find(p => p.id === row.metric_profile_id)
+  if (!profile) return row.metric_profile_id ? `#${row.metric_profile_id}` : '自动'
+  const version = profile.latest_version?.id === row.metric_profile_version_id
+    ? profile.latest_version : null
+  return `${profile.name}${version ? ` v${version.version_no}` : ''}`
+}
 function scopeLabel(row: EvalRun) {
   if (row.suite_id) {
     return `${suiteName(row.suite_id)}${row.suite_version_no ? ` v${row.suite_version_no}` : ''}`
@@ -446,8 +496,7 @@ function scopeLabel(row: EvalRun) {
 function versionLabel(row: EvalRun) {
   return row.agent_version_id ?? '未知'
 }
-function ciText(agg: any) {
-  const ci = agg?.confidence_interval
+function ciText(agg: any) {  const ci = agg?.confidence_interval
   return Array.isArray(ci) ? `${(ci[0] * 100).toFixed(1)}% ~ ${(ci[1] * 100).toFixed(1)}%` : '—'
 }
 function passKText(agg: any) {
@@ -487,6 +536,14 @@ function runProgress(row: EvalRun) {
   const done = row.aggregate?.completed ?? 0
   return total ? Math.round((done / total) * 100) : 0
 }
+function outcomeBreakdown(row: EvalRun) {
+  const outcomes = row.aggregate?.outcomes || {}
+  return [
+    `通过 ${outcomes.pass ?? 0}`, `失败 ${outcomes.fail ?? 0}`,
+    `不确定 ${outcomes.inconclusive ?? 0}`,
+    `基建 ${outcomes.infra_error ?? 0}`, `取消 ${outcomes.cancelled ?? 0}`,
+  ].join(' · ')
+}
 
 // ── 加载 ──
 async function loadRuns() {
@@ -499,13 +556,16 @@ async function loadDatasets() {
 async function loadSuites() {
   suites.value = (await evaluationApi.listSuites()).items
 }
+async function loadMetricProfiles() {
+  metricProfiles.value = (await evaluationApi.listMetricProfiles()).items
+}
 async function loadAgents() {
   try { agents.value = await agentOptionApi.list() } catch { agents.value = [] }
 }
-// 分区数据加载（测评任务分区 = 任务列表 + 数据集 + 套件 + Agent 列表），任一失败向上抛出
+// 分区数据加载（测评任务分区 = 任务列表 + 数据集 + 套件 + 指标档案 + Agent 列表），任一失败向上抛出
 async function loadAll() {
   const results = await Promise.allSettled([
-    loadRuns(), loadDatasets(), loadSuites(), loadAgents(),
+    loadRuns(), loadDatasets(), loadSuites(), loadMetricProfiles(), loadAgents(),
   ])
   if (results.some(result => result.status === 'rejected')) throw new Error('测评任务分区加载失败')
 }
@@ -531,7 +591,7 @@ onUnmounted(() => { if (pollTimer) window.clearTimeout(pollTimer) })
 // ── 测评任务操作 ──
 async function openCreateRun() {
   // 面板自管数据集/套件/Agent 列表，打开前刷新一次，保证空校验与下拉选项为最新
-  await Promise.allSettled([loadDatasets(), loadSuites(), loadAgents()])
+  await Promise.allSettled([loadDatasets(), loadSuites(), loadMetricProfiles(), loadAgents()])
   if (!datasets.value.length && !suites.value.length) {
     ElMessage.warning('请先在「数据集」中导入用例或创建测评套件')
     tab.value = 'datasets'
@@ -554,6 +614,8 @@ async function submitRun() {
       dataset_id: runForm.value.mode === 'dataset' ? runForm.value.dataset_id : undefined,
       suite_id: runForm.value.mode === 'suite' ? runForm.value.suite_id : undefined,
       agent_id: runForm.value.agent_id,
+      metric_profile_id: runForm.value.metric_profile_id,
+      engine_mode: runForm.value.engine_mode || undefined,
       trials_per_case: runForm.value.trials_per_case,
       approval_mode: runForm.value.approval_mode,
       use_memory: runForm.value.use_memory,
@@ -650,6 +712,7 @@ defineExpose({ loadAll, openCreateRun })
 .cap-facts { padding-inline-start: 18px; color: var(--ui-secondary); }
 .cap-facts li { margin-bottom: 4px; }
 .problem-card { margin-bottom: var(--ui-space-3); }
+.metric-card { margin-bottom: var(--ui-space-3); }
 .outcome-line { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .compare-head { display: flex; gap: var(--ui-space-2); align-items: center; flex-wrap: wrap; margin-bottom: var(--ui-space-3); }
 .compare-summary { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: var(--ui-space-3); }

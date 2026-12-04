@@ -274,6 +274,18 @@ class Settings(BaseSettings):
     EVALUATION_HEARTBEAT_INTERVAL: float = 20.0  # 心跳续租间隔
     EVALUATION_INFRA_RETRY_MAX: int = 1         # 基础设施故障保守重试次数（无成功副作用时）
     EVALUATION_JUDGE_MODEL_CONFIG_ID: int = 0   # 独立 Judge 模型（0=回退 EVOLUTION_JUDGE_MODEL_CONFIG_ID）
+    # ── DeepEval Evaluation Runtime（任务书 §13 / Phase 5）──
+    # legacy：旧评分路径（回滚）；shadow：新旧并行评分、只采用旧结果；
+    # deepeval：正式采用新引擎（确定性硬门禁 + 必需指标 + Quality Gate）
+    EVALUATION_ENGINE_MODE: str = "legacy"
+    EVALUATION_DEFAULT_METRIC_PROFILE_KEY: str = "agent_general_v1"
+    EVALUATION_TRACE_CAPTURE_ENABLED: bool = True   # Trial Trace 采集与脱敏持久化
+    EVALUATION_TRACE_MAX_BYTES: int = 524288        # 单 Trace 序列化大小上限（512KB）
+    # 原生 DeepEval LangGraph Callback（路径 A）：默认关闭，避免重复采集与外传
+    EVALUATION_DEEPEVAL_CALLBACK_ENABLED: bool = False
+    EVALUATION_JUDGE_CONCURRENCY: int = 2          # Judge 并发上限（Semaphore）
+    EVALUATION_METRIC_TIMEOUT_S: float = 180.0     # 单 Metric 超时
+    EVALUATION_METRIC_RETRY_MAX: int = 1           # 单 Metric 最大重试次数
 
     # ── Workspace Sandbox Runtime（项目级持久化工作空间，任务书 §13.4）──
     SANDBOX_ENABLED: bool = False               # 总开关（关闭时全部 Sandbox API/工具/面板不可用）
