@@ -221,7 +221,7 @@ async def test_execute_command_tool_persists_operation(monkeypatch):
     project, workspace, sandbox = await _ready_sandbox(user)
 
     async def fake_resolve(project_id, *, user_id=None, min_role="operator",
-                           wait_seconds=25.0):
+                           wait_seconds=25.0, run_id=None):
         return sandbox_tools.SandboxRef(sandbox.id, sandbox.generation, workspace.id, project.id)
 
     async def fake_exec(sandbox_id, command, **kwargs):

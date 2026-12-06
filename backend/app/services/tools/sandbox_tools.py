@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 from dataclasses import dataclass
@@ -25,7 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.sandbox import (
-    Project, SandboxCommandOperation, SandboxInstance, Workspace, WorkspaceService,
+    Project, SandboxCommandOperation, SandboxInstance, SandboxRuntimeTemplate,
+    Workspace, WorkspaceService,
 )
 from app.models.user import User
 from app.services.sandbox import (
@@ -40,10 +42,16 @@ from .result import ToolResult
 
 logger = logging.getLogger("ai_plat.sandbox.tools")
 
+# Computer Runtime 工具：仅在 COMPUTER_RUNTIME_ENABLED=true 时注入工具面
+COMPUTER_TOOL_NAMES = (
+    "computer_status", "computer_desktop_screenshot", "computer_desktop_action",
+)
+
 SANDBOX_TOOL_NAMES = (
     "execute_command", "get_command_status", "get_command_output", "cancel_command",
     "start_service", "list_services", "get_service_status", "get_service_logs",
     "stop_service", "stop_all_services", "restart_service", "get_preview_url",
+    *COMPUTER_TOOL_NAMES,
 )
 
 # 需要 HITL 审批的 Sandbox 工具（装配期加入 policy.hitl_tools）
@@ -199,6 +207,55 @@ TOOLS: List[Dict[str, Any]] = [
         },
         "required": ["name"],
     },
+    {
+        "name": "computer_status",
+        "display_name": "🖥️ 项目电脑状态",
+        "category": "项目工作空间",
+        "description": (
+            "查询当前项目 Computer 的 Sandbox Generation、运行模板、健康状态与能力"
+            "（shell / files / browser / desktop / vnc）。"
+            "Sandbox 重建或工具异常时先用本工具确认环境；只读，不改变任何状态。"
+        ),
+        "parameters": {},
+        "required": [],
+    },
+    {
+        "name": "computer_desktop_screenshot",
+        "display_name": "🖼️ 桌面截图",
+        "category": "项目工作空间",
+        "description": (
+            "截取项目 Computer 的完整桌面（X11 :99，含浏览器与桌面应用），"
+            "保存为平台交付物并返回文件路径 / 大小 / SHA256（图片不进入模型"
+            "上下文）。用于桌面视觉检查或接管前确认。需要 computer-full 模板；只读。"
+        ),
+        "parameters": {},
+        "required": [],
+    },
+    {
+        "name": "computer_desktop_action",
+        "display_name": "🖱️ 桌面键鼠操作",
+        "category": "项目工作空间",
+        "description": (
+            "在项目 Computer 桌面上执行白名单键鼠操作：click / double_click / "
+            "move / type / key / scroll。用户接管期间会被拒绝。"
+            "坐标基于桌面像素（:99），先用 computer_desktop_screenshot 确认位置。"
+        ),
+        "parameters": {
+            "action": {
+                "type": "string",
+                "enum": ["click", "double_click", "move", "type", "key", "scroll"],
+                "description": "操作类型",
+            },
+            "x": {"type": "integer", "description": "桌面 X 坐标（click/move/scroll 可用）"},
+            "y": {"type": "integer", "description": "桌面 Y 坐标（click/move/scroll 可用）"},
+            "button": {"type": "integer", "description": "鼠标键 1/2/3（默认 1）", "default": 1},
+            "text": {"type": "string", "description": "type 操作输入的文本（不含换行）"},
+            "key": {"type": "string", "description": "key 操作的按键，如 Return / ctrl+c"},
+            "amount": {"type": "integer", "description": "scroll 滚动次数（默认 3）", "default": 3},
+            "direction": {"type": "string", "enum": ["up", "down"], "default": "down"},
+        },
+        "required": ["action"],
+    },
 ]
 
 
@@ -210,9 +267,37 @@ class SandboxRef:
     project_id: int
 
 
+async def _bind_run_computer(
+    db: AsyncSession, run_id: str, sandbox: SandboxInstance,
+) -> None:
+    """Run 首次使用 Computer 时写入 Generation / 模板 / 能力快照（任务书 §8.2）。"""
+    try:
+        from app.services.computer_runtime import session_manager
+
+        existing = await session_manager.get_run_binding(db, run_id)
+        if (
+            existing is not None
+            and existing.sandbox_id == sandbox.id
+            and int(existing.sandbox_generation or 0) == int(sandbox.generation or 0)
+        ):
+            return
+        template = None
+        if sandbox.runtime_template_id:
+            template = await db.get(
+                SandboxRuntimeTemplate, int(sandbox.runtime_template_id))
+        await session_manager.ensure_run_binding(
+            db, run_id, workspace_id=sandbox.workspace_id, sandbox=sandbox,
+            template=template, capability_snapshot=sandbox.capabilities_json,
+        )
+        await db.commit()
+    except Exception as exc:  # noqa: BLE001 绑定失败不阻断工具执行
+        logger.info("记录 Run-Computer 绑定失败 run=%s: %s", run_id, exc)
+
+
 async def resolve_sandbox(
     project_id: Optional[int], *, user_id: Optional[int] = None,
     min_role: str = "operator", wait_seconds: float = 25.0,
+    run_id: Optional[str] = None,
 ) -> SandboxRef:
     """取（必要时启动）项目 Sandbox；启动中最多等待 wait_seconds。
 
@@ -271,6 +356,8 @@ async def resolve_sandbox(
                 select(SandboxInstance).where(SandboxInstance.id == ref.sandbox_id)
             )).scalar_one_or_none()
             if current is not None and current.observed_state == "ready":
+                if run_id:
+                    await _bind_run_computer(db, str(run_id), current)
                 return SandboxRef(current.id, current.generation, current.workspace_id, project_id)
             if current is not None and current.observed_state == "failed":
                 raise SandboxError(
@@ -448,6 +535,7 @@ async def _resolve(ctx: Any, min_role: str = "operator") -> SandboxRef:
         getattr(ctx, "project_id", None),
         user_id=getattr(ctx.scope, "user_id", None),
         min_role=min_role,
+        run_id=getattr(ctx, "run_id", None),
     )
 
 
@@ -743,6 +831,78 @@ async def handle_get_preview_url(ctx: Any, params: dict) -> ToolResult:
     )
 
 
+async def handle_computer_status(ctx: Any, params: dict) -> ToolResult:
+    """只读查询项目 Computer 状态 / 能力 / Generation（任务书 §5.3 / §8.2）。"""
+    if not settings.COMPUTER_RUNTIME_ENABLED:
+        # 功能未启用是正常状态而非工具失败；返回结构化状态供模型判断
+        return ToolResult.succeeded(json.dumps({
+            "enabled": False,
+            "reason": "Computer Runtime 未启用（COMPUTER_RUNTIME_ENABLED=false），"
+                      "当前项目使用基础 Sandbox",
+        }, ensure_ascii=False))
+    try:
+        ref = await _resolve(ctx, min_role="viewer")
+        from app.services.computer_runtime import get_computer_facade
+
+        async with AsyncSessionLocal() as db:
+            snapshot = await get_computer_facade().snapshot(db, ref.workspace_id)
+            data = snapshot.to_dict()
+        return ToolResult.succeeded(
+            json.dumps(data, ensure_ascii=False, indent=2)[:12000]
+        )
+    except Exception as exc:  # noqa: BLE001
+        return ToolResult.failed(f"读取项目电脑状态失败：{exc}")
+
+
+async def handle_computer_desktop_screenshot(ctx: Any, params: dict) -> ToolResult:
+    """桌面截图：保存为平台交付物，返回路径/大小/SHA256（不返回 Base64）。"""
+    if not settings.COMPUTER_RUNTIME_ENABLED:
+        return ToolResult.failed("Computer Runtime 未启用")
+    try:
+        ref = await _resolve(ctx, min_role="viewer")
+        from app.services.browser.artifacts import save_screenshot
+        from app.services.computer_runtime import get_computer_facade
+
+        async with AsyncSessionLocal() as db:
+            data = await get_computer_facade().desktop_screenshot(
+                db, ref.workspace_id)
+        raw = base64.b64decode(str(data.get("image_base64") or ""))
+        saved = save_screenshot(int(ctx.scope.user_id), ctx.run_id, raw)
+        return ToolResult.succeeded(json.dumps({
+            "path": saved["path"],
+            "name": saved["name"],
+            "size": saved["size"],
+            "sha256": saved["sha256"],
+            "mime": saved["mime"],
+            "source": data.get("source"),
+            "note": "桌面截图已保存为交付物；图片内容不会直接放入模型上下文",
+        }, ensure_ascii=False))
+    except Exception as exc:  # noqa: BLE001
+        return ToolResult.failed(f"桌面截图失败：{exc}")
+
+
+async def handle_computer_desktop_action(ctx: Any, params: dict) -> ToolResult:
+    """桌面键鼠操作（白名单；用户接管期间由 Facade 拒绝）。"""
+    if not settings.COMPUTER_RUNTIME_ENABLED:
+        return ToolResult.failed("Computer Runtime 未启用")
+    action = str(params.get("action") or "")
+    try:
+        ref = await _resolve(ctx, min_role="operator")
+        from app.services.computer_runtime import get_computer_facade
+
+        async with AsyncSessionLocal() as db:
+            data = await get_computer_facade().desktop_action(
+                db, ref.workspace_id, action,
+                x=params.get("x"), y=params.get("y"),
+                button=params.get("button", 1), text=params.get("text", ""),
+                key=params.get("key", ""), amount=params.get("amount", 3),
+                direction=params.get("direction", "down"),
+            )
+        return ToolResult.succeeded(json.dumps(data, ensure_ascii=False))
+    except Exception as exc:  # noqa: BLE001
+        return ToolResult.failed(f"桌面操作失败：{exc}")
+
+
 HANDLERS = {
     "execute_command": handle_execute_command,
     "get_command_status": handle_get_command_status,
@@ -756,4 +916,7 @@ HANDLERS = {
     "stop_all_services": handle_stop_all_services,
     "restart_service": handle_restart_service,
     "get_preview_url": handle_get_preview_url,
+    "computer_status": handle_computer_status,
+    "computer_desktop_screenshot": handle_computer_desktop_screenshot,
+    "computer_desktop_action": handle_computer_desktop_action,
 }

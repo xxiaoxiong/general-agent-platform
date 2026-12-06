@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.services.sandbox.profiles import ensure_default_profiles
 from app.services.sandbox.reconciler import get_reconciler
+from app.services.sandbox.templates import ensure_default_templates
 
 logger = logging.getLogger("ai_plat.sandbox")
 
@@ -24,12 +25,13 @@ async def _seed_profiles_with_retry(attempts: int = 5) -> None:
         try:
             async with AsyncSessionLocal() as db:
                 await ensure_default_profiles(db)
+                await ensure_default_templates(db)
                 await db.commit()
             return
         except (IntegrityError, OperationalError) as exc:
-            logger.info("资源档位播种竞争（第 %s 次），重试：%s", attempt, exc)
+            logger.info("运行档位/模板播种竞争（第 %s 次），重试：%s", attempt, exc)
             await asyncio.sleep(0.4 * attempt)
-    logger.warning("资源档位播种未能完成（其他 Worker 可能已完成），继续启动")
+    logger.warning("运行档位/模板播种未能完成（其他 Worker 可能已完成），继续启动")
 
 
 async def start_sandbox_subsystem() -> None:

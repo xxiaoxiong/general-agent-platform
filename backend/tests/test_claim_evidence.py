@@ -173,6 +173,112 @@ def test_key_claim_extraction_ignores_source_list_rows():
     assert all("来源清单" not in claim.text for claim in claims)
 
 
+def test_process_statements_with_urls_are_not_key_claims():
+    """“已打开页面/已创建文件/已编辑文件”是过程说明，不应要求正文逐 token 支持。"""
+    text = (
+        "本轮已在内置浏览器中真实重新打开并读取两个来源页面，取得快照 snap_5"
+        "（https://example.com/）与 snap_6（https://www.iana.org/help/example-domains）。\n"
+        "文件已创建：`/workspace/research-notes.md`（用户可下载）。\n"
+        "通过 edit_file 修订 /workspace/research-notes.md（Successfully replaced 1 instance）。\n"
+    )
+    assert extract_key_claims(text) == []
+
+
+def test_process_words_do_not_suppress_numeric_claims():
+    claims = extract_key_claims("浏览器采集结果显示营收同比增长 12%。")
+    assert claims and claims[0].kind == "data"
+
+
+def test_fenced_command_output_is_not_a_claim():
+    text = (
+        "report.md 已生成并通过非空校验。\n"
+        "```\n"
+        "PASS: report.md 非空\n"
+        "87 9584 report.md\n"
+        "```\n"
+    )
+    assert extract_key_claims(text) == []
+
+
+def test_file_size_delivery_statements_are_not_claims():
+    """文件大小/字节数/wc -c 回执是交付说明，不应要求外部来源支持。"""
+    text = (
+        "- **文件大小**：`1107 /workspace/research-notes.md`（即 1107 字节，`wc -c` 实测）\n"
+        "- ✅ 已执行 `wc -c` 并输出文件大小（1107 字节）\n"
+        "- **生成文件**：`/workspace/report.md`\n"
+        "- 报告已生成：`/workspace/report.md`\n"
+    )
+    assert extract_key_claims(text) == []
+
+
+def test_markdown_punctuation_is_not_part_of_source_ref():
+    claims = extract_key_claims("详见 https://acme.example.com/report（附录）中的说明。")
+    assert claims and claims[0].refs == ["https://acme.example.com/report"]
+
+
+def test_cross_language_cited_claim_is_partial_not_unrelated():
+    """中文结论引用英文页面：token 覆盖天然偏低，应判部分支持而非无来源。"""
+    source = (
+        "Example Domain. This domain is for use in documentation examples without "
+        "needing permission. example.com and example.org are maintained for "
+        "documentation; see iana.org for the policy."
+    )
+    report = verify_claims(
+        _report("example.com 是示例域名的实例首页，iana.org 说明页是权威政策依据[1]。"),
+        [_fetch(source)],
+    )
+    assert report["applicable"] is True
+    assert not report["critical_gaps"]
+    assert report["counts"]["partial"] >= 1
+
+
+def test_citation_transitively_supported_by_locally_read_report():
+    """跨轮引用：引用地址出现在本轮读取的本地报告中，按部分支持处理。"""
+    local = ToolEvidence(
+        "read_file", "succeeded", path="/workspace/report.md",
+        output=(
+            "# 报告\n\n## 来源\n\n来源清单：\n"
+            "[1] Example Domain https://acme.example.com/report\n\n"
+            "example.com 是用于文档示例的占位首页。\n"
+        ) * 2,
+    )
+    report = verify_claims(
+        "example.com 是用于文档示例的占位首页[1]。\n\n"
+        "## 来源清单\n[1] Example Domain https://acme.example.com/report\n",
+        [local],
+    )
+    assert report["applicable"] is True
+    assert not report["critical_gaps"]
+    assert report["counts"]["partial"] >= 1
+
+
+def test_meta_citation_completion_statements_are_not_claims():
+    """“已补齐引用编号/来源清单”是流程元陈述，不是需要来源支持的事实结论。"""
+    text = (
+        "- 已补齐编号引用 [1][2] 与「来源清单」表，明确首段分别引自 [1]、[2]，"
+        "满足「引用已读取来源」的缺口。"
+    )
+    assert extract_key_claims(text) == []
+    # 复述验收器反馈同样不是事实主张
+    echo = (
+        "缺口指的是：验收表格里「文件存在 ✅ /workspace/research-notes.md 已存在」"
+        "这一行被当成了关键结论，却未被来源正文（即两个网页实际内容）所支持。"
+    )
+    assert extract_key_claims(echo) == []
+    # 验收计划/来源清单表头也不是事实主张
+    plan = (
+        "前序步骤已打开过这两个 URL，但本轮是修复核验，需重新读取快照确认内容支持。\n"
+        "1. 重新用 `browser_open` 核验两个来源的快照，确认摘录与来源一致；\n"
+        "| N | 标题 | 链接 | 发布时间 |\n"
+        "| --- | --- | --- | --- |\n"
+        "| 1 | Example Domain | https://example.com | 2026-12-05 |\n"
+    )
+    assert extract_key_claims(plan) == []
+    # 普通的事实引用仍然保留
+    claims = extract_key_claims("据来源[1]指出公司总部位于上海。")
+    assert claims and claims[0].citation_ids == [1]
+
+
 def test_claim_evidence_check_can_be_disabled_for_rollout(monkeypatch):
     from app.core.config import settings
 

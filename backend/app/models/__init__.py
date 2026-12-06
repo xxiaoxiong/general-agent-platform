@@ -34,7 +34,10 @@ from app.models.document import (
 from app.models.sandbox import (
     PreviewGrant, Project, ProjectMember, SandboxCommandOperation, SandboxEvent,
     SandboxInstance, SandboxJob, SandboxResourceProfile, SandboxResourceReservation,
-    SandboxRunnerNode, Workspace, WorkspaceService,
+    SandboxRunnerNode, SandboxRuntimeTemplate, Workspace, WorkspaceService,
+)
+from app.models.computer import (
+    ComputerAccessTicket, ComputerControlLease, ComputerRunBinding,
 )
 from app.models.goal import GoalContract, GoalIteration
 from app.models.research import (
@@ -70,6 +73,8 @@ __all__ = [
     "Project", "ProjectMember", "Workspace", "SandboxRunnerNode", "SandboxInstance",
     "SandboxJob", "SandboxResourceReservation", "WorkspaceService", "PreviewGrant",
     "SandboxCommandOperation", "SandboxEvent", "SandboxResourceProfile",
+    "SandboxRuntimeTemplate",
+    "ComputerControlLease", "ComputerAccessTicket", "ComputerRunBinding",
     "GoalContract", "GoalIteration",
     "ResearchPlan", "ResearchSource", "ResearchEvidence", "ResearchClaim",
     "BrowserSession", "BrowserProfile", "BrowserDownload",

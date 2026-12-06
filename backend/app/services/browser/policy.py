@@ -119,6 +119,24 @@ def browser_required(text: str) -> bool:
     return bool(_BROWSER_REQUIRED.search(text or ""))
 
 
+# 用户要求“用浏览器验收项目页面”的信号：只有这类任务才需要 preview 会话
+# 与操作前后快照对比；普通“用浏览器查资料/打开外部网站”不应被该门禁拦截。
+_PREVIEW_VERIFICATION = re.compile(
+    r"预览|localhost|127\.0\.0\.1|\bpreview\b|"
+    r"项目.{0,12}(?:验收|验证|预览|页面|网站|服务|界面)|"
+    r"(?:验收|验证|预览).{0,12}项目|"
+    r"(?:验收|验证).{0,12}(?:页面|界面|功能|效果)|"
+    r"(?:页面|界面|功能|效果).{0,12}(?:验收|验证)|"
+    r"\b(?:verify|validate|check)\b.{0,20}\b(?:project|preview|page|site|ui|service)\b",
+    re.I,
+)
+
+
+def preview_verification_required(text: str) -> bool:
+    """用户是否要求用内置浏览器验收项目预览页面（而非普通外部网站浏览）。"""
+    return bool(_PREVIEW_VERIFICATION.search(text or ""))
+
+
 def looks_like_browser_task(text: str) -> bool:
     """用户文本是否明确要求浏览器交互（用于决定是否装配 Browser Tools）。
 

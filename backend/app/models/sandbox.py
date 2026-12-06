@@ -39,6 +39,13 @@ JOB_QUEUE_KINDS = {
     "delete": "cleanup",
 }
 RESERVATION_STATUSES = ("reserved", "active", "releasing", "released")
+# ── Computer Runtime（任务书 §5.1 / §5.3）──
+RUNTIME_TYPES = ("docker", "kata", "microvm")
+RUNTIME_HEALTH_STATUSES = ("unknown", "healthy", "degraded", "unhealthy", "stopped")
+COMPUTER_CAPABILITIES = (
+    "shell", "files", "pty", "browser", "browser_ui", "cdp", "desktop", "vnc",
+    "computer_use",
+)
 SERVICE_DESIRED_STATES = ("running", "stopped")
 SERVICE_OBSERVED_STATES = (
     "created", "starting", "healthy", "unhealthy", "exited", "failed",
@@ -170,6 +177,45 @@ class SandboxRunnerNode(Base):
                         nullable=False, server_default=func.now())
 
 
+class SandboxRuntimeTemplate(Base):
+    """运行环境模板（任务书 §5.1）：资源规格与运行环境分离。
+
+    - 模板版本化，镜像用 Digest 固定，不依赖浮动 Tag；
+    - 仓储层只允许服务端选择模板，Agent / 用户不能传入任意镜像；
+    - ``security_profile`` 保存容器安全配置（只读 rootfs / 允许写入目录等），
+      由 Runner 生成 HostConfig，不接受前端覆盖。
+    """
+
+    __tablename__ = "sandbox_runtime_templates"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(64), nullable=False, index=True)
+    version = Column(Integer, nullable=False, default=1, server_default="1")
+    display_name = Column(String(120), default="", nullable=False, server_default="")
+    description = Column(Text, default="", nullable=False)
+    image = Column(String(255), nullable=False)
+    image_digest = Column(String(160), nullable=True)
+    runtime_type = Column(String(24), nullable=False, default="docker", server_default="docker")
+    capabilities_json = Column(JSON, default=dict)
+    browser_enabled = Column(Boolean, nullable=False, default=False, server_default=false())
+    desktop_enabled = Column(Boolean, nullable=False, default=False, server_default=false())
+    computer_use_enabled = Column(Boolean, nullable=False, default=False, server_default=false())
+    shm_size_bytes = Column(BigInteger, nullable=False, default=64 * 1024 * 1024,
+                            server_default=str(64 * 1024 * 1024))
+    security_profile = Column(JSON, default=dict)
+    default_resource_profile_id = Column(
+        Integer, ForeignKey("sandbox_resource_profiles.id"), nullable=True)
+    enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, server_default=func.now())
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow,
+                        nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("name", "version", name="uq_sandbox_runtime_template_version"),
+        Index("ix_sandbox_runtime_templates_enabled", "enabled", "name"),
+    )
+
+
 class SandboxInstance(Base):
     """Sandbox Generation（任务书 §5.2）：容器可重建，Generation 单调递增。"""
 
@@ -184,6 +230,15 @@ class SandboxInstance(Base):
     container_ip = Column(String(64), nullable=True)
     image_digest = Column(String(160), nullable=True)
     runtime_provider = Column(String(32), default="docker", nullable=False, server_default="docker")
+    # ── Computer Runtime 绑定（任务书 §5.2）──
+    runtime_template_id = Column(
+        Integer, ForeignKey("sandbox_runtime_templates.id"), nullable=True, index=True)
+    runtime_template_version = Column(Integer, nullable=True)
+    # 能力快照：{"declared": {...}, "available": {...}, "healthy": {...}, "probed_at": ...}
+    capabilities_json = Column(JSON, nullable=True)
+    last_capability_probe_at = Column(DateTime, nullable=True)
+    runtime_health_status = Column(
+        String(24), default="unknown", nullable=False, server_default="unknown")
     desired_state = Column(String(16), default="running", nullable=False, server_default="running")
     observed_state = Column(String(24), default="queued", nullable=False, server_default="queued")
     # 每次 start/stop/restart 请求自增，用于生命周期 Job 的幂等键

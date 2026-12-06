@@ -156,6 +156,7 @@ class Settings(BaseSettings):
     AGENT_TEAM_MAX_TASK_RETRIES: int = 2        # 任务失败自动重试上限
     AGENT_TEAM_MODEL_MAX_CONCURRENCY: int = 4   # Provider/模型维度并发上限（0=不限）
     AGENT_TEAM_MODEL_MIN_INTERVAL: float = 0.0  # 同一模型相邻调用最小间隔（秒，0=不限制；防供应商限流）
+    MODEL_CALL_MIN_INTERVAL_SECONDS: float = 0.0  # 主 Agent 模型相邻调用最小间隔（秒，0=不限制；防供应商限流）
     AGENT_TEAM_MESSAGE_WAIT_SECONDS: float = 30.0  # wait_for_message 最长等待
     AGENT_TEAM_ARTIFACT_MAX_BYTES: int = 200_000   # Artifact 单条内容上限（字节）
     AGENT_TEAM_ARTIFACT_PREVIEW_CHARS: int = 2_000  # Artifact 预览长度
@@ -330,6 +331,22 @@ class Settings(BaseSettings):
     SANDBOX_WRITE_LEASE_HEARTBEAT_INTERVAL: float = 30.0
     SANDBOX_JOB_MAX_ATTEMPTS: int = 3
     SANDBOX_JOB_AGING_SECONDS: float = 60.0     # 每等待 60s 提升一级优先级（防饥饿）
+
+    # ── Persistent Computer Runtime（任务书 §5 / §6）────────────────────
+    # 运行环境模板：workspace-basic 保持现有 Shell/Files；computer-* 启用 AIO 数据面。
+    SANDBOX_RUNTIME_TEMPLATE: str = "workspace-basic"
+    COMPUTER_RUNTIME_ENABLED: bool = False       # Computer 数据面总开关（需模板与镜像就绪）
+    COMPUTER_IMAGE: str = "ghcr.io/agent-infra/sandbox:1.11.0"
+    COMPUTER_IMAGE_DIGEST: str = ""              # 生产必须固定 sha256 digest（禁止浮动 Tag）
+    COMPUTER_AIO_PORT: int = 8080                # AIO Daemon 端口（仅容器网络内可达）
+    COMPUTER_AIO_API_KEY: str = ""               # 为空时按 Runner Token 派生，禁止返回前端
+    COMPUTER_BROWSER_NO_SANDBOX: bool = False    # 宿主禁用非特权 userns 时显式降级 Chromium 沙箱
+    COMPUTER_BROWSER_SHM_BYTES: int = 1024 * 1024 * 1024      # browser 模板 /dev/shm
+    COMPUTER_FULL_SHM_BYTES: int = 2 * 1024 * 1024 * 1024     # full 模板 /dev/shm
+    COMPUTER_REQUIRE_IMAGE_DIGEST: bool = True   # 启用 Computer 时要求镜像 Digest
+    COMPUTER_CAPABILITY_PROBE_INTERVAL: int = 60  # 能力探测周期（秒）
+    COMPUTER_ACCESS_TICKET_TTL: int = 120        # 访问票据有效期（秒）
+    COMPUTER_CONTROL_LEASE_SECONDS: int = 180    # Computer 控制租约时长（秒）
     PREVIEW_BASE_DOMAIN: str = "localhost"      # 生产配置独立 Preview 域名（含 TLS）
     PREVIEW_PUBLIC_BASE_URL: str = ""           # 空=按 {token}.{PREVIEW_BASE_DOMAIN}:{端口} 生成
     PREVIEW_TOKEN_TTL: int = 3600               # Preview Grant 有效期（秒）
@@ -608,6 +625,8 @@ class Settings(BaseSettings):
             raise RuntimeError("配置非法：AGENT_TEAM_MODEL_MAX_CONCURRENCY 不得为负数。")
         if float(self.AGENT_TEAM_MODEL_MIN_INTERVAL) < 0:
             raise RuntimeError("配置非法：AGENT_TEAM_MODEL_MIN_INTERVAL 不得为负数。")
+        if float(self.MODEL_CALL_MIN_INTERVAL_SECONDS) < 0:
+            raise RuntimeError("配置非法：MODEL_CALL_MIN_INTERVAL_SECONDS 不得为负数。")
         if int(self.AGENT_TEAM_ARTIFACT_MAX_BYTES) < 1024:
             raise RuntimeError("配置非法：AGENT_TEAM_ARTIFACT_MAX_BYTES 不得小于 1024。")
         if self.asr_enabled:
@@ -704,6 +723,27 @@ class Settings(BaseSettings):
             raise RuntimeError("配置非法：BROWSER_MAX_TABS 必须大于 0。")
         if int(self.BROWSER_MAX_DOWNLOAD_MB) <= 0 or int(self.BROWSER_MAX_UPLOAD_MB) <= 0:
             raise RuntimeError("配置非法：BROWSER_MAX_DOWNLOAD_MB / BROWSER_MAX_UPLOAD_MB 必须大于 0。")
+        if self.COMPUTER_RUNTIME_ENABLED:
+            if not self.SANDBOX_ENABLED:
+                raise RuntimeError(
+                    "配置非法：COMPUTER_RUNTIME_ENABLED=true 时必须同时启用 SANDBOX_ENABLED。"
+                )
+            if not (self.SANDBOX_RUNTIME_TEMPLATE or "").strip():
+                raise RuntimeError("配置非法：SANDBOX_RUNTIME_TEMPLATE 不能为空。")
+            if not (self.COMPUTER_IMAGE or "").strip():
+                raise RuntimeError("配置非法：COMPUTER_IMAGE 不能为空。")
+            digest = (self.COMPUTER_IMAGE_DIGEST or "").strip()
+            pinned = "@sha256:" in (self.COMPUTER_IMAGE or "").lower()
+            if self.COMPUTER_REQUIRE_IMAGE_DIGEST and not (digest or pinned):
+                raise RuntimeError(
+                    "配置非法：启用 Computer Runtime 时必须固定镜像 Digest"
+                    "（COMPUTER_IMAGE_DIGEST=sha256:... 或 COMPUTER_IMAGE 内嵌 @sha256:...），"
+                    "禁止浮动 Tag。"
+                )
+            if digest and not digest.startswith("sha256:"):
+                raise RuntimeError("配置非法：COMPUTER_IMAGE_DIGEST 必须为 sha256: 前缀的摘要。")
+            if not 1 <= int(self.COMPUTER_AIO_PORT) <= 65535:
+                raise RuntimeError("配置非法：COMPUTER_AIO_PORT 超出端口范围。")
         if not self.SANDBOX_ENABLED:
             return
         if len((self.SANDBOX_RUNNER_TOKEN or "").strip()) < 16:

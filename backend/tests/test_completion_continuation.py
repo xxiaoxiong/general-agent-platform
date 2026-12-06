@@ -83,6 +83,24 @@ async def test_continuation_only_carries_current_files_with_matching_digests(tmp
     assert "无需逐个列出、读取或重建" in completion.continuation_prompt(ctx)
 
 
+def test_freeze_artifacts_publishes_current_bytes_when_digest_changed(tmp_path, monkeypatch):
+    """验收后文件被 shell 追加：发布当前字节并回写摘要，而不是放弃交付。"""
+    monkeypatch.setattr(settings, "AGENT_FILES_ROOT", str(tmp_path))
+    ctx = RuntimeContext(RunScope(1), "run-freeze", "thread", 7, session_id=5)
+    workspace = tmp_path / "1" / "7" / "5"
+    workspace.mkdir(parents=True)
+    raw = "最终内容\n".encode()
+    (workspace / "notes.md").write_bytes(raw)
+    artifact = {"path": "notes.md", "size": 1, "sha256": "a" * 64}
+
+    published = completion.freeze_artifacts(ctx, [artifact])
+
+    assert "notes.md" in published
+    assert (workspace / published["notes.md"]).read_bytes() == raw
+    assert artifact["size"] == len(raw)
+    assert artifact["sha256"] == hashlib.sha256(raw).hexdigest()
+
+
 @pytest.mark.asyncio
 async def test_continuation_does_not_read_another_runs_checkpoint_todos(monkeypatch):
     valid = [{"content": "原任务", "status": "in_progress"}]

@@ -33,6 +33,40 @@ from .base import (
 logger = logging.getLogger(__name__)
 
 
+def _expected_artifacts(step: WorkStep, record: WorkPlanRecord) -> list[str]:
+    """本步骤应作为交付物核验的文件路径。
+
+    优先用步骤声明的 deliverables；步骤未声明时，从计划级 deliverables 中
+    选择与本步骤匹配的文件（文件名出现在步骤标题/目标中），或在“单一文件交付
+    且本步骤为 coding/general_agent”时沿用计划交付物。浏览器采集步骤不承担
+    文件交付义务（文件通常由后续步骤生成）。
+    """
+    from app.services.work_orchestrator.verification import _deliverable_is_file
+
+    declared = [
+        str(item) for item in (step.deliverables or [])
+        if _deliverable_is_file(str(item))
+    ]
+    if declared:
+        return declared
+    if step.executor_profile == "browser_automation":
+        return []
+    names = [
+        str(item) for item in (record.plan.deliverables or [])
+        if _deliverable_is_file(str(item))
+    ]
+    text = f"{step.title}\n{step.objective}".casefold()
+    matched = [
+        name for name in names
+        if name.replace("\\", "/").rsplit("/", 1)[-1].casefold() in text
+    ]
+    if matched:
+        return matched
+    if len(names) == 1 and step.executor_profile in {"coding", "general_agent"}:
+        return names
+    return []
+
+
 class DeepAgentAdapter:
     """全部通用能力域都由同一个 DeepAgents 引擎承接，只是执行配置不同。"""
 
@@ -59,8 +93,21 @@ class DeepAgentAdapter:
         previous_contract = ctx.task_contract
         previous_review = ctx.completion_review
         previous_memory = ctx.memory_context
+        previous_carried = dict(ctx.carried_artifacts or {})
+        previous_expected = list(ctx.expected_artifacts or [])
         base_parts = list(run.final_text_parts)
         ctx.work_step_id = step.id
+        # 步骤可以复用前面步骤已产出的交付物：把已完成步骤的产物摘要带入本步骤证据，
+        # 避免“文件在步骤 1 已创建、步骤 2 只做校验”被误判为缺少交付文件。
+        ctx.carried_artifacts = {
+            ref.path: ref.sha256
+            for other_id, other in (record.steps or {}).items()
+            if other_id != step.id
+            for ref in (other.artifact_refs or [])
+            if ref.path and ref.sha256
+        }
+        # 本步骤声明的交付文件（即使由 shell 创建）也必须作为产物证据核验。
+        ctx.expected_artifacts = _expected_artifacts(step, record)
         # 步骤执行前只注入该步骤所需的 Project Memory（任务书 §5.5 Work）
         if getattr(ctx, "memory_bundle", None) is not None:
             try:
@@ -189,6 +236,14 @@ class DeepAgentAdapter:
                 retryable=False, checkpoint_ref=thread,
             )
         except Exception as exc:  # noqa: BLE001 步骤失败不丢弃已完成步骤
+            # 模型 429 是可恢复暂停：必须上抛给 Run 主循环转成“保留进度，
+            # 稍后回复继续”，不能当作普通步骤失败把整个计划判死。
+            from app.services.agent_runtime.service._common import (
+                _is_model_rate_limit_error,
+            )
+
+            if _is_model_rate_limit_error(exc):
+                raise
             logger.warning("步骤 %s 执行失败: %s", step.id, exc, exc_info=True)
             return WorkStepOutcome(
                 step_id=step.id, status="failed",
@@ -209,3 +264,5 @@ class DeepAgentAdapter:
             ctx.task_contract = previous_contract
             ctx.completion_review = previous_review
             ctx.memory_context = previous_memory
+            ctx.carried_artifacts = previous_carried
+            ctx.expected_artifacts = previous_expected

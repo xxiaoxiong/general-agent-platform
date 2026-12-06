@@ -1,0 +1,470 @@
+{
+  "generated_at": "2026-12-04T11:09:48+00:00",
+  "image": {
+    "image": "gap/computer-sandbox:1.0.1",
+    "id": "sha256:2a52fd028e7b295c362372cf36b4d731c01b140ee535a14ea0eacc3d7a4bdfc9",
+    "repo_digests": [],
+    "tags": [
+      "gap/computer-sandbox:1.0.1"
+    ],
+    "created": "2026-12-04T08:36:31.236266663Z",
+    "architecture": "amd64",
+    "os": "linux",
+    "size_bytes": 8788180695,
+    "user": "1000:1000",
+    "entrypoint": [
+      "python3",
+      "/opt/gap/entrypoint.py"
+    ],
+    "cmd": [],
+    "env": [
+      "PATH=/opt/nodejs/22/bin:/opt/nodejs/20/bin:/opt/nodejs/24/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "DEBIAN_FRONTEND=noninteractive",
+      "USER=gem",
+      "USER_UID=1000",
+      "USER_GID=1000",
+      "DISPLAY=:99.0",
+      "DISPLAY_DEPTH=24",
+      "BROWSER_EXECUTABLE_PATH=/usr/local/bin/browser",
+      "BROWSER_REMOTE_DEBUGGING_PORT=9222",
+      "AGENT_BROWSER_EXECUTABLE_PATH=/usr/local/bin/browser",
+      "BROWSER_EXTRA_ARGS=",
+      "LOG_DIR=/var/log/gem",
+      "JWT_PUBLIC_KEY=",
+      "VNC_SERVER_PORT=5900",
+      "WEBSOCKET_PROXY_PORT=6080",
+      "PUBLIC_PORT=8080",
+      "AUTH_BACKEND_PORT=8081",
+      "WAIT_TIMEOUT=60",
+      "WAIT_INTERVAL=0.1",
+      "RUN_HOOK_INIT=",
+      "RUN_HOOK_PRE_SERVICES=",
+      "RUN_HOOK_POST_READY=",
+      "RUN_HOOKS_STRICT=false",
+      "SANDBOX_SHUTDOWN_HOOKS=",
+      "SANDBOX_SHUTDOWN_HOOKS_TIMEOUT=30",
+      "WORKSPACE=",
+      "TZ=Asia/Singapore",
+      "HOMEPAGE=",
+      "GITHUB_TOKEN=",
+      "AIO_SKILLS_PATH=",
+      "SANDBOX_SRV_PORT=8091",
+      "NODEJS_REPL_PORT=",
+      "NODEJS_REPL_PORT_20=8192",
+      "NODEJS_REPL_PORT_22=8092",
+      "NODEJS_REPL_PORT_24=8392",
+      "DISABLE_NODEJS_REPL=false",
+      "JUPYTER_LAB_PORT=8888",
+      "CODE_SERVER_PORT=8200",
+      "MCP_SERVER_BROWSER_PORT=8100",
+      "OPENCODE_PORT=4096",
+      "TINYPROXY_PORT=8118",
+      "WAIT_PORTS=8091",
+      "WAIT_FILES=",
+      "MAX_SHELL_SESSIONS=10",
+      "PYTHONPATH=",
+      "LOG_STDOUT_SERVER=false",
+      "LANG=en_US.UTF-8",
+      "LANGUAGE=en_US:en",
+      "LC_ALL=en_US.UTF-8",
+      "PUPPETEER_EXECUTABLE_PATH=/usr/local/bin/browser",
+      "PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true",
+      "BROWSER_NO_SANDBOX=",
+      "BROWSER_LANG=en-US",
+      "CHROME_UI_LANG=",
+      "BROWSER_USER_AGENT=",
+      "DISPLAY_WIDTH=1280",
+      "DISPLAY_HEIGHT=1024",
+      "DNS_OVER_HTTPS_TEMPLATES=",
+      "UV_TOOL_BIN_DIR=/usr/local/bin/",
+      "UV_TOOL_DIR=/usr/local/share/uv/tools",
+      "DISABLE_JUPYTER=false",
+      "DISABLE_CODE_SERVER=false",
+      "DISABLE_BROWSER=false",
+      "DISABLE_MCP_BROWSER=false",
+      "DISABLE_VNC=false",
+      "ENABLE_CJK_IME=true",
+      "EXTRA_MCP_SERVERS=",
+      "AIO_BASE_URL=http://localhost:8091",
+      "BROWSER_DOWNLOAD_DIR=/workspace/browser-downloads",
+      "BROWSER_INIT_COOKIES=",
+      "BROWSER_URL_BLOCKLIST=",
+      "BROWSER_URL_ALLOWLIST=",
+      "BROWSER_ALLOW_FILE_SELECTION_DIALOGS=",
+      "BROWSER_LOCAL_NETWORK_ACCESS_ALLOWED_FOR_URLS=",
+      "PROXY_BYPASS_LIST=",
+      "OTEL_SDK_DISABLED=false",
+      "SRV_PYTHONPATH=/otel-auto-instrumentation-python/opentelemetry/instrumentation/auto_instrumentation:/otel-auto-instrumentation-python",
+      "OTEL_PYTHON_DISABLED_INSTRUMENTATIONS=redis",
+      "FAAS_SANDBOX_RUNTIME_INJECTION_ENABLE_SANDBOXD=false",
+      "PYTHON_CODE_EXEC_VERSION=python3",
+      "GO_PATH=/usr/local/go",
+      "CC=gcc",
+      "CXX=g++",
+      "NODE_CODE_EXEC_VERSION=node22",
+      "FNM_DIR=/opt/fnm",
+      "NODEJS_DIR=/opt/nodejs",
+      "BROWSER_COMMANDLINE_ARGS=--disable-backgrounding-occluded-windows     --disable-background-timer-throttling     --disable-blink-features=AutomationControlled     --disable-dev-shm-usage     --disable-external-intent-requests     --disable-features=IPH_DesktopCustomizeChrome,IsolateOrigins,site-per-proces,Translate     --disable-focus-on-load     --disable-gpu     --disable-infobars     --disable-popup-blocking     --disable-prompt-on-repost     --disable-renderer-backgrounding     --disable-site-isolation-trials     --disable-window-activation     --mute-audio     --no-default-browser-check     --no-first-run     --noerrdialogs     --remote-allow-origins=*     --remote-debugging-port=9222     --suppress-message-center-popups     --start-maximized",
+      "GAP_AIO_ENTRYPOINT=[\"/opt/gem/run.sh\"]",
+      "GAP_AIO_CMD=[]"
+    ],
+    "labels": {},
+    "exposed_ports": [
+      "19999/tcp",
+      "8080/tcp"
+    ]
+  },
+  "run_mode": {
+    "ok": true,
+    "container_id": "b7018cab6310c024382d99e9e3441841eaeea943aaa9dc0ed16c895fbfedc67d",
+    "error": "",
+    "readonly": false,
+    "seccomp_unconfined": false,
+    "cap_drop": true,
+    "no_new_privileges": true,
+    "container_user": "",
+    "api_base": "http://127.0.0.1:18087",
+    "cdp_host": "127.0.0.1",
+    "cdp_port": 19227
+  },
+  "requested_display": "",
+  "matrix": {
+    "click": [
+      {
+        "samples": 6,
+        "p50_ms": 47.0,
+        "p95_ms": 79.0,
+        "min_ms": 47.0,
+        "max_ms": 79.0,
+        "rtt_ms": 0,
+        "viewport": {
+          "width": 1280,
+          "height": 937
+        },
+        "dpr": 1,
+        "screenshot_pixels": {
+          "width": 1280,
+          "height": 937
+        }
+      },
+      {
+        "samples": 6,
+        "p50_ms": 227.0,
+        "p95_ms": 250.0,
+        "min_ms": 218.0,
+        "max_ms": 250.0,
+        "rtt_ms": 50,
+        "viewport": {
+          "width": 1280,
+          "height": 937
+        },
+        "dpr": 1,
+        "screenshot_pixels": {
+          "width": 1280,
+          "height": 937
+        }
+      },
+      {
+        "samples": 6,
+        "p50_ms": 406.5,
+        "p95_ms": 438.0,
+        "min_ms": 406.0,
+        "max_ms": 438.0,
+        "rtt_ms": 100,
+        "viewport": {
+          "width": 1280,
+          "height": 937
+        },
+        "dpr": 1,
+        "screenshot_pixels": {
+          "width": 1280,
+          "height": 937
+        }
+      }
+    ],
+    "terminal": [
+      {
+        "samples": 6,
+        "p50_ms": 0.0,
+        "p95_ms": 15.0,
+        "min_ms": 0.0,
+        "max_ms": 15.0,
+        "rtt_ms": 0
+      },
+      {
+        "samples": 6,
+        "p50_ms": 63.0,
+        "p95_ms": 94.0,
+        "min_ms": 62.0,
+        "max_ms": 94.0,
+        "rtt_ms": 50
+      },
+      {
+        "samples": 6,
+        "p50_ms": 156.0,
+        "p95_ms": 203.0,
+        "min_ms": 125.0,
+        "max_ms": 203.0,
+        "rtt_ms": 100
+      }
+    ],
+    "viewport": {
+      "samples": 6,
+      "p50_ms": 47.0,
+      "p95_ms": 79.0,
+      "min_ms": 47.0,
+      "max_ms": 79.0,
+      "rtt_ms": 0,
+      "viewport": {
+        "width": 1280,
+        "height": 937
+      },
+      "dpr": 1,
+      "screenshot_pixels": {
+        "width": 1280,
+        "height": 937
+      },
+      "pixels_match": true,
+      "expected_pixels": {
+        "width": 1280,
+        "height": 937
+      },
+      "first_frame": {
+        "first_frame_ms": 31.0,
+        "frame_bytes": 7280,
+        "note": "CDP screencast 首帧，不含 Browser UI/前端 canvas 渲染"
+      }
+    },
+    "concurrency": [
+      {
+        "concurrency": 4,
+        "samples_per_worker": 3,
+        "failed_workers": [],
+        "workers": [
+          {
+            "worker": 0,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              94.00000001187436
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 63.0,
+              "p95_ms": 94.0,
+              "min_ms": 62.0,
+              "max_ms": 94.0
+            }
+          },
+          {
+            "worker": 1,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              94.00000001187436
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 63.0,
+              "p95_ms": 94.0,
+              "min_ms": 62.0,
+              "max_ms": 94.0
+            }
+          },
+          {
+            "worker": 2,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              94.00000001187436
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 63.0,
+              "p95_ms": 94.0,
+              "min_ms": 62.0,
+              "max_ms": 94.0
+            }
+          },
+          {
+            "worker": 3,
+            "latencies": [
+              62.999999994644895,
+              47.0000000204891,
+              62.000000005355105
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 62.0,
+              "p95_ms": 63.0,
+              "min_ms": 47.0,
+              "max_ms": 63.0
+            }
+          }
+        ],
+        "aggregate": {
+          "samples": 12,
+          "p50_ms": 63.0,
+          "p95_ms": 94.0,
+          "min_ms": 47.0,
+          "max_ms": 94.0
+        },
+        "wall_seconds": 0.61
+      },
+      {
+        "concurrency": 8,
+        "samples_per_worker": 3,
+        "failed_workers": [],
+        "workers": [
+          {
+            "worker": 0,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              31.000000017229468
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 62.0,
+              "p95_ms": 63.0,
+              "min_ms": 31.0,
+              "max_ms": 63.0
+            }
+          },
+          {
+            "worker": 1,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              31.000000017229468
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 62.0,
+              "p95_ms": 63.0,
+              "min_ms": 31.0,
+              "max_ms": 63.0
+            }
+          },
+          {
+            "worker": 2,
+            "latencies": [
+              46.999999991385266,
+              62.000000005355105,
+              46.000000002095476
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 47.0,
+              "p95_ms": 62.0,
+              "min_ms": 46.0,
+              "max_ms": 62.0
+            }
+          },
+          {
+            "worker": 3,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              46.000000002095476
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 62.0,
+              "p95_ms": 63.0,
+              "min_ms": 46.0,
+              "max_ms": 63.0
+            }
+          },
+          {
+            "worker": 4,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              31.000000017229468
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 62.0,
+              "p95_ms": 63.0,
+              "min_ms": 31.0,
+              "max_ms": 63.0
+            }
+          },
+          {
+            "worker": 5,
+            "latencies": [
+              62.999999994644895,
+              46.999999991385266,
+              31.000000017229468
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 47.0,
+              "p95_ms": 63.0,
+              "min_ms": 31.0,
+              "max_ms": 63.0
+            }
+          },
+          {
+            "worker": 6,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              46.000000002095476
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 62.0,
+              "p95_ms": 63.0,
+              "min_ms": 46.0,
+              "max_ms": 63.0
+            }
+          },
+          {
+            "worker": 7,
+            "latencies": [
+              62.999999994644895,
+              62.000000005355105,
+              31.000000017229468
+            ],
+            "latency": {
+              "samples": 3,
+              "p50_ms": 62.0,
+              "p95_ms": 63.0,
+              "min_ms": 31.0,
+              "max_ms": 63.0
+            }
+          }
+        ],
+        "aggregate": {
+          "samples": 24,
+          "p50_ms": 62.0,
+          "p95_ms": 63.0,
+          "min_ms": 31.0,
+          "max_ms": 63.0
+        },
+        "wall_seconds": 0.66
+      }
+    ]
+  },
+  "soak": {
+    "requested_seconds": 7200.0,
+    "samples": 1438,
+    "failures": [],
+    "failure_count": 0,
+    "latency": {
+      "samples": 1438,
+      "p50_ms": 719.0,
+      "p95_ms": 797.0,
+      "min_ms": 265.0,
+      "max_ms": 4344.0
+    }
+  },
+  "resources": {
+    "cpu_percent": "1.91%",
+    "memory_usage": "728.9MiB / 4GiB",
+    "memory_percent": "17.80%",
+    "pids": "199"
+  }
+}

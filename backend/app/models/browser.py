@@ -43,6 +43,15 @@ class BrowserSession(Base):
     tenant_id = Column(String(64), nullable=True)
     project_id = Column(Integer, nullable=True, index=True)
     workspace_id = Column(Integer, nullable=True)
+    # ── Computer Runtime 绑定（任务书 §7.1 / §11.3）──
+    # 项目主链路的浏览器必须绑定到确定的 Sandbox Generation，Generation 变化后失效
+    sandbox_id = Column(Integer, nullable=True, index=True)
+    sandbox_generation = Column(Integer, nullable=True)
+    browser_runtime_id = Column(String(80), nullable=True)
+    browser_profile_id = Column(String(80), nullable=True)
+    connection_status = Column(
+        String(24), default="unknown", nullable=False, server_default="unknown")
+    last_seen_at = Column(DateTime, nullable=True)
     mode = Column(String(16), default="agent", nullable=False, server_default="agent")
     profile_id = Column(String(40), nullable=True)
     status = Column(String(24), default="created", nullable=False, server_default="created")
@@ -66,6 +75,7 @@ class BrowserSession(Base):
     __table_args__ = (
         Index("ix_browser_sessions_user_status", "user_id", "status"),
         Index("ix_browser_sessions_run_status", "run_id", "status"),
+        Index("ix_browser_sessions_sandbox_generation", "sandbox_id", "sandbox_generation"),
     )
 
 

@@ -1,0 +1,485 @@
+{
+  "generated_at": "2026-12-04T06:56:17+00:00",
+  "image": {
+    "image": "gap/computer-sandbox:1.0.0",
+    "id": "sha256:4d52fdb5c1303d31910a9ac0b845c6740573e5d5b2db5c7583e508b3403d8134",
+    "repo_digests": [],
+    "tags": [
+      "gap/computer-sandbox:1.0.0"
+    ],
+    "created": "2026-12-04T06:21:32.053453718Z",
+    "architecture": "amd64",
+    "os": "linux",
+    "size_bytes": 8788180695,
+    "user": "1000:1000",
+    "entrypoint": [
+      "python3",
+      "/opt/gap/entrypoint.py"
+    ],
+    "cmd": [],
+    "env": [
+      "PATH=/opt/nodejs/22/bin:/opt/nodejs/20/bin:/opt/nodejs/24/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "DEBIAN_FRONTEND=noninteractive",
+      "USER=gem",
+      "USER_UID=1000",
+      "USER_GID=1000",
+      "DISPLAY=:99.0",
+      "DISPLAY_DEPTH=24",
+      "BROWSER_EXECUTABLE_PATH=/usr/local/bin/browser",
+      "BROWSER_REMOTE_DEBUGGING_PORT=9222",
+      "AGENT_BROWSER_EXECUTABLE_PATH=/usr/local/bin/browser",
+      "BROWSER_EXTRA_ARGS=",
+      "LOG_DIR=/var/log/gem",
+      "JWT_PUBLIC_KEY=",
+      "VNC_SERVER_PORT=5900",
+      "WEBSOCKET_PROXY_PORT=6080",
+      "PUBLIC_PORT=8080",
+      "AUTH_BACKEND_PORT=8081",
+      "WAIT_TIMEOUT=60",
+      "WAIT_INTERVAL=0.1",
+      "RUN_HOOK_INIT=",
+      "RUN_HOOK_PRE_SERVICES=",
+      "RUN_HOOK_POST_READY=",
+      "RUN_HOOKS_STRICT=false",
+      "SANDBOX_SHUTDOWN_HOOKS=",
+      "SANDBOX_SHUTDOWN_HOOKS_TIMEOUT=30",
+      "WORKSPACE=",
+      "TZ=Asia/Singapore",
+      "HOMEPAGE=",
+      "GITHUB_TOKEN=",
+      "AIO_SKILLS_PATH=",
+      "SANDBOX_SRV_PORT=8091",
+      "NODEJS_REPL_PORT=",
+      "NODEJS_REPL_PORT_20=8192",
+      "NODEJS_REPL_PORT_22=8092",
+      "NODEJS_REPL_PORT_24=8392",
+      "DISABLE_NODEJS_REPL=false",
+      "JUPYTER_LAB_PORT=8888",
+      "CODE_SERVER_PORT=8200",
+      "MCP_SERVER_BROWSER_PORT=8100",
+      "OPENCODE_PORT=4096",
+      "TINYPROXY_PORT=8118",
+      "WAIT_PORTS=8091",
+      "WAIT_FILES=",
+      "MAX_SHELL_SESSIONS=10",
+      "PYTHONPATH=",
+      "LOG_STDOUT_SERVER=false",
+      "LANG=en_US.UTF-8",
+      "LANGUAGE=en_US:en",
+      "LC_ALL=en_US.UTF-8",
+      "PUPPETEER_EXECUTABLE_PATH=/usr/local/bin/browser",
+      "PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true",
+      "BROWSER_NO_SANDBOX=",
+      "BROWSER_LANG=en-US",
+      "CHROME_UI_LANG=",
+      "BROWSER_USER_AGENT=",
+      "DISPLAY_WIDTH=1280",
+      "DISPLAY_HEIGHT=1024",
+      "DNS_OVER_HTTPS_TEMPLATES=",
+      "UV_TOOL_BIN_DIR=/usr/local/bin/",
+      "UV_TOOL_DIR=/usr/local/share/uv/tools",
+      "DISABLE_JUPYTER=false",
+      "DISABLE_CODE_SERVER=false",
+      "DISABLE_BROWSER=false",
+      "DISABLE_MCP_BROWSER=false",
+      "DISABLE_VNC=false",
+      "ENABLE_CJK_IME=true",
+      "EXTRA_MCP_SERVERS=",
+      "AIO_BASE_URL=http://localhost:8091",
+      "BROWSER_DOWNLOAD_DIR=/workspace/browser-downloads",
+      "BROWSER_INIT_COOKIES=",
+      "BROWSER_URL_BLOCKLIST=",
+      "BROWSER_URL_ALLOWLIST=",
+      "BROWSER_ALLOW_FILE_SELECTION_DIALOGS=",
+      "BROWSER_LOCAL_NETWORK_ACCESS_ALLOWED_FOR_URLS=",
+      "PROXY_BYPASS_LIST=",
+      "OTEL_SDK_DISABLED=false",
+      "SRV_PYTHONPATH=/otel-auto-instrumentation-python/opentelemetry/instrumentation/auto_instrumentation:/otel-auto-instrumentation-python",
+      "OTEL_PYTHON_DISABLED_INSTRUMENTATIONS=redis",
+      "FAAS_SANDBOX_RUNTIME_INJECTION_ENABLE_SANDBOXD=false",
+      "PYTHON_CODE_EXEC_VERSION=python3",
+      "GO_PATH=/usr/local/go",
+      "CC=gcc",
+      "CXX=g++",
+      "NODE_CODE_EXEC_VERSION=node22",
+      "FNM_DIR=/opt/fnm",
+      "NODEJS_DIR=/opt/nodejs",
+      "BROWSER_COMMANDLINE_ARGS=--disable-backgrounding-occluded-windows     --disable-background-timer-throttling     --disable-blink-features=AutomationControlled     --disable-dev-shm-usage     --disable-external-intent-requests     --disable-features=IPH_DesktopCustomizeChrome,IsolateOrigins,site-per-proces,Translate     --disable-focus-on-load     --disable-gpu     --disable-infobars     --disable-popup-blocking     --disable-prompt-on-repost     --disable-renderer-backgrounding     --disable-site-isolation-trials     --disable-window-activation     --mute-audio     --no-default-browser-check     --no-first-run     --noerrdialogs     --remote-allow-origins=*     --remote-debugging-port=9222     --suppress-message-center-popups     --start-maximized",
+      "GAP_AIO_ENTRYPOINT=[\"/opt/gem/run.sh\"]",
+      "GAP_AIO_CMD=[]"
+    ],
+    "labels": {},
+    "exposed_ports": [
+      "19999/tcp",
+      "8080/tcp"
+    ]
+  },
+  "run_mode": {
+    "ok": true,
+    "container_id": "8f36742d6a6f3f9d8c9f232e303a2a47d53227d2a544a901b1d2e123c2d56528",
+    "error": "",
+    "readonly": false,
+    "seccomp_unconfined": false,
+    "cap_drop": true,
+    "no_new_privileges": true,
+    "container_user": "",
+    "api_base": "http://127.0.0.1:18080",
+    "cdp_host": "127.0.0.1",
+    "cdp_port": 19222,
+    "mode": "hardened",
+    "api_ready": true,
+    "api_detail": "HTTP 200",
+    "startup_seconds": 3.39
+  },
+  "results": {
+    "checks": [
+      {
+        "name": "启动档位 hardened_readonly",
+        "status": "fail",
+        "evidence": "container exited\n2026-12-04 14:55:28,477 INFO run: starting trusted init stage\n2026-12-04 14:55:28,484 INFO gem_init: starting trusted browser supervisor\n2026-12-04 14:55:28,486 INFO gem_init: browser supervisor started pid=20\n2026-12-04 14:55:28,487 INFO run: starting runtime stage\n2026-12-04 14:55:28,492 INFO Starting AIO Sandbox runtime stage...\n2026-12-04 14:55:28,494 TIMING [entrypoint_start] +2ms (total: 2ms)\n2026-12-04 14:55:28,503 INFO Node.js REPL config: disabled=false, default_version=node22, ports={node20:8192,node22:8092,node24:8392}\n2026-12-04 14:55:28,503 INFO Python tool trace: false\n2026-12-04 14:55:28,504 INFO Log stdout server: false\n2026-12-04 14:55:28,508 TIMING [init_hook] +14ms (total: 16ms)\n2026-12-04 14:55:28,509 INFO Creating user ('gem') with UID (1000) and GID (1000)...\n2026-12-04 14:55:28,511 INFO Warning: Cannot modify sudoers (running in restricted environment)\n/opt/gem/gem_init.sh: line 87: /var/log/gem/browser-supervisor.log: Read-only file system\nchown: changing ownership of '/home/gem': Read-only file system\n",
+        "reason": ""
+      },
+      {
+        "name": "AIO Daemon 健康",
+        "status": "pass",
+        "evidence": "启动 3.39s HTTP 200",
+        "reason": ""
+      },
+      {
+        "name": "OpenAPI / API 描述可获取",
+        "status": "pass",
+        "evidence": "v1/openapi.json HTTP 200 paths=123",
+        "reason": ""
+      },
+      {
+        "name": "容器非 root",
+        "status": "pass",
+        "evidence": "uid=1000(gem) gid=1000(gem) groups=1000(gem)",
+        "reason": ""
+      },
+      {
+        "name": "CapDrop / no-new-privileges / Seccomp",
+        "status": "pass",
+        "evidence": "CapEff:\t0000000000000000\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t2",
+        "reason": ""
+      },
+      {
+        "name": "RootFS 写入行为",
+        "status": "pass",
+        "evidence": "实际结果：WRITABLE（按安全档位记录，不降低隔离等级）",
+        "reason": ""
+      },
+      {
+        "name": "共享内存 /dev/shm",
+        "status": "pass",
+        "evidence": "shm             2.0G     0  2.0G   0% /dev/shm",
+        "reason": ""
+      },
+      {
+        "name": "Shell 写入 /workspace",
+        "status": "pass",
+        "evidence": "HTTP 200 {'session_id': '708377ec-f227-44a8-9409-e33b2452f527', 'command_id': 'c325e578-0b21-4be9-a519-de94cbb74f05', 'command': \"mkdir -p /workspace/poc && printf '%s' 'poc-5b248777115102ef' > /workspace/poc/unified.txt\", 'status': 'completed', 'stdout': None, 'stderr': None, 'exit_code': 0, 'offset': 0, 'stderr_offset': 0, 'stdout_full_output_file_path': None, 'stderr_full_output_file_path': None}",
+        "reason": ""
+      },
+      {
+        "name": "AIO Files API 读取同一文件",
+        "status": "pass",
+        "evidence": "HTTP 200 content='poc-5b248777115102ef'",
+        "reason": ""
+      },
+      {
+        "name": "Shell 读取同一文件",
+        "status": "pass",
+        "evidence": "HTTP 200 {\"session_id\": \"50ec7981-4da5-4066-84c8-d4679ed8a65f\", \"command_id\": \"4dababd9-ff18-4d4e-b2f2-5031507aca15\", \"command\": \"cat /workspace/poc/unified.txt\", \"status\": \"completed\", \"stdout\": \"poc-5b248777115102ef\", \"stderr\": null, \"exit_code\": 0, \"offset\": 20, \"stderr_offset\": 0, \"stdout_full_output_file_path\": null, \"stderr_full_output_file_path\": null}",
+        "reason": ""
+      },
+      {
+        "name": "Computer 内项目服务",
+        "status": "pass",
+        "evidence": "<html><title>POC</title><h1>poc-ok</h1></html>",
+        "reason": ""
+      },
+      {
+        "name": "Chromium 访问项目服务",
+        "status": "pass",
+        "evidence": "navigate HTTP 200; text HTTP 200 \"poc-ok\"",
+        "reason": ""
+      },
+      {
+        "name": "浏览器截图",
+        "status": "pass",
+        "evidence": "HTTP 200 bytes=16491",
+        "reason": ""
+      },
+      {
+        "name": "Chromium 访问公网",
+        "status": "pass",
+        "evidence": "HTTP 200 {\"success\":true,\"message\":\"Operation successful\",\"data\":{\"url\":\"https://example.com/\",\"title\":\"Example Domain\",\"status\":200,\"load_time_ms\":267.9008849954698},\"hint\":null}",
+        "reason": ""
+      },
+      {
+        "name": "CDP 可用",
+        "status": "pass",
+        "evidence": "HTTP 200 cdp_url=ws://127.0.0.1:18080/cdp/devtools/browser/721bd006-a9c0-4691-8a3b-38dd571ff283 version=None",
+        "reason": ""
+      },
+      {
+        "name": "noVNC 页面",
+        "status": "pass",
+        "evidence": "HTTP 200 bytes=15403",
+        "reason": ""
+      },
+      {
+        "name": "桌面进程",
+        "status": "pass",
+        "evidence": "gem          297 /usr/bin/openbox --config-file /opt/gem/openbox.xml\ngem          299 /usr/bin/Xvnc :99.0 -depth 24 -geometry 1280x1024 -localhost -rfbport 5900 -AlwaysShared -SecurityTypes None",
+        "reason": ""
+      },
+      {
+        "name": "桌面与浏览器同一显示",
+        "status": "partial",
+        "evidence": "需人工通过 noVNC 观察；本脚本记录进程与 CDP 同时存在",
+        "reason": ""
+      },
+      {
+        "name": "浏览器下载写入 Workspace",
+        "status": "pass",
+        "evidence": "CDP=[{\"id\": 1, \"result\": {}}, {\"id\": 2, \"result\": {\"targetId\": \"63B58A0E3429443D4BBC150905A7B804\"}}] listing=/workspace/browser-downloads:\ntotal 28\ndrwxr-xr-x 2 gem gem 4096 Dec  4 14:55 .\ndrwxr-xr-x 7 gem gem 4096 Dec  4 14:24 ..\n-rw-r--r-- 1 gem gem   15 Dec  4 14:25 poc-download (1).txt\n-rw-r--r-- 1 gem gem   15 Dec  4 14:26 poc-download (2).txt\n-rw-r--r-- 1 gem gem   15 Dec  4 14:52 poc-download (3).txt\n-rw-r--r-- 1 gem gem   15 Dec  4 14:55 poc-download (4).txt\n-rw-r--r-- 1 gem gem   15 Dec  4 14:24 poc-download.txt\n\n/workspace/Downloads:\ntotal 8\ndrwxr-xr-x 2 gem gem 4096 Dec  4 14:24 .\ndrwxr-xr-x 7 gem gem 4096 Dec  4 14:24 ..\n actual_download_dir=/workspace/browser-downloads",
+        "reason": ""
+      },
+      {
+        "name": "Workspace 文件摘要",
+        "status": "pass",
+        "evidence": "7b0a63e2aef557cd2fa94ee4b597012f2dad6c22f8dac8b08dbe7cfecf8feb8b",
+        "reason": ""
+      },
+      {
+        "name": "Browser 崩溃后自动恢复",
+        "status": "pass",
+        "evidence": "before=True after=True recover=1.6s",
+        "reason": ""
+      },
+      {
+        "name": "Desktop 崩溃后自动恢复",
+        "status": "pass",
+        "evidence": "before=True Xvnc_after=True noVNC=True recover=2.6s",
+        "reason": ""
+      },
+      {
+        "name": "Daemon 重启后恢复",
+        "status": "pass",
+        "evidence": "2.0s HTTP 200",
+        "reason": ""
+      },
+      {
+        "name": "重启后 Workspace 文件保留",
+        "status": "pass",
+        "evidence": "poc-5b248777115102ef",
+        "reason": ""
+      },
+      {
+        "name": "重启后运行时 Session 丢失范围",
+        "status": "pass",
+        "evidence": "before=13 after=0 retained=0 retained_ids=[]",
+        "reason": "旧 Shell Session 未保留（按允许重建处理）"
+      },
+      {
+        "name": "容器重建后 Workspace 保留",
+        "status": "pass",
+        "evidence": "old_ip=172.17.0.3 ready=True 1.9s HTTP 200 poc-5b248777115102ef",
+        "reason": ""
+      }
+    ],
+    "metrics": {
+      "image": {
+        "image": "gap/computer-sandbox:1.0.0",
+        "id": "sha256:4d52fdb5c1303d31910a9ac0b845c6740573e5d5b2db5c7583e508b3403d8134",
+        "repo_digests": [],
+        "tags": [
+          "gap/computer-sandbox:1.0.0"
+        ],
+        "created": "2026-12-04T06:21:32.053453718Z",
+        "architecture": "amd64",
+        "os": "linux",
+        "size_bytes": 8788180695,
+        "user": "1000:1000",
+        "entrypoint": [
+          "python3",
+          "/opt/gap/entrypoint.py"
+        ],
+        "cmd": [],
+        "env": [
+          "PATH=/opt/nodejs/22/bin:/opt/nodejs/20/bin:/opt/nodejs/24/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "DEBIAN_FRONTEND=noninteractive",
+          "USER=gem",
+          "USER_UID=1000",
+          "USER_GID=1000",
+          "DISPLAY=:99.0",
+          "DISPLAY_DEPTH=24",
+          "BROWSER_EXECUTABLE_PATH=/usr/local/bin/browser",
+          "BROWSER_REMOTE_DEBUGGING_PORT=9222",
+          "AGENT_BROWSER_EXECUTABLE_PATH=/usr/local/bin/browser",
+          "BROWSER_EXTRA_ARGS=",
+          "LOG_DIR=/var/log/gem",
+          "JWT_PUBLIC_KEY=",
+          "VNC_SERVER_PORT=5900",
+          "WEBSOCKET_PROXY_PORT=6080",
+          "PUBLIC_PORT=8080",
+          "AUTH_BACKEND_PORT=8081",
+          "WAIT_TIMEOUT=60",
+          "WAIT_INTERVAL=0.1",
+          "RUN_HOOK_INIT=",
+          "RUN_HOOK_PRE_SERVICES=",
+          "RUN_HOOK_POST_READY=",
+          "RUN_HOOKS_STRICT=false",
+          "SANDBOX_SHUTDOWN_HOOKS=",
+          "SANDBOX_SHUTDOWN_HOOKS_TIMEOUT=30",
+          "WORKSPACE=",
+          "TZ=Asia/Singapore",
+          "HOMEPAGE=",
+          "GITHUB_TOKEN=",
+          "AIO_SKILLS_PATH=",
+          "SANDBOX_SRV_PORT=8091",
+          "NODEJS_REPL_PORT=",
+          "NODEJS_REPL_PORT_20=8192",
+          "NODEJS_REPL_PORT_22=8092",
+          "NODEJS_REPL_PORT_24=8392",
+          "DISABLE_NODEJS_REPL=false",
+          "JUPYTER_LAB_PORT=8888",
+          "CODE_SERVER_PORT=8200",
+          "MCP_SERVER_BROWSER_PORT=8100",
+          "OPENCODE_PORT=4096",
+          "TINYPROXY_PORT=8118",
+          "WAIT_PORTS=8091",
+          "WAIT_FILES=",
+          "MAX_SHELL_SESSIONS=10",
+          "PYTHONPATH=",
+          "LOG_STDOUT_SERVER=false",
+          "LANG=en_US.UTF-8",
+          "LANGUAGE=en_US:en",
+          "LC_ALL=en_US.UTF-8",
+          "PUPPETEER_EXECUTABLE_PATH=/usr/local/bin/browser",
+          "PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true",
+          "BROWSER_NO_SANDBOX=",
+          "BROWSER_LANG=en-US",
+          "CHROME_UI_LANG=",
+          "BROWSER_USER_AGENT=",
+          "DISPLAY_WIDTH=1280",
+          "DISPLAY_HEIGHT=1024",
+          "DNS_OVER_HTTPS_TEMPLATES=",
+          "UV_TOOL_BIN_DIR=/usr/local/bin/",
+          "UV_TOOL_DIR=/usr/local/share/uv/tools",
+          "DISABLE_JUPYTER=false",
+          "DISABLE_CODE_SERVER=false",
+          "DISABLE_BROWSER=false",
+          "DISABLE_MCP_BROWSER=false",
+          "DISABLE_VNC=false",
+          "ENABLE_CJK_IME=true",
+          "EXTRA_MCP_SERVERS=",
+          "AIO_BASE_URL=http://localhost:8091",
+          "BROWSER_DOWNLOAD_DIR=/workspace/browser-downloads",
+          "BROWSER_INIT_COOKIES=",
+          "BROWSER_URL_BLOCKLIST=",
+          "BROWSER_URL_ALLOWLIST=",
+          "BROWSER_ALLOW_FILE_SELECTION_DIALOGS=",
+          "BROWSER_LOCAL_NETWORK_ACCESS_ALLOWED_FOR_URLS=",
+          "PROXY_BYPASS_LIST=",
+          "OTEL_SDK_DISABLED=false",
+          "SRV_PYTHONPATH=/otel-auto-instrumentation-python/opentelemetry/instrumentation/auto_instrumentation:/otel-auto-instrumentation-python",
+          "OTEL_PYTHON_DISABLED_INSTRUMENTATIONS=redis",
+          "FAAS_SANDBOX_RUNTIME_INJECTION_ENABLE_SANDBOXD=false",
+          "PYTHON_CODE_EXEC_VERSION=python3",
+          "GO_PATH=/usr/local/go",
+          "CC=gcc",
+          "CXX=g++",
+          "NODE_CODE_EXEC_VERSION=node22",
+          "FNM_DIR=/opt/fnm",
+          "NODEJS_DIR=/opt/nodejs",
+          "BROWSER_COMMANDLINE_ARGS=--disable-backgrounding-occluded-windows     --disable-background-timer-throttling     --disable-blink-features=AutomationControlled     --disable-dev-shm-usage     --disable-external-intent-requests     --disable-features=IPH_DesktopCustomizeChrome,IsolateOrigins,site-per-proces,Translate     --disable-focus-on-load     --disable-gpu     --disable-infobars     --disable-popup-blocking     --disable-prompt-on-repost     --disable-renderer-backgrounding     --disable-site-isolation-trials     --disable-window-activation     --mute-audio     --no-default-browser-check     --no-first-run     --noerrdialogs     --remote-allow-origins=*     --remote-debugging-port=9222     --suppress-message-center-popups     --start-maximized",
+          "GAP_AIO_ENTRYPOINT=[\"/opt/gem/run.sh\"]",
+          "GAP_AIO_CMD=[]"
+        ],
+        "labels": {},
+        "exposed_ports": [
+          "19999/tcp",
+          "8080/tcp"
+        ]
+      },
+      "run_mode": {
+        "ok": true,
+        "container_id": "8f36742d6a6f3f9d8c9f232e303a2a47d53227d2a544a901b1d2e123c2d56528",
+        "error": "",
+        "readonly": false,
+        "seccomp_unconfined": false,
+        "cap_drop": true,
+        "no_new_privileges": true,
+        "container_user": "",
+        "api_base": "http://127.0.0.1:18080",
+        "cdp_host": "127.0.0.1",
+        "cdp_port": 19222,
+        "mode": "hardened",
+        "api_ready": true,
+        "api_detail": "HTTP 200",
+        "startup_seconds": 3.39
+      },
+      "measurements": {
+        "startup_seconds": 3.39,
+        "cdp_url": "ws://127.0.0.1:18080/cdp/devtools/browser/721bd006-a9c0-4691-8a3b-38dd571ff283",
+        "latency": {
+          "shell": {
+            "samples": 10,
+            "p50_ms": 360.0,
+            "p95_ms": 375.0,
+            "min_ms": 344.0,
+            "max_ms": 391.0
+          },
+          "file": {
+            "samples": 10,
+            "p50_ms": 351.5,
+            "p95_ms": 360.0,
+            "min_ms": 328.0,
+            "max_ms": 360.0
+          },
+          "browser_info": {
+            "samples": 10,
+            "p50_ms": 382.5,
+            "p95_ms": 391.0,
+            "min_ms": 375.0,
+            "max_ms": 406.0
+          }
+        },
+        "resources": {
+          "cpu_percent": "1.92%",
+          "memory_usage": "746.1MiB / 4GiB",
+          "memory_percent": "18.22%",
+          "pids": "190"
+        },
+        "component_restart": {
+          "browser_recover_seconds": 1.55,
+          "browser_recovered": true,
+          "desktop_recover_seconds": 2.64,
+          "desktop_recovered": true
+        },
+        "restart": {
+          "restart_seconds": 9.62,
+          "ready_seconds": 1.95,
+          "file_persisted": true,
+          "sessions_before": 13,
+          "sessions_after": 0,
+          "sessions_retained": 0
+        },
+        "recreate": {
+          "recreate_seconds": 2.27,
+          "ready_seconds": 1.92,
+          "workspace_persisted": true
+        }
+      }
+    }
+  },
+  "not_executed": [
+    "0/50/100ms RTT、2Mbps 限速、4/8 并发、2 小时长稳与帧龄/丢帧率：需要独立网络损伤与前端探针环境，本次未执行。",
+    "Browser UI（@agent-infra/browser-ui）Vue 组件兼容性：本次仅验证 CDP/REST，未集成前端组件。",
+    "KasmVNC 对照：按任务书要求先验证 noVNC，未在本轮引入第二套桌面协议。",
+    "用户鼠标键盘接管与 Agent 输入暂停：需要真实交互客户端，本轮仅验证控制权 API 与桌面进程。"
+  ]
+}

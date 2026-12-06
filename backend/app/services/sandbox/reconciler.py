@@ -18,7 +18,9 @@ from sqlalchemy import func, select
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
-from app.models.sandbox import SandboxInstance, SandboxJob, SandboxRunnerNode, Workspace
+from app.models.sandbox import (
+    SandboxInstance, SandboxJob, SandboxRunnerNode, SandboxRuntimeTemplate, Workspace,
+)
 from app.observability import metrics
 from app.services.sandbox import jobs, runtime, scheduler
 from app.services.sandbox.common import emit_event, utcnow
@@ -72,6 +74,7 @@ class SandboxReconciler:
         summary = {
             "offline": 0, "recovered": 0, "idle": 0, "services": 0,
             "mismatch": 0, "reconcile_queued": 0, "auto_recover": 0,
+            "computer_probes": 0, "control_expired": 0,
         }
         async with AsyncSessionLocal() as db:
             now = utcnow()
@@ -187,9 +190,61 @@ class SandboxReconciler:
                         payload={"reason": "container_missing"},
                     )
 
+            # Computer 控制租约过期：释放控制权、同步 BrowserSession 并写审计事件
+            from app.services.computer_gateway import control_lease
+
+            summary["control_expired"] = await control_lease.expire_stale(db)
             await self._refresh_metrics(db)
+            if settings.COMPUTER_RUNTIME_ENABLED:
+                summary["computer_probes"] = await self._probe_computer_capabilities(db, now)
             await db.commit()
         return summary
+
+    async def _probe_computer_capabilities(self, db, now) -> int:
+        """Computer 能力 / Daemon / Browser / Desktop 健康对账（任务书 §10）。"""
+        from app.services.computer_runtime import capabilities
+
+        interval = max(30, int(settings.COMPUTER_CAPABILITY_PROBE_INTERVAL))
+        threshold = now - timedelta(seconds=interval)
+        rows = (await db.execute(
+            select(SandboxInstance)
+            .where(
+                SandboxInstance.observed_state == "ready",
+                SandboxInstance.desired_state == "running",
+                SandboxInstance.runtime_template_id.isnot(None),
+                (SandboxInstance.last_capability_probe_at.is_(None))
+                | (SandboxInstance.last_capability_probe_at < threshold),
+            )
+            .order_by(SandboxInstance.last_capability_probe_at.asc())
+            .limit(3)
+        )).scalars().all()
+        probed = 0
+        for sandbox in rows:
+            template = await db.get(
+                SandboxRuntimeTemplate, int(sandbox.runtime_template_id))
+            if template is None or not (
+                template.browser_enabled or template.desktop_enabled
+            ):
+                continue
+            declared = dict((template.capabilities_json or {}).get("declared") or {})
+            snapshot = await capabilities.probe(sandbox, declared)
+            previous = sandbox.runtime_health_status
+            await runtime.record_capabilities(
+                db, sandbox, snapshot, health_status=str(snapshot.get("health")),
+            )
+            probed += 1
+            if previous != sandbox.runtime_health_status:
+                await emit_event(
+                    db, "computer.health_changed",
+                    workspace_id=sandbox.workspace_id, sandbox_id=sandbox.id,
+                    generation=sandbox.generation,
+                    payload={
+                        "previous": previous,
+                        "current": sandbox.runtime_health_status,
+                        "capabilities": snapshot.get("healthy"),
+                    },
+                )
+        return probed
 
     async def _refresh_metrics(self, db) -> None:
         runners = (await db.execute(select(SandboxRunnerNode))).scalars().all()

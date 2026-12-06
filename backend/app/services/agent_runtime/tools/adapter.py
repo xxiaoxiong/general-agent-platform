@@ -243,6 +243,7 @@ async def limit_for_context_async(
         ref = await resolve_sandbox(
             int(ctx.project_id), user_id=ctx.scope.user_id,
             min_role="viewer", wait_seconds=15.0,
+            run_id=getattr(ctx, "run_id", None),
         )
         digest = hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()[:16]
         name = f"tool-outputs/{tool_name}-{digest}.txt"

@@ -297,6 +297,18 @@ def _check_web_evidence(_final_text: str, evidence: Sequence[ToolEvidence], cont
         return CheckResult("web_evidence", True, f"已执行 {len(succeeded)} 次网络检索/抓取")
     if contract.supplied_urls:
         return CheckResult("web_evidence", True, "来源由用户提供，未另行执行网络检索")
+    # 项目内本地资料（例如上一轮采集保存的笔记）是合法来源：整理本地资料
+    # 不应被强制重新联网检索；其事实仍由 citations_present / claim_evidence 核验。
+    local_sources = [
+        entry for entry in evidence
+        if entry.tool_name in _READ_TOOLS and entry.status == "succeeded"
+        and len(str(entry.output or "").strip()) >= 120
+    ]
+    if local_sources:
+        return CheckResult(
+            "web_evidence", True,
+            f"来源由本轮读取的 {len(local_sources)} 份本地资料提供，未另行执行网络检索",
+        )
     attempted = [e for e in evidence if e.tool_name in _WEB_TOOLS]
     if attempted:
         return CheckResult("web_evidence", False, "网络检索/抓取均未成功，调研结论缺少可核验来源，请重试检索或如实说明无法联网核实")

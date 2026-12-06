@@ -357,6 +357,9 @@ class _ControlCache:
                 self.status = "closed"
                 return
             self.status = row.status
+            if (row.connection_status or "") in ("generation_changed", "runtime_lost"):
+                # Computer Generation 已变化 / 容器停止唤醒：旧画面不得继续接收输入
+                self.status = "expired"
             self.owner = row.control_owner or "none"
             self.version = int(row.control_lease_version or 0)
             if self.owner == "user":
@@ -393,6 +396,10 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
             return
         if row.status in ("closed", "expired", "failed"):
             await websocket.close(code=4404)
+            return
+        if (row.connection_status or "") in ("generation_changed", "runtime_lost"):
+            # Generation 变化 / 容器停止唤醒后旧 BrowserSession 必须失效（任务书 §7.1）
+            await websocket.close(code=4409)
             return
     if not browser_client.browser_available():
         await websocket.close(code=1011)

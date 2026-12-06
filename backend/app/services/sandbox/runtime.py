@@ -20,10 +20,11 @@ from app.core.config import settings
 from app.models.agent import AgentRun, AgentSession
 from app.models.sandbox import (
     SandboxCommandOperation, SandboxEvent, SandboxInstance, SandboxJob,
-    SandboxResourceProfile, SandboxRunnerNode, Workspace, WorkspaceService,
+    SandboxResourceProfile, SandboxRunnerNode, SandboxRuntimeTemplate,
+    Workspace, WorkspaceService,
 )
 
-from . import jobs, scheduler
+from . import jobs, scheduler, templates
 from .common import (
     SandboxNotFoundError, SandboxNotReadyError, SandboxOperationError,
     SandboxQuotaError, SandboxResourceUnavailable, emit_event, emit_event_detached,
@@ -43,6 +44,12 @@ def build_volume_id(project_id: int) -> str:
     """Volume 名由服务端生成（不可由用户指定任意 Docker Volume）。"""
     digest = sha256_text(f"project:{project_id}")[:24]
     return f"{settings.SANDBOX_VOLUME_PREFIX}{digest}"
+
+
+def build_browser_profile_volume_id(project_id: int) -> str:
+    """Browser Profile Volume（按项目隔离；未启用浏览器模板时不创建）。"""
+    digest = sha256_text(f"browser-profile:project:{project_id}")[:24]
+    return f"gap-bp-{digest}"
 
 
 async def ensure_workspace(db: AsyncSession, project_id: int, owner_user_id: int,
@@ -106,15 +113,17 @@ async def _next_generation(db: AsyncSession, workspace_id: int) -> int:
 
 def _job_payload(workspace: Workspace, sandbox: SandboxInstance,
                  profile: SandboxResourceProfile, services: list[WorkspaceService],
+                 template: Optional[SandboxRuntimeTemplate] = None,
                  *, purge_volume: bool = False) -> dict:
     """Job payload 仅白名单字段：镜像/Volume/网络/安全配置由服务端策略生成。"""
-    return {
+    template_info = templates.template_payload(template)
+    payload = {
         "workspace_id": workspace.id,
         "project_id": workspace.project_id,
         "sandbox_id": sandbox.id,
         "generation": sandbox.generation,
         "volume_id": workspace.volume_id,
-        "image": settings.SANDBOX_IMAGE,
+        "image": template.image if template is not None else settings.SANDBOX_IMAGE,
         "network_policy": profile.network_policy or settings.SANDBOX_NETWORK_POLICY,
         "profile": {
             "cpu_request_millis": int(profile.cpu_request_millis),
@@ -140,6 +149,28 @@ def _job_payload(workspace: Workspace, sandbox: SandboxInstance,
         ],
         "purge_volume": purge_volume,
     }
+    if template_info:
+        payload["template"] = template_info
+        if template is not None and bool(template.browser_enabled):
+            payload["browser_profile_volume_id"] = build_browser_profile_volume_id(
+                workspace.project_id)
+    return payload
+
+
+async def _template_for_sandbox(
+    db: AsyncSession, sandbox: SandboxInstance,
+) -> Optional[SandboxRuntimeTemplate]:
+    """Sandbox 绑定的模板；旧 Sandbox 没有记录时回退到当前默认模板。"""
+    if sandbox.runtime_template_id:
+        row = await db.get(SandboxRuntimeTemplate, int(sandbox.runtime_template_id))
+        if row is None:
+            # 已绑定的模板被删除：不能用默认镜像静默重建，避免运行环境悄悄变化
+            raise SandboxOperationError(
+                f"Sandbox 绑定的运行模板 {sandbox.runtime_template_id} 已不存在，"
+                "请恢复模板或重建 Sandbox"
+            )
+        return row
+    return await templates.select_template(db)
 
 
 async def _workspace_services(db: AsyncSession, workspace_id: int) -> list[WorkspaceService]:
@@ -191,6 +222,20 @@ async def provision_workspace(
         if workspace.resource_profile_id != profile.id:
             workspace.resource_profile_id = profile.id
             workspace.storage_quota_bytes = int(profile.disk_quota_bytes)
+        template = await templates.select_template(db)
+        if template is not None and (template.browser_enabled or template.desktop_enabled):
+            if not settings.COMPUTER_RUNTIME_ENABLED:
+                raise SandboxOperationError(
+                    "Computer Runtime 未启用（COMPUTER_RUNTIME_ENABLED=false），"
+                    "不能使用浏览器/桌面模板"
+                )
+            if settings.COMPUTER_REQUIRE_IMAGE_DIGEST and not (
+                template.image_digest or "@sha256:" in (template.image or "")
+            ):
+                raise SandboxOperationError(
+                    f"运行环境模板 {template.name} v{template.version} 未固定镜像 Digest，"
+                    "禁止使用浮动 Tag"
+                )
         runner = await scheduler.select_runner(db, profile)
     except SandboxQuotaError as exc:
         await emit_event_detached(
@@ -215,8 +260,11 @@ async def provision_workspace(
         generation=generation,
         runner_id=runner.id,
         runtime_provider=settings.SANDBOX_PROVIDER,
+        runtime_template_id=template.id if template is not None else None,
+        runtime_template_version=template.version if template is not None else None,
         desired_state="running",
         observed_state="queued",
+        runtime_health_status="unknown",
         cpu_request_millis=int(profile.cpu_request_millis),
         cpu_limit_millis=int(profile.cpu_limit_millis),
         memory_request_bytes=int(profile.memory_request_bytes),
@@ -228,6 +276,18 @@ async def provision_workspace(
     await db.flush()
     # 新 Generation 不继承旧容器的命令：旧 Operation 标记 interrupted
     await _interrupt_operations(db, workspace.id, sandbox.id)
+    # 旧 BrowserSession / 访问票据必须失效，禁止连接旧容器（任务书 §7.1）
+    stale_sessions: list[str] = []
+    try:
+        from app.services.computer_gateway import access_ticket
+        from app.services.computer_runtime import session_manager
+
+        stale_sessions = await session_manager.invalidate_stale_sessions(
+            db, workspace.id, sandbox)
+        await access_ticket.revoke_for_generation(
+            db, workspace.id, sandbox.id, sandbox.generation)
+    except Exception as exc:  # noqa: BLE001 失效标记失败不阻断 Provision
+        logger.warning("旧 Computer 会话失效处理失败：%s", exc)
 
     try:
         await scheduler.reserve(db, runner, workspace, profile, sandbox_id=sandbox.id)
@@ -247,7 +307,7 @@ async def provision_workspace(
         workspace_id=workspace.id,
         sandbox_id=sandbox.id,
         runner_id=runner.id,
-        payload=_job_payload(workspace, sandbox, profile, services),
+        payload=_job_payload(workspace, sandbox, profile, services, template),
         idempotency_key=f"provision:{workspace.id}:{generation}",
     )
     workspace.current_sandbox_id = sandbox.id
@@ -261,8 +321,20 @@ async def provision_workspace(
         sandbox_id=sandbox.id, generation=generation, job_id=job.id,
         payload={"runner_id": runner.id, "profile": profile.name,
                  "cpu_request_millis": profile.cpu_request_millis,
-                 "memory_request_bytes": profile.memory_request_bytes},
+                 "memory_request_bytes": profile.memory_request_bytes,
+                 "runtime_template": template.name if template is not None else "legacy",
+                 "runtime_template_version": (
+                     template.version if template is not None else None
+                 )},
     )
+    if stale_sessions:
+        await emit_event(
+            db, "computer.generation_changed",
+            tenant_id=workspace.tenant_id, user_id=requested_by or workspace.owner_user_id,
+            project_id=workspace.project_id, workspace_id=workspace.id,
+            sandbox_id=sandbox.id, generation=generation,
+            payload={"invalidated_browser_sessions": len(stale_sessions)},
+        )
     return sandbox
 
 
@@ -317,13 +389,14 @@ async def request_lifecycle(
                 SandboxResourceProfile.id == workspace.resource_profile_id)
         )).scalar_one_or_none() or profile
     services = await _workspace_services(db, workspace.id)
+    template = await _template_for_sandbox(db, sandbox)
     job, _created = await jobs.enqueue_job(
         db,
         job_type=action,
         workspace_id=workspace.id,
         sandbox_id=sandbox.id,
         runner_id=sandbox.runner_id,
-        payload=_job_payload(workspace, sandbox, profile, services,
+        payload=_job_payload(workspace, sandbox, profile, services, template,
                              purge_volume=False),
         idempotency_key=f"{action}:{sandbox.id}:{sandbox.generation}:{sandbox.lifecycle_version}",
     )
@@ -842,6 +915,29 @@ def agent_token(sandbox_id: int, generation: int) -> str:
     return sha256_text(
         f"{settings.SANDBOX_RUNNER_TOKEN}:agent:{sandbox_id}:{generation}"
     )[:40]
+
+
+def computer_api_key(sandbox_id: int, generation: int) -> str:
+    """AIO Daemon API Key（Runner 注入容器，Backend 经 Gateway 使用）。
+
+    只存在于服务端；不允许返回前端，也不写入 Sandbox 行。
+    """
+    if (settings.COMPUTER_AIO_API_KEY or "").strip():
+        return settings.COMPUTER_AIO_API_KEY.strip()
+    return sha256_text(
+        f"{settings.SANDBOX_RUNNER_TOKEN}:aio:{sandbox_id}:{generation}"
+    )[:48]
+
+
+async def record_capabilities(
+    db: AsyncSession, sandbox: SandboxInstance, snapshot: dict,
+    *, health_status: str = "unknown",
+) -> None:
+    """写入能力快照（declared / available / healthy）与探测时间。"""
+    sandbox.capabilities_json = dict(snapshot or {})
+    sandbox.last_capability_probe_at = utcnow()
+    sandbox.runtime_health_status = health_status
+    await db.flush()
 
 
 def parse_int(value: Any, default: int = 0) -> int:

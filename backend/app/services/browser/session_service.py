@@ -108,7 +108,11 @@ def _active_filter():
 async def _expire_if_needed(db: AsyncSession, row: BrowserSession) -> BrowserSession:
     now = _utcnow()
     if row.expires_at and row.expires_at <= now and row.status not in _TERMINAL_STATUSES:
-        await browser_client.delete_session(row.id)
+        try:
+            await browser_client.delete_session(row.id)
+        except browser_client.BrowserServiceError:
+            # Browser Service 不可达时仍要完成平台侧过期，避免列表/详情整页 500
+            logger.info("过期会话远端清理失败 session=%s", row.id)
         row.status = "expired"
         row.control_owner = "none"
         row.control_lease_expires_at = None
@@ -144,11 +148,18 @@ async def create_session(
     keep_open: bool = False,
     check_quota: bool = True,
     url_checked: bool = False,
+    sandbox_id: Optional[int] = None,
+    sandbox_generation: Optional[int] = None,
+    browser_runtime_id: str = "",
+    browser_profile_id: str = "",
 ) -> BrowserSession:
     """创建平台 Browser Session（agent / preview 两种模式）。
 
     ``url_checked`` 仅供已在本进程完成 ``check_navigation`` 的内部调用使用，
     避免同一目标在一次工具调用里重复做 DNS 解析。
+
+    项目会话会绑定当前 Sandbox Generation（任务书 §7.1）；Generation 变化后由
+    ``computer_runtime.session_manager`` 统一失效。
     """
     if mode not in ("agent", "preview"):
         raise BrowserSessionError("浏览器会话模式只能是 agent / preview")
@@ -173,6 +184,18 @@ async def create_session(
     height = int((viewport or {}).get("height") or settings.BROWSER_VIEWPORT_HEIGHT)
     width = max(320, min(3840, width))
     height = max(240, min(2160, height))
+    if sandbox_id is None and workspace_id:
+        # 项目会话必须绑定当前 Computer Generation；Sandbox 未就绪时不绑定，
+        # 由调用方按能力缺失处理（不伪造 generation）。
+        try:
+            from app.services.sandbox.runtime import latest_sandbox
+
+            sandbox = await latest_sandbox(db, int(workspace_id))
+            if sandbox is not None and sandbox.observed_state == "ready":
+                sandbox_id = int(sandbox.id)
+                sandbox_generation = int(sandbox.generation)
+        except Exception:  # noqa: BLE001 绑定失败不阻断旧链路
+            pass
     session_id = new_session_id()
     row = BrowserSession(
         id=session_id,
@@ -184,6 +207,11 @@ async def create_session(
         agent_id=agent_id,
         project_id=project_id,
         workspace_id=workspace_id,
+        sandbox_id=sandbox_id,
+        sandbox_generation=sandbox_generation,
+        browser_runtime_id=(browser_runtime_id or "")[:80] or None,
+        browser_profile_id=(browser_profile_id or "")[:80] or None,
+        connection_status="connecting",
         mode=mode,
         status="starting",
         generation=1,
@@ -215,6 +243,8 @@ async def create_session(
         await db.commit()
         raise
     row.status = "ready"
+    row.connection_status = "connected"
+    row.last_seen_at = _utcnow()
     row.current_url = str(remote.get("url") or url or "")
     row.current_title = str(remote.get("title") or "")
     row.active_tab_id = str(remote.get("tab_id") or "")
@@ -287,6 +317,10 @@ async def session_view(db: AsyncSession, row: BrowserSession) -> dict:
         "status": row.status,
         "run_id": row.run_id,
         "project_id": row.project_id,
+        "workspace_id": row.workspace_id,
+        "sandbox_id": row.sandbox_id,
+        "sandbox_generation": row.sandbox_generation,
+        "connection_status": row.connection_status or "unknown",
         "current_url": row.current_url or "",
         "current_title": row.current_title or "",
         "control_owner": row.control_owner or "none",
@@ -315,7 +349,15 @@ async def list_user_sessions(
     rows = (await db.execute(
         stmt.order_by(BrowserSession.created_at.desc()).limit(20)
     )).scalars().all()
-    return [await session_view(db, row) for row in rows]
+    # 过期会话在读取时会被确认为 expired；列表接口跳过它们，
+    # 不能让单个过期会话把整页会话列表打成 500。
+    views: list[dict] = []
+    for row in rows:
+        try:
+            views.append(await session_view(db, row))
+        except BrowserSessionExpired:
+            continue
+    return views
 
 
 async def close_session(db: AsyncSession, row: BrowserSession, *, remote: bool = True) -> None:

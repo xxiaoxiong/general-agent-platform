@@ -147,6 +147,9 @@ def _bootstrap_builtin_profiles() -> None:
         ToolRiskProfile("get_service_status", ToolRisk.READ, **read_only),
         ToolRiskProfile("get_service_logs", ToolRisk.READ, **read_only),
         ToolRiskProfile("get_preview_url", ToolRisk.READ, **read_only),
+        ToolRiskProfile("computer_status", ToolRisk.READ, **read_only),
+        ToolRiskProfile("computer_desktop_screenshot", ToolRisk.READ, **read_only),
+        ToolRiskProfile("computer_desktop_action", ToolRisk.WRITE, **non_idem),
         # Browser Automation Runtime：读取 / 导航只读（网络访问），
         # 点击/填写/按键/选择/标签页属于外部写操作（不可幂等、禁止自动重放）；
         # 上传与高风险确认进入 HITL（browser_confirm_action 本身是审批入口）

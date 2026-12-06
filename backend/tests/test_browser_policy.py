@@ -8,7 +8,7 @@ import pytest
 from app.services.browser.policy import (
     BrowserPolicyError, BrowserUrlPolicy, check_preview_url, is_dangerous_action_text,
     browser_required,
-    looks_like_browser_task, preview_token,
+    looks_like_browser_task, preview_token, preview_verification_required,
 )
 
 
@@ -196,6 +196,26 @@ def test_browser_required_positive(text):
 ])
 def test_browser_required_negative(text):
     assert not browser_required(text)
+
+
+@pytest.mark.parametrize("text", [
+    "用内置浏览器验收项目首页",
+    "打开项目页面并点击登录按钮验证",
+    "在浏览器里预览 localhost:3000 的页面效果",
+    "verify the project preview page in the browser",
+])
+def test_preview_verification_required_positive(text):
+    assert preview_verification_required(text)
+
+
+@pytest.mark.parametrize("text", [
+    # 用浏览器做资料采集 + 用项目 shell 写文件，不是项目预览验收
+    "请使用内置浏览器完成资料采集，用项目 shell 创建 research-notes.md",
+    "用浏览器查一下 agent swarm",
+    "帮我验证 example.com 是否可以访问",
+])
+def test_preview_verification_required_negative(text):
+    assert not preview_verification_required(text)
 
 
 def test_preview_token_recognizes_platform_preview_urls():

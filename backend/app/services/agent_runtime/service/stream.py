@@ -385,7 +385,9 @@ class StreamMixin:
             if "browser_automation" in (agent_config.get("capability_ids") or []):
                 agent_config.setdefault("browser_enabled", True)
             if messages:
-                from app.services.browser.policy import browser_required, looks_like_browser_task
+                from app.services.browser.policy import (
+                    browser_required, looks_like_browser_task, preview_verification_required,
+                )
 
                 last_user_text = _last_user_input(messages)
                 # 续做消息（“继续完成刚才的任务”）本身不含浏览器关键词，但原任务
@@ -396,7 +398,9 @@ class StreamMixin:
                     verify_text = (
                         await _previous_user_text(run.session_id) or last_user_text
                     )
-                if browser_required(verify_text):
+                # 只有“用浏览器验收项目页面/预览”才要求 preview 会话与前后快照；
+                # 普通“用浏览器查资料/打开外部网站”不套用项目验收门禁。
+                if browser_required(verify_text) and preview_verification_required(verify_text):
                     agent_config["_browser_verify_required"] = True
                 # 用户明确要求“用内置浏览器完成本轮任务”：记录强约束，
                 # 后续工具面会收窄掉 web_search / fetch_webpage 等替代工具。

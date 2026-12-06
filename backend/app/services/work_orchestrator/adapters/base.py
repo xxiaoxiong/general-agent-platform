@@ -318,6 +318,18 @@ def verify_deep_step(
         )
         for item in result.checks
     ]
+    # browser_automation 步骤必须以真实浏览器打开/导航成功为前提：否则模型会
+    # 凭记忆编造页面标题/正文，后续引用核验再报“来源未读取”也无法挽回内容失真。
+    browser_ok = any(
+        entry.tool_name in {"browser_open", "browser_navigate", "browser_search"}
+        and entry.status == "succeeded"
+        for entry in evidence
+    )
+    if step.executor_profile == "browser_automation" and not browser_ok:
+        checks.append(WorkCheck(
+            id="browser_evidence", passed=False,
+            detail="浏览器自动化步骤没有成功的页面打开/导航记录，不能凭模型记忆生成页面内容",
+        ))
     if external_handled:
         checks.append(WorkCheck(
             id="external_operation", passed=False,
@@ -325,6 +337,8 @@ def verify_deep_step(
         ))
     status = result.status
     if external_handled:
+        status = STATUS_FAILED
+    elif step.executor_profile == "browser_automation" and not browser_ok:
         status = STATUS_FAILED
     elif status == STATUS_PARTIAL and any(
         check.id == "artifact_produced" and not check.passed for check in checks

@@ -14,8 +14,15 @@
     ></div>
     <header class="btp-head">
       <span class="btp-title"><Globe :size="15" /> Agent 浏览器</span>
-      <button type="button" class="btp-refresh" title="刷新状态" aria-label="刷新状态"
-        @click="refreshAll">↻</button>
+      <div class="btp-head-actions">
+        <button
+          v-if="computerWorkspaceId" type="button" class="btp-refresh"
+          :title="showComputer ? '收起项目电脑状态' : '查看项目电脑状态'"
+          aria-label="项目电脑状态" @click="showComputer = !showComputer"
+        >电脑</button>
+        <button type="button" class="btp-refresh" title="刷新状态" aria-label="刷新状态"
+          @click="refreshAll">↻</button>
+      </div>
     </header>
 
     <template v-if="session">
@@ -56,6 +63,10 @@
           </li>
         </ul>
       </section>
+      <ComputerStatusPanel
+        :visible="showComputer" :workspace-id="computerWorkspaceId"
+        @close="showComputer = false"
+      />
     </template>
 
     <template v-else>
@@ -110,6 +121,7 @@ import BrowserSessionStatus from './BrowserSessionStatus.vue'
 import BrowserTabs from './BrowserTabs.vue'
 import BrowserToolbar from './BrowserToolbar.vue'
 import BrowserViewport from './BrowserViewport.vue'
+import ComputerStatusPanel from '@/features/preview/ComputerStatusPanel.vue'
 import { useBrowserSession } from './browserState'
 
 const props = defineProps<{
@@ -127,6 +139,7 @@ const {
 } = useBrowserSession(
   () => props.conversationId,
   () => props.runId,
+  () => Boolean(props.runStreaming),
 )
 
 // 面板宽度与文件预览 / 文件面板共用记忆，切换面板时不闪回不同宽度。
@@ -144,6 +157,11 @@ const url = ref('')
 const title = ref('')
 const downloads = ref<BrowserDownloadInfo[]>([])
 const timeline = ref<BrowserTimelineEntry[]>([])
+const showComputer = ref(false)
+const computerWorkspaceId = computed(() => {
+  const value = (session.value as any)?.workspace_id
+  return typeof value === 'number' ? value : null
+})
 
 const interactive = computed(() => session.value?.control_owner === 'user')
 const tools = computed<ToolBlock[]>(() => props.tools || [])
@@ -426,6 +444,8 @@ onUnmounted(() => {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 10px; border-bottom: 1px solid var(--ui-border, #e4e7ed);
 }
+.btp-head-actions { display: inline-flex; align-items: center; gap: 4px; }
+.btp-head-actions .btp-refresh { width: auto; padding: 0 6px; font-size: 12px; }
 .btp-title {
   display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
   color: var(--ui-text, #303133);

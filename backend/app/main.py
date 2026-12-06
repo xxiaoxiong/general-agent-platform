@@ -24,6 +24,7 @@ from app.api.workspace import artifacts, workspace
 from app.api.sandbox import internal_router as sandbox_internal_router
 from app.api.sandbox import router as sandbox_router
 from app.api.browser import router as browser_router
+from app.api.computer import router as computer_router
 from app.api.acceptance import router as acceptance_router
 from app.api.ops import admin, evaluation, evolution, mcp, skills
 from app.services.audit.capture import install_audit_capture
@@ -314,6 +315,7 @@ app.include_router(mcp.router, prefix=API_V2_PREFIX)
 # Workspace Sandbox 用户侧 API（/api/v2/projects、/api/v2/workspaces）
 app.include_router(sandbox_router, prefix=API_V2_PREFIX)
 app.include_router(browser_router, prefix=API_V2_PREFIX)
+app.include_router(computer_router, prefix=API_V2_PREFIX)
 # 验收契约 / 缺陷记录（任务书 §3.2 / §3.4）
 app.include_router(acceptance_router, prefix=API_V2_PREFIX)
 # Sandbox Runner 内部 API（服务令牌认证，不走用户鉴权）

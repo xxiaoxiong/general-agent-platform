@@ -175,14 +175,19 @@ class ConfigMixin:
         # MCP 工具面（装配期写入，见 _load_mcp_runtime）：与内置工具同口径进入
         # 工具面/事件桥接/授权集合
         specs.extend(agent_config.get("mcp_tool_specs") or [])
-        # Workspace Sandbox 工具：仅当 Run 绑定项目且 SANDBOX_ENABLED 时注入
+        # Workspace Sandbox 工具：仅当 Run 绑定项目且 SANDBOX_ENABLED 时注入；
+        # Computer Runtime 未启用时剔除 computer_*，避免模型调用必然失败的入口
         if agent_config.get("sandbox_enabled"):
             from app.services.tools import SANDBOX_TOOLS
+            from app.services.tools.sandbox_tools import COMPUTER_TOOL_NAMES
 
             existing = {spec["name"] for spec in specs}
             for spec in SANDBOX_TOOLS:
-                if spec["name"] not in existing:
-                    specs.append(spec)
+                if spec["name"] in existing:
+                    continue
+                if spec["name"] in COMPUTER_TOOL_NAMES and not settings.COMPUTER_RUNTIME_ENABLED:
+                    continue
+                specs.append(spec)
         # Deep Research 工具：仅研究类目标（服务端决策）注入，模型不能自行开启
         if agent_config.get("research_enabled"):
             from app.services.tools import RESEARCH_TOOLS

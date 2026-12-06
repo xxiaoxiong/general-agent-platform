@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 from typing import Optional
@@ -21,7 +22,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.sandbox import SandboxInstance, WorkspaceService
-from app.services.sandbox.runtime import agent_token
+from app.services.sandbox.runtime import agent_token, computer_api_key
 
 logger = logging.getLogger("ai_plat.sandbox.runner.gateway")
 
@@ -167,6 +168,136 @@ async def proxy_port(request: Request, sandbox_id: int, port: int, path: str):
         return _error(404, str(exc))
     headers = _forward_headers(request, target_port=int(port))
     return await _http_proxy(request, f"http://{ip}:{int(port)}/{path}", headers, timeout=600.0)
+
+
+@router.api_route(
+    "/gateway/sandboxes/{sandbox_id}/aio/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+)
+async def proxy_aio(request: Request, sandbox_id: int, path: str):
+    """AIO Daemon 管理 API（仅 Runner Gateway 可达，API Key 由服务端注入）。
+
+    - 不接受任意 upstream：固定容器 IP + ``COMPUTER_AIO_PORT``；
+    - 不暴露 aiod 端口到公网，也不把 API Key 返回前端；
+    - 仅在 Sandbox ready 时转发。
+    """
+    if not _authorized(request.headers.get("x-runner-token")):
+        return _error(401, "runner_auth_failed")
+    if _ENGINE is None:
+        return _error(503, "runner_not_ready")
+    if not settings.COMPUTER_RUNTIME_ENABLED:
+        return _error(404, "computer_runtime_disabled")
+    sandbox = await _sandbox_row(sandbox_id)
+    if sandbox is None:
+        return _error(404, "sandbox_not_found")
+    if sandbox.observed_state != "ready" or sandbox.desired_state != "running":
+        return _error(404, "sandbox_not_ready")
+    payload = {"sandbox_id": sandbox.id, "generation": sandbox.generation}
+    container_id = await _find_container(payload)
+    if container_id is None:
+        return _error(404, "sandbox_container_missing")
+    network = f"gap-net-{sandbox.id}-g{sandbox.generation}"
+    ip = await _ENGINE.container_ip(container_id, network)
+    if not ip:
+        return _error(404, "sandbox_network_unavailable")
+    aio_port = int(settings.COMPUTER_AIO_PORT)
+    headers = _forward_headers(request, target_port=aio_port)
+    headers.pop("Authorization", None)
+    headers["X-AIO-API-Key"] = computer_api_key(sandbox.id, sandbox.generation)
+    return await _http_proxy(request, f"http://{ip}:{aio_port}/{path}", headers, timeout=600.0)
+
+
+@router.websocket("/gateway/sandboxes/{sandbox_id}/aio/ws/{path:path}")
+async def proxy_aio_ws(websocket: WebSocket, sandbox_id: int, path: str):
+    """AIO Daemon WebSocket（VNC / Terminal 等）内部转发。"""
+    token = websocket.headers.get("x-runner-token") or websocket.query_params.get("__token")
+    if not _authorized(token):
+        await websocket.close(code=4401)
+        return
+    if _ENGINE is None:
+        await websocket.close(code=1011)
+        return
+    if not settings.COMPUTER_RUNTIME_ENABLED:
+        await websocket.close(code=4404)
+        return
+    sandbox = await _sandbox_row(sandbox_id)
+    if sandbox is None or sandbox.observed_state != "ready":
+        await websocket.close(code=4404)
+        return
+    payload = {"sandbox_id": sandbox.id, "generation": sandbox.generation}
+    container_id = await _find_container(payload)
+    if container_id is None:
+        await websocket.close(code=4404)
+        return
+    network = f"gap-net-{sandbox.id}-g{sandbox.generation}"
+    ip = await _ENGINE.container_ip(container_id, network)
+    if not ip:
+        await websocket.close(code=4404)
+        return
+    aio_port = int(settings.COMPUTER_AIO_PORT)
+    incoming_headers = {
+        "x-aio-api-key": computer_api_key(sandbox.id, sandbox.generation),
+    }
+    subprotocols = [
+        item.strip()
+        for item in (websocket.headers.get("sec-websocket-protocol") or "").split(",")
+        if item.strip()
+    ] or None
+    upstream_url = f"ws://{ip}:{aio_port}/{path}"
+    query = _raw_query(websocket.scope, drop=("__token",))
+    if query:
+        upstream_url += f"?{query}"
+    try:
+        upstream = await websockets.connect(
+            upstream_url,
+            additional_headers=incoming_headers,
+            subprotocols=subprotocols,
+            open_timeout=15,
+            ping_interval=None,
+            max_size=None,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.info("AIO WebSocket 上游连接失败 %s: %s", upstream_url, exc)
+        await websocket.close(code=1011)
+        return
+
+    await websocket.accept(subprotocol=upstream.subprotocol)
+
+    async def client_to_upstream():
+        try:
+            while True:
+                message = await websocket.receive()
+                if message.get("type") == "websocket.disconnect":
+                    break
+                if message.get("text") is not None:
+                    await upstream.send(message["text"])
+                elif message.get("bytes") is not None:
+                    await upstream.send(message["bytes"])
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            try:
+                await upstream.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def upstream_to_client():
+        try:
+            async for message in upstream:
+                if isinstance(message, bytes):
+                    await websocket.send_bytes(message)
+                else:
+                    await websocket.send_text(message)
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            try:
+                await websocket.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    await asyncio.gather(client_to_upstream(), upstream_to_client(),
+                         return_exceptions=True)
 
 
 async def _http_proxy(request: Request, url: str, headers: dict, *, timeout: float):

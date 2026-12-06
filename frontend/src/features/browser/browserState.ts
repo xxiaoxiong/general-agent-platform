@@ -12,6 +12,7 @@ import { browserApi, type BrowserSessionView } from '@/api/browser'
 export function useBrowserSession(
   conversationId: () => number | null,
   runId: () => string | null,
+  runStreaming: () => boolean = () => false,
 ) {
   const session = ref<BrowserSessionView | null>(null)
   const wsUrl = ref('')
@@ -45,13 +46,15 @@ export function useBrowserSession(
       return
     }
     try {
-      const result = await browserApi.listSessions({
-        conversation_id: convId,
-        run_id: runId() || undefined,
-      })
-      const active = (result.sessions || []).find(
+      // 浏览器页面在 Run 结束后默认保留：按会话查询，优先当前 Run 的会话；
+      // 当前 Run 已结束且没有自己的会话时，继续展示会话内仍活动的页面
+      // （多轮任务中页面通常由前一轮创建，不能在面板里“消失”）。
+      const result = await browserApi.listSessions({ conversation_id: convId })
+      const activeSessions = (result.sessions || []).filter(
         (item) => item.status !== 'closed' && item.status !== 'expired' && item.status !== 'failed',
       )
+      const active = activeSessions.find((item) => item.run_id === runId())
+        || (!runStreaming() ? activeSessions[0] : undefined)
       if (!active) {
         // 没有活动会话时不应保留上一轮/重启瞬间的 5xx 报错，避免面板一直显示红字
         if (!session.value) error.value = ''

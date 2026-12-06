@@ -201,6 +201,17 @@ class TestVerification:
         ids4 = {x.id: x.passed for x in r4.checks}
         assert ids4["web_evidence"] is True
 
+        # 本轮读取了项目内本地资料（如上一轮采集的笔记）：来源义务由本地资料承担，
+        # 不强制重新联网检索；事实真实性仍由引用/Claim 核验。
+        local = ToolEvidence(
+            tool_name="read_file", status="succeeded",
+            output="# 调研笔记\n\n" + "页面正文与来源信息。" * 30,
+            path="/workspace/research-notes.md",
+        )
+        r5 = verify_task(c, "结论：页面为文档示例保留。", [local])
+        ids5 = {x.id: x.passed for x in r5.checks}
+        assert ids5["web_evidence"] is True
+
     def test_research_citations(self):
         c = build_task_contract("研究行业趋势")
         # 无来源且无联网工具：不通过

@@ -128,7 +128,7 @@ _STOP_MESSAGES = {
     "goal_blocked": "目标仍未达成且连续多轮没有实质进展，任务已暂停以避免空转；请补充信息或调整目标后继续。",
     "goal_work_plan": "目标执行计划未通过验收，任务已暂停并保留已完成步骤；请核对后回复“继续”接着执行。",
     "goal_paused": "任务已按你的要求暂停，已完成的结果与目标契约已保留；可回复“继续”接着执行。",
-    "model_rate_limited": "模型服务暂时限流（429），任务已暂停并保留进度；请稍后回复“继续”接着执行。",
+    "model_rate_limited": "模型服务暂时不可用（限流或额度不足），任务已暂停并保留进度；请稍后回复“继续”接着执行。",
 }
 
 
@@ -192,7 +192,7 @@ def _extract_text(content: Any) -> str:
 
 
 def _is_model_rate_limit_error(exc: BaseException) -> bool:
-    """模型供应商限流（429）：属于可恢复的暂停，不应把长任务直接判失败。"""
+    """模型供应商限流/额度不足：属于可恢复暂停，不应把长任务直接判失败。"""
     try:
         import openai
 
@@ -204,6 +204,10 @@ def _is_model_rate_limit_error(exc: BaseException) -> bool:
     return any(token in text for token in (
         "error code: 429", "status code: 429", "too many requests",
         "rate limit", "调用太频繁", "限流",
+        # 供应商额度不足（402/403）与限流同类：保留进度，充值/额度恢复后可继续
+        "insufficient_user_quota", "pre-consume quota", "insufficient quota",
+        "quota exhausted", "error code: 402", "status code: 402",
+        "error code: 403", "status code: 403",
     ))
 
 

@@ -90,6 +90,9 @@ class RuntimeContext:
     completion_review: Optional[Dict[str, Any]] = None
     carried_artifacts: Dict[str, str] = field(default_factory=dict)
     completion_continuation: Dict[str, Any] = field(default_factory=dict)
+    # 本轮/本步骤声明要交付的文件（来自 TaskContract/WorkStep deliverables）：
+    # 即使文件由 shell（execute_command）创建，也应作为交付物证据读取。
+    expected_artifacts: List[str] = field(default_factory=list)
 
     # Worker 身份与 Fencing Token（工具账本执行权标记，Phase 2/3）
     worker_id: Optional[str] = None

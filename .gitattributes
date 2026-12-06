@@ -1,0 +1,2 @@
+# Shell 脚本必须保持 LF，否则容器内 `/usr/bin/env bash\r` 会导致 healthcheck 失败
+sandbox/**/*.sh text eol=lf

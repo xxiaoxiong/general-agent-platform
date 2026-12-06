@@ -58,6 +58,12 @@ class CompletionState(AgentState):
 _FILE_TOOLS = frozenset({"write_file", "edit_file"})
 # 内置文件读取工具只发 internal 事件、不写工具执行账本；验收证据需从事件补齐
 _READ_TOOLS = frozenset({"read_file"})
+# 报告类步骤可以引用同一 Run 中先前步骤读取的来源；步骤验收需跨步骤补入
+# 这些只读证据，否则“先采集、后写报告”的合法引用会被误判为未读取。
+_SOURCE_READ_TOOLS = frozenset({
+    "read_file", "browser_open", "browser_navigate", "browser_search",
+    "browser_snapshot", "fetch_webpage", "web_search", "http_get",
+})
 _LIMIT_FINISH_REASONS = frozenset({"length", "max_tokens", "max_output_tokens"})
 # MySQL 现有 final_text 字段是 TEXT，预留空间给末尾的 UTF-8 字符。
 _MAX_ANSWER_BYTES = 60_000
@@ -676,10 +682,17 @@ def freeze_artifacts(ctx: RuntimeContext, artifacts: list[dict]) -> dict[str, st
                 continue
             if not source.is_file():
                 continue
-            with source.open("rb") as stream:
-                raw = stream.read(size + 1)
-            if len(raw) != size or hashlib.sha256(raw).hexdigest() != digest:
-                continue
+            raw = source.read_bytes()
+            actual = hashlib.sha256(raw).hexdigest()
+            if len(raw) != size or actual != digest:
+                # 验收后文件可能被 shell 追加/替换：发布当前字节并回写摘要，
+                # 避免最终交付因摘要过期而无法下载。
+                logger.warning(
+                    "产物 %s 与验收摘要不一致（%s/%s -> %s/%s），按当前字节发布",
+                    path, size, digest, len(raw), actual,
+                )
+                artifact["size"], artifact["sha256"] = len(raw), actual
+                digest = actual
             frozen = _freeze_bytes(root, ctx.run_id, path, raw, digest)
             if frozen:
                 published[path] = frozen
@@ -715,8 +728,16 @@ async def freeze_artifacts_async(ctx: RuntimeContext, artifacts: list[dict]) -> 
         try:
             data = await agent_client.read_raw(ref.sandbox_id, f"/workspace/{path}")
             raw = base64.b64decode(data.get("content_b64") or "")
-            if len(raw) != size or hashlib.sha256(raw).hexdigest() != digest:
-                continue
+            actual = hashlib.sha256(raw).hexdigest()
+            if len(raw) != size or actual != digest:
+                # 验收后文件可能被 shell 追加/替换：发布当前字节并回写摘要，
+                # 避免最终交付因摘要过期而无法下载。
+                logger.warning(
+                    "产物 %s 与验收摘要不一致（%s/%s -> %s/%s），按当前字节发布",
+                    path, size, digest, len(raw), actual,
+                )
+                artifact["size"], artifact["sha256"] = len(raw), actual
+                digest = actual
             frozen = await asyncio.to_thread(
                 _freeze_bytes, root, ctx.run_id, path, raw, digest)
             if frozen:
@@ -729,6 +750,14 @@ async def freeze_artifacts_async(ctx: RuntimeContext, artifacts: list[dict]) -> 
 def _event_read_evidence(events, seen_calls: set[str], work_step_id: str | None = None) -> list[ToolEvidence]:
     """内置文件读取工具只发 internal 事件、不写执行账本，从事件补齐读取证据（按调用 ID 去重）。"""
     evidence: list[ToolEvidence] = []
+    inputs: dict[str, dict] = {}
+    for _, event_type, payload in sorted(events, key=lambda row: row[0]):
+        if event_type != TOOL_STARTED or not isinstance(payload, dict) or not payload.get("internal"):
+            continue
+        call_id = str(payload.get("tool_call_id") or "")
+        args = payload.get("input")
+        if call_id and isinstance(args, dict):
+            inputs[call_id] = args
     for _, event_type, payload in sorted(events, key=lambda row: row[0]):
         if event_type != TOOL_COMPLETED or not isinstance(payload, dict) or not payload.get("internal"):
             continue
@@ -738,7 +767,12 @@ def _event_read_evidence(events, seen_calls: set[str], work_step_id: str | None 
         if tool not in _READ_TOOLS or not call_id or call_id in seen_calls:
             continue
         seen_calls.add(call_id)
-        evidence.append(ToolEvidence(tool, "succeeded", output=str(payload.get("output") or "")))
+        # 读取路径来自 tool_started 的入参；缺失时证据层会退回从文件内容推断，
+        # 可能把正文里的 URL 当成来源地址，导致引用核对误判“未读取”。
+        evidence.append(ToolEvidence(
+            tool, "succeeded", output=str(payload.get("output") or ""),
+            input_args=inputs.get(call_id) or {},
+        ))
     return evidence
 
 
@@ -753,6 +787,20 @@ async def _collect_evidence(ctx: RuntimeContext) -> tuple[list[ToolEvidence], li
             # Work Orchestrator：步骤级验收只取本步骤的工具账本证据
             ledger_query = ledger_query.where(ledger.work_step_id == step_id)
         rows = (await db.execute(ledger_query)).all()
+        source_rows = []
+        if step_id:
+            # 来源引用不限于当前步骤：先前步骤真实读取的页面/文件是该步骤的
+            # 合法证据（典型：先采集来源，再在本步骤写报告并引用）。
+            source_rows = (await db.execute(
+                select(ledger.tool_name, ledger.status, ledger.external_operation_id,
+                       ledger.result_payload, ledger.tool_call_id, ledger.args_snapshot)
+                .where(
+                    ledger.run_id == ctx.run_id,
+                    or_(ledger.work_step_id != step_id, ledger.work_step_id.is_(None)),
+                    ledger.tool_name.in_(tuple(_SOURCE_READ_TOOLS)),
+                    ledger.status == "succeeded",
+                )
+            )).all()
         events = (await db.execute(select(internal.sequence, internal.event_type, internal.payload)
                                    .where(internal.run_id == ctx.run_id,
                                           internal.event_type.in_((TOOL_STARTED, TOOL_COMPLETED, TOOL_FAILED))))).all()
@@ -763,8 +811,19 @@ async def _collect_evidence(ctx: RuntimeContext) -> tuple[list[ToolEvidence], li
         )
         for row in rows
     ]
+    evidence.extend(
+        ToolEvidence(
+            row.tool_name, row.status, row.external_operation_id, str(row.result_payload or ""),
+            input_args=row.args_snapshot if isinstance(row.args_snapshot, dict) else {},
+        )
+        for row in source_rows
+    )
     seen_calls = {str(row.tool_call_id or "") for row in rows if row.tool_call_id}
     evidence.extend(_event_read_evidence(events, seen_calls, step_id))
+    if step_id:
+        # 先前步骤的 read_file 只存在于 internal 事件中（seen_calls 已含本步骤调用，
+        # 不会重复录入）。
+        evidence.extend(_event_read_evidence(events, seen_calls))
     # 已获得回执或仍需核对的外部操作均阻止自动返工，避免重新推理生成另一笔操作。
     external_handled = any(
         row.status in _UNRESOLVED_OR_EXECUTED and has_external_side_effect(row.tool_name)
@@ -787,9 +846,25 @@ async def _collect_evidence(ctx: RuntimeContext) -> tuple[list[ToolEvidence], li
         elif event_type == TOOL_COMPLETED and call_id in writes:
             finished_paths.add(writes[call_id])
     paths = finished_paths | ctx.carried_artifacts.keys()
+    expected: set[str] = {
+        str(item)[len("/workspace/"):] if str(item).startswith("/workspace/") else str(item)
+        for item in (ctx.expected_artifacts or [])
+        if str(item).strip()
+    }
+    if not expected and ctx.task_contract is not None:
+        # Run 级验收：任务契约声明的交付文件即使由 shell 创建也应计入产物。
+        expected = {
+            str(item)[len("/workspace/"):] if str(item).startswith("/workspace/") else str(item)
+            for item in (getattr(ctx.task_contract, "artifact_paths", None) or [])
+            if str(item).strip()
+        }
+    paths |= expected
     available = await _read_artifacts_any(ctx, paths)
+    # 先前步骤/声明的产物只要仍在工作区存在即视为交付物：文件可能由 shell
+    # （execute_command）创建或被修改，摘要变化不应把交付物误判为缺失。
     available = {path: result for path, result in available.items()
-                 if path in finished_paths or result[1] == ctx.carried_artifacts.get(path)}
+                 if path in finished_paths or path in ctx.carried_artifacts
+                 or path in expected}
     for relative, (_, _, content) in available.items():
         evidence.append(ToolEvidence("write_file", path=relative, artifact_content=content))
     return evidence, [{"path": path, "name": PurePosixPath(path).name, "size": size, "sha256": digest}

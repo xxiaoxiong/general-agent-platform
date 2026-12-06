@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 from typing import Any, Dict, Optional, Tuple
@@ -18,6 +19,30 @@ logger = logging.getLogger("ai_plat.assistant.model_clients")
 
 def _key(*parts: Any) -> str:
     return hashlib.sha256("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()
+
+
+class _MinIntervalGate:
+    """进程内异步请求最小间隔门（按客户端实例共享）。
+
+    供应商按 token/分钟限流时，Agent 连续工具步骤容易在短时间内耗尽预算；
+    在 HTTP 请求发出前串行等待最小间隔，把突发调用摊平到时间窗口内。
+    """
+
+    def __init__(self, interval: float) -> None:
+        self.interval = max(0.0, float(interval))
+        self._lock = asyncio.Lock()
+        self._last = 0.0
+
+    async def __call__(self, request: Any) -> None:
+        if self.interval <= 0:
+            return
+        async with self._lock:
+            loop = asyncio.get_running_loop()
+            wait = self._last + self.interval - loop.time()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            self._last = loop.time()
+
 
 
 class ModelClientFactory:
@@ -57,18 +82,22 @@ class ModelClientFactory:
         verify: bool = True,
         ca_bundle: Optional[str] = None,
         timeout: float = 120.0,
+        min_interval: float = 0.0,
     ) -> Any:
         import httpx
 
-        key = _key(verify, ca_bundle, timeout)
+        key = _key(verify, ca_bundle, timeout, min_interval)
         client = cls._httpx_clients.get(key)
         if client is None:
+            event_hooks = None
+            if min_interval > 0:
+                event_hooks = {"request": [_MinIntervalGate(min_interval)]}
             if not verify:
-                client = httpx.AsyncClient(verify=False, timeout=timeout)
+                client = httpx.AsyncClient(verify=False, timeout=timeout, event_hooks=event_hooks)
             elif ca_bundle:
-                client = httpx.AsyncClient(verify=ca_bundle, timeout=timeout)
+                client = httpx.AsyncClient(verify=ca_bundle, timeout=timeout, event_hooks=event_hooks)
             else:
-                client = httpx.AsyncClient(verify=True, timeout=timeout)
+                client = httpx.AsyncClient(verify=True, timeout=timeout, event_hooks=event_hooks)
             cls._httpx_clients[key] = client
         return client
 

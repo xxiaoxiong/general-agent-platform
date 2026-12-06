@@ -90,6 +90,14 @@ def final_verify(
             if text and text not in missing and len(missing) < 16:
                 missing.append(text[:600])
 
+    def _merge_artifact(items: list[WorkArtifactRef], item: WorkArtifactRef) -> None:
+        """同一路径以最后出现的产物引用为准（后续步骤会更新文件内容与摘要）。"""
+        for index, existing in enumerate(items):
+            if existing.path == item.path:
+                items[index] = item
+                return
+        items.append(item)
+
     steps = record.plan.steps
     for step in steps:
         state = record.steps.get(step.id) or WorkStepState()
@@ -97,8 +105,7 @@ def final_verify(
         verification = outcome.verification if outcome is not None else state.verification
         if outcome is not None:
             for item in outcome.artifact_refs:
-                if all(existing.path != item.path for existing in artifacts):
-                    artifacts.append(item)
+                _merge_artifact(artifacts, item)
             for item in outcome.evidence_refs:
                 if item not in evidence:
                     evidence.append(item)
@@ -106,8 +113,7 @@ def final_verify(
                 unresolved = True
         if state.status == "completed":
             for item in state.artifact_refs:
-                if all(existing.path != item.path for existing in artifacts):
-                    artifacts.append(item)
+                _merge_artifact(artifacts, item)
             for item in state.evidence_refs:
                 if item not in evidence:
                     evidence.append(item)

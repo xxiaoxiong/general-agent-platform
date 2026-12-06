@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session
 
-from app.models.agent import Agent, AgentRun, AgentRunSteering, AgentSession
+from app.models.agent import Agent, AgentRun, AgentRunEvent, AgentRunSteering, AgentSession
 from app.models.goal import GoalContract, GoalIteration
 from app.models.research import (
     ResearchClaim, ResearchEvidence, ResearchPlan, ResearchSource,
@@ -63,6 +63,8 @@ def runtime_setup():
             )))
             db.execute(delete(ResearchPlan).where(ResearchPlan.run_id.in_(runs)))
             db.execute(delete(AgentRunSteering).where(AgentRunSteering.run_id.in_(runs)))
+            # Run 事件存在外键约束，必须先于 agent_runs 清理
+            db.execute(delete(AgentRunEvent).where(AgentRunEvent.run_id.in_(runs)))
             db.execute(delete(AgentRun).where(AgentRun.id.in_(runs)))
         if sessions:
             db.execute(delete(AgentSession).where(AgentSession.id.in_(sessions)))
@@ -525,6 +527,9 @@ def test_model_rate_limit_is_recoverable_pause():
 
     assert _is_model_rate_limit_error(Exception("Error code: 429 - 调用太频繁"))
     assert _is_model_rate_limit_error(Exception("Too Many Requests"))
+    assert _is_model_rate_limit_error(Exception(
+        "Error code: 403 - Failed to pre-consume quota, remaining: 0.0023"))
+    assert _is_model_rate_limit_error(Exception('{"code":"insufficient_user_quota"}'))
     assert not _is_model_rate_limit_error(Exception("Error code: 404 - model not found"))
 
 

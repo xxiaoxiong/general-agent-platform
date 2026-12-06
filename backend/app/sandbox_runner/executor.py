@@ -17,7 +17,9 @@ from typing import Awaitable, Callable, Optional
 import httpx
 
 from app.core.config import settings
-from app.services.sandbox.runtime import agent_token, sandbox_labels
+from app.services.sandbox.runtime import (
+    agent_token, computer_api_key, sandbox_labels,
+)
 
 from .engine import DockerEngine, DockerEngineError, wait_agent_ready
 
@@ -75,48 +77,99 @@ class RunnerExecutor:
         sandbox_id = int(payload["sandbox_id"])
         workspace_id = int(payload["workspace_id"])
         generation = int(payload["generation"])
+        template = payload.get("template") or {}
+        security = template.get("security_profile") or {}
+        computer_enabled = bool(template.get("browser_enabled") or template.get("desktop_enabled"))
         labels = sandbox_labels(workspace_id, sandbox_id, generation)
         labels.update({
             "platform.network": network,
             "platform.image": str(payload.get("image") or ""),
             "platform.cpu_request": str(cpu_request),
             "platform.memory_request": str(memory_request),
+            "platform.template": str(template.get("name") or "legacy"),
+            "platform.template_version": str(template.get("version") or 0),
         })
         agent_port = int(settings.SANDBOX_AGENT_PORT)
+        binds = [f"{payload['volume_id']}:/workspace"]
+        browser_profile_mount = str(security.get("browser_profile_mount") or "")
+        profile_volume = payload.get("browser_profile_volume_id")
+        if profile_volume and browser_profile_mount:
+            binds.append(f"{profile_volume}:{browser_profile_mount}")
+        tmpfs = {
+            "/tmp": (
+                "rw,exec,nosuid,nodev,size=1024m,mode=1777"
+                if computer_enabled else
+                "rw,noexec,nosuid,nodev,size=256m,mode=1777"
+            ),
+            # AIO 以非 root 运行时需要在 /run 下创建 /run/user/<uid>；
+            # 仅 Computer 模板放宽为 1777，普通模板保持 755。
+            "/run": (
+                "rw,noexec,nosuid,nodev,size=64m,mode=1777"
+                if computer_enabled else
+                "rw,noexec,nosuid,nodev,size=64m,mode=755"
+            ),
+            "/var/tmp": "rw,nosuid,nodev,size=128m,mode=1777",
+            # 用户目录挂载为 tmpfs：必须显式 uid/gid，否则 Docker 以 root
+            # 创建挂载点，非 root sandbox 用户无法写 npm/pip 缓存（EACCES）
+            "/home/sandbox/.npm": "rw,exec,size=256m,mode=700,uid=10001,gid=10001",
+            "/home/sandbox/.npm-global": "rw,exec,size=128m,mode=700,uid=10001,gid=10001",
+            "/home/sandbox/.cache": "rw,exec,size=256m,mode=700,uid=10001,gid=10001",
+            "/home/sandbox/.local": "rw,exec,size=256m,mode=700,uid=10001,gid=10001",
+        }
+        # 模板声明的可写目录（AIO / Chromium / X11）；已被 Volume 占用的路径跳过
+        for path in (security.get("writable_paths") or []):
+            path = str(path or "").strip()
+            if not path or path in tmpfs or path == browser_profile_mount:
+                continue
+            tmpfs[path] = "rw,exec,nosuid,nodev,size=512m,mode=1777"
+        env_map = {
+            "WORKSPACE_AGENT_TOKEN": token,
+            "WORKSPACE_AGENT_PORT": str(agent_port),
+            "WORKSPACE_ROOT": "/workspace",
+            "HOME": "/home/sandbox",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PIP_USER": "1",
+            "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+            "NPM_CONFIG_PREFIX": "/home/sandbox/.npm-global",
+        }
+        if computer_enabled:
+            # AIO Daemon：API Key 只注入容器，Backend 经 Runner Gateway 访问
+            env_map.update({
+                "SANDBOX_API_KEY": computer_api_key(sandbox_id, generation),
+                "WORKSPACE": "/workspace",
+                "TZ": "Asia/Shanghai",
+                "GAP_COMPUTER_BROWSER": "1" if template.get("browser_enabled") else "0",
+                "GAP_COMPUTER_DESKTOP": "1" if template.get("desktop_enabled") else "0",
+                "GAP_COMPUTER_USE": "1" if template.get("computer_use_enabled") else "0",
+            })
+            if settings.COMPUTER_BROWSER_NO_SANDBOX:
+                # PoC 实测：宿主禁用非特权 user namespace 时 Chromium 命名空间沙箱不可用。
+                # 该降级必须由部署方显式开启并记录，默认保持 Chromium 自身沙箱。
+                env_map["BROWSER_NO_SANDBOX"] = "--no-sandbox"
+        # 模板安全配置最后覆盖（如 AIO 官方镜像的 HOME=/home/gem）
+        env_map.update({
+            str(key): str(value)
+            for key, value in (security.get("env") or {}).items()
+        })
+        env = [f"{key}={value}" for key, value in env_map.items()
+               if value is not None]
         return {
             "Image": payload["image"],
-            "Env": [
-                f"WORKSPACE_AGENT_TOKEN={token}",
-                f"WORKSPACE_AGENT_PORT={agent_port}",
-                "WORKSPACE_ROOT=/workspace",
-                "HOME=/home/sandbox",
-                "PYTHONDONTWRITEBYTECODE=1",
-                "PIP_USER=1",
-                "PIP_DISABLE_PIP_VERSION_CHECK=1",
-                "NPM_CONFIG_PREFIX=/home/sandbox/.npm-global",
-            ],
+            "Env": env,
             "WorkingDir": "/workspace",
             "Labels": labels,
             "HostConfig": {
-                "Binds": [f"{payload['volume_id']}:/workspace"],
+                "Binds": binds,
                 "NetworkMode": network,
                 "NanoCpus": cpu_limit * 1_000_000,
                 "CpuShares": max(2, cpu_request),
                 "Memory": memory_limit,
                 "MemorySwap": memory_limit,
                 "PidsLimit": pid_limit,
-                "ReadonlyRootfs": True,
-                "Tmpfs": {
-                    "/tmp": "rw,noexec,nosuid,nodev,size=256m,mode=1777",
-                    "/run": "rw,noexec,nosuid,nodev,size=64m,mode=755",
-                    "/var/tmp": "rw,nosuid,nodev,size=128m,mode=1777",
-                    # 用户目录挂载为 tmpfs：必须显式 uid/gid，否则 Docker 以 root
-                    # 创建挂载点，非 root sandbox 用户无法写 npm/pip 缓存（EACCES）
-                    "/home/sandbox/.npm": "rw,exec,size=256m,mode=700,uid=10001,gid=10001",
-                    "/home/sandbox/.npm-global": "rw,exec,size=128m,mode=700,uid=10001,gid=10001",
-                    "/home/sandbox/.cache": "rw,exec,size=256m,mode=700,uid=10001,gid=10001",
-                    "/home/sandbox/.local": "rw,exec,size=256m,mode=700,uid=10001,gid=10001",
-                },
+                # AIO / Chromium 需要更大的 /dev/shm；由模板固定，前端不可覆盖
+                "ShmSize": int(template.get("shm_size_bytes") or 64 * 1024 * 1024),
+                "ReadonlyRootfs": bool(security.get("read_only_rootfs", True)),
+                "Tmpfs": tmpfs,
                 "CapDrop": ["ALL"],
                 "SecurityOpt": ["no-new-privileges:true"],
                 "Privileged": False,
@@ -127,7 +180,11 @@ class RunnerExecutor:
                     "Type": "json-file",
                     "Config": {"max-size": "10m", "max-file": "3"},
                 },
-                "Ulimits": [{"Name": "nofile", "Soft": 1024, "Hard": 4096}],
+                "Ulimits": [{
+                    "Name": "nofile",
+                    "Soft": 4096 if computer_enabled else 1024,
+                    "Hard": 8192 if computer_enabled else 4096,
+                }],
             },
         }
 
@@ -276,6 +333,11 @@ class RunnerExecutor:
             await self.engine.ensure_volume(str(payload["volume_id"]), {
                 **labels, "platform.kind": "workspace-volume",
             })
+            profile_volume = payload.get("browser_profile_volume_id")
+            if profile_volume:
+                await self.engine.ensure_volume(str(profile_volume), {
+                    **labels, "platform.kind": "browser-profile-volume",
+                })
         except DockerEngineError as exc:
             raise SandboxJobError("volume_create_failed", str(exc)) from exc
         network = await self._ensure_network(payload)
@@ -388,6 +450,9 @@ class RunnerExecutor:
             logger.warning("删除 Sandbox 网络失败（留待对账清理）%s: %s", network, exc)
         if payload.get("purge_volume"):
             await self.engine.remove_volume(str(payload["volume_id"]))
+            profile_volume = payload.get("browser_profile_volume_id")
+            if profile_volume:
+                await self.engine.remove_volume(str(profile_volume))
         return {"observed_state": "stopped", "volume_retained": not bool(payload.get("purge_volume"))}
 
     async def _reconcile(self, payload: dict) -> dict:
