@@ -331,7 +331,7 @@ class Settings(BaseSettings):
     SANDBOX_COMMAND_MAX_OUTPUT_BYTES: int = 200_000  # 单次命令输出上限（截断）
     SANDBOX_SYNC_COMMAND_WAIT: float = 30.0     # execute_command 同步等待上限（超过转异步）
     SANDBOX_VOLUME_PREFIX: str = "gap-ws-"
-    SANDBOX_CONTAINER_PREFIX: str = "gap-sbx-"
+    SANDBOX_CONTAINER_PREFIX: str = "general-agent-platform-sbx-"
     SANDBOX_RUNNER_CONTAINER: str = ""          # 为空时使用容器内 HOSTNAME（= 容器 ID）
     SANDBOX_WRITE_LEASE_SECONDS: int = 120      # Workspace 写租约时长
     SANDBOX_WRITE_LEASE_HEARTBEAT_INTERVAL: float = 30.0

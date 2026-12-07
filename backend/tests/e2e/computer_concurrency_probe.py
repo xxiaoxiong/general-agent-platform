@@ -57,7 +57,7 @@ def main() -> None:
     def sandbox_containers() -> list[str]:
         proc = subprocess.run(
             ["docker", "ps", "-a", "--format", "{{.Names}}",
-             "--filter", "name=gap-sbx-"],
+             "--filter", "label=platform.managed=true"],
             capture_output=True, text=True, timeout=30,
         )
         return sorted(line.strip() for line in proc.stdout.splitlines() if line.strip())

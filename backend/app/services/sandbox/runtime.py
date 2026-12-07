@@ -1014,6 +1014,7 @@ def sandbox_labels(workspace_id: int, sandbox_id: int, generation: int) -> dict:
     """容器平台标签（Runner 创建容器时使用；此处仅作为唯一契约定义）。"""
     return {
         "platform.managed": "true",
+        "platform.product": "general-agent-platform",
         "platform.workspace_id": str(workspace_id),
         "platform.sandbox_id": str(sandbox_id),
         "platform.generation": str(generation),

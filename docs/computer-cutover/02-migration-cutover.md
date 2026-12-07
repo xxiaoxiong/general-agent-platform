@@ -65,6 +65,12 @@ preview-proxy / knowledge-worker / asr / project_verifier`；
    ```
    说明：2.0.0–2.4.0 均已同时推送到 `general-agent-platform/computer-sandbox`，
    Digest 与旧 `gap/` 仓库名一致；旧仓库名保留用于历史回滚。
+   Registry 容器建议命名 `general-agent-platform-registry`，并打标签
+   `platform.product=general-agent-platform`、`platform.component=registry`；
+   当前已有 `gap_registry` 不重建，下一次部署按此命名。
+   平台自建镜像统一为 `general-agent-platform/<service>:${APP_IMAGE_TAG}`
+   （backend / frontend / knowledge-worker / preview-proxy / sandbox-runner /
+   project-verifier / asr）；历史证据保留采集时的旧镜像名。
 2. `ensure_default_templates()` 启动时把仍是官方 AIO 默认镜像的
    `computer-browser / computer-full` 前移到 `COMPUTER_IMAGE`，不覆盖管理员手改值；
    回滚/升级时由运维显式同步 `sandbox_runtime_templates` 的 image 与 digest。

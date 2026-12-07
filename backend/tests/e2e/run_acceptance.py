@@ -185,10 +185,12 @@ def main() -> None:
             {"action": "release", "lease_version": int(session.get("control_lease_version") or 0)},
         )
     containers = run(["docker", "ps", "--format", "{{.Names}}"], timeout=60).stdout.split()
-    container = (
-        f"gap-sbx-{sandbox.get('id')}-g{sandbox.get('generation')}"
-        if sandbox.get("id") else ""
-    )
+    container = str(sandbox.get("container_name") or "")
+    if not container and sandbox.get("id"):
+        container = (
+            f"general-agent-platform-sbx-{sandbox.get('id')}"
+            f"-g{sandbox.get('generation')}"
+        )
     container_id = ""
     if container and container in containers:
         inspected = run(

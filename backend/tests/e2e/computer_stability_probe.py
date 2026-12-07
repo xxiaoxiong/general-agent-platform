@@ -102,7 +102,7 @@ def main() -> None:
     failures: list[str] = []
     heartbeat: dict[str, Any] = {"path": args.heartbeat_path, "lines_prev": None}
     containers_before = sorted(subprocess.run(
-        ["docker", "ps", "-a", "--format", "{{.Names}}", "--filter", "name=gap-sbx-"],
+        ["docker", "ps", "-a", "--format", "{{.Names}}", "--filter", "label=platform.managed=true"],
         capture_output=True, text=True, timeout=30,
     ).stdout.split())
     if args.heartbeat:
@@ -246,7 +246,7 @@ def main() -> None:
         browser.close()
 
     containers_after = sorted(subprocess.run(
-        ["docker", "ps", "-a", "--format", "{{.Names}}", "--filter", "name=gap-sbx-"],
+        ["docker", "ps", "-a", "--format", "{{.Names}}", "--filter", "label=platform.managed=true"],
         capture_output=True, text=True, timeout=30,
     ).stdout.split())
     orphans = [name for name in containers_after if name not in containers_before]

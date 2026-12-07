@@ -553,7 +553,7 @@ services:
     image: ${SANDBOX_IMAGE:-general-agent-platform/workspace-sandbox:1.0.0}
     build:
       context: ../docker/sandbox
-      dockerfile: ../docker/workspace-sandbox.Dockerfile
+      dockerfile: ../workspace-sandbox.Dockerfile
     profiles: ["sandbox-image"]
     command: ["true"]
 
@@ -590,7 +590,7 @@ services:
     image: general-agent-platform/asr:${APP_IMAGE_TAG:-local}
     build:
       context: ../docker/asr
-      dockerfile: ../docker/asr.Dockerfile
+      dockerfile: ../asr.Dockerfile
     container_name: ai_plat_asr
     restart: unless-stopped
     volumes:

@@ -149,6 +149,10 @@ flowchart TB
 - 空闲回收：`idle_reclaim()` 除活动 Agent Run 外，还检查活动 BrowserSession 与
   未过期 ComputerAccessTicket；用户无 Run 观察/接管浏览器或保持终端/桌面页时
   不会被误停（2.2.1 修复）。
+- 项目归属标识：新建 Sandbox 容器名使用 `general-agent-platform-sbx-{id}-g{gen}`，
+  Sandbox 容器/卷/网络标签包含 `platform.product=general-agent-platform`；
+  旧 `gap-sbx-*` 容器保留到下次重建。Registry 建议命名
+  `general-agent-platform-registry` 并带同产品标签。
 - P6 安全基线：Runner 注入 `sandbox_runner/seccomp.json`（保留默认允许集，
   删除默认 `clone3` ERRNO 规则并首位允许 `clone/clone3/unshare/setns`）；
   主容器 `CapDrop=["ALL"]`，浏览器模板仅 `CapAdd=["SYS_CHROOT"]`，
