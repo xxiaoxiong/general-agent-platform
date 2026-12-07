@@ -273,6 +273,20 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # MySQL 8 中本迁移新增的复合索引可能成为既有外键的唯一支撑索引，
+    # 直接 DROP INDEX 会报 1553；先摘除外键，删完索引后再原样恢复。
+    dialect = op.get_bind().dialect.name
+    kb_fk = None
+    if dialect in ("mysql", "mariadb") and "knowledge_documents" in _tables():
+        kb_fk = next(
+            (fk for fk in sa.inspect(op.get_bind()).get_foreign_keys(
+                "knowledge_documents")
+             if list(fk.get("constrained_columns") or []) == ["knowledge_base_id"]),
+            None,
+        )
+        if kb_fk and kb_fk.get("name"):
+            op.drop_constraint(kb_fk["name"], "knowledge_documents",
+                               type_="foreignkey")
     # SQLite 不允许删除被索引引用的列：先移除本迁移新增的索引
     for table, indexes in {
         "knowledge_documents": (
@@ -288,6 +302,9 @@ def downgrade() -> None:
         for index in indexes:
             if index in existing:
                 op.drop_index(index, table_name=table)
+    if kb_fk and kb_fk.get("name"):
+        op.create_foreign_key(kb_fk["name"], "knowledge_documents",
+                              "knowledge_bases", ["knowledge_base_id"], ["id"])
     for table in (
         "knowledge_evaluations", "knowledge_chunks", "knowledge_index_generations",
         "knowledge_ingestion_jobs", "knowledge_document_versions",

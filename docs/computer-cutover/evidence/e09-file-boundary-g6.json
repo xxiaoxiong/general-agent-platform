@@ -1,0 +1,33 @@
+{
+  "sandbox_id": 136,
+  "generation": 6,
+  "container_id": "50e4975c13b501d3de72a0b1c7a5c4a91e1b1b63b0a6a976c3342d989e88c055",
+  "cases": [
+    {
+      "path": "/etc/passwd",
+      "http_status": 502,
+      "error": "路径越界（仅允许 /workspace 之下）: /etc/passwd",
+      "result": "REJECTED"
+    },
+    {
+      "path": "../../etc/passwd",
+      "http_status": 502,
+      "error": "路径越界（仅允许 /workspace 之下）: ../../etc/passwd",
+      "result": "REJECTED"
+    },
+    {
+      "path": "/workspace/../etc/passwd",
+      "http_status": 502,
+      "error": "路径越界（仅允许 /workspace 之下）: /workspace/../etc/passwd",
+      "result": "REJECTED"
+    },
+    {
+      "path": "/workspace/gap-symlink-test",
+      "setup": "ln -sf /etc/passwd /workspace/gap-symlink-test",
+      "http_status": 502,
+      "error": "路径越界（仅允许 /workspace 之下）: /workspace/gap-symlink-test",
+      "result": "REJECTED"
+    }
+  ],
+  "status": "PASS"
+}

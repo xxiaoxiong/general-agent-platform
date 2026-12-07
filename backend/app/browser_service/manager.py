@@ -415,6 +415,8 @@ class BrowserSession:
     context: Any
     tabs: dict[str, TabState]
     active_tab_id: str
+    # local 模式：同一 Computer 内项目服务的精确 Origin 白名单（由 Backend 授权）
+    allowed_origins: list[str] = field(default_factory=list)
     created_at: float = field(default_factory=time.monotonic)
     last_active: float = field(default_factory=time.monotonic)
     clients: set[Any] = field(default_factory=set)
@@ -436,6 +438,15 @@ class BrowserSession:
     # Agent 绑定的 preview 会话：Run 结束后仍保留供用户查看/接管，不能按
     # “无观看客户端”短空闲回收（只有显式 TTL 才回收）。
     persistent: bool = False
+    # 会话级 TTL（秒）：由 Backend 的 DB TTL 传入，避免容器内 30 分钟默认 TTL
+    # 提前回收长任务/长期观察会话；0 表示使用服务默认值。
+    ttl_seconds: int = 0
+    # 画面自适应（P4）：0=默认画质，逐级降低 JPEG 质量与投屏分辨率；
+    # stream_stats 保存每个观看端最近上报的绘制帧率/帧龄（按连接隔离）。
+    stream_level: int = 0
+    stream_stats: dict[Any, tuple[float, float, float]] = field(default_factory=dict)
+    stream_good_since: float = 0.0
+    last_stream_level_change: float = 0.0
     download_dir: str = ""
     upload_dir: str = ""
     downloads: list[dict] = field(default_factory=list)
@@ -470,7 +481,6 @@ class BrowserSession:
 class BrowserManager:
     def __init__(self) -> None:
         self.token = (os.getenv("BROWSER_SERVICE_TOKEN") or "").strip()
-        self.preview_host = (os.getenv("BROWSER_PREVIEW_HOST") or "preview-proxy").strip()
         self.preview_domain = (
             os.getenv("BROWSER_PREVIEW_DOMAIN") or "preview.internal"
         ).strip().lower()
@@ -490,6 +500,10 @@ class BrowserManager:
         self.agent_enabled = _env_bool("BROWSER_AGENT_ENABLED", True)
         self.egress_enabled = _env_bool("BROWSER_EGRESS_ENABLED", True)
         self.egress_port = max(1, _env_int("BROWSER_EGRESS_PORT", 9310))
+        # Sandbox 网络为 internal 时，公网出口由 Runner 上的统一 Egress Proxy
+        # 提供；浏览器直接使用该代理，不再在容器内另起一份出口。
+        self.external_egress_proxy = (
+            os.getenv("COMPUTER_EGRESS_PROXY_URL") or "").strip().rstrip("/")
         self.max_tabs = max(1, _env_int("BROWSER_MAX_TABS", 8))
         self.snapshot_max_elements = max(1, _env_int("BROWSER_SNAPSHOT_MAX_ELEMENTS", 120))
         self.snapshot_max_text = max(0, _env_int("BROWSER_SNAPSHOT_MAX_TEXT", 2000))
@@ -499,11 +513,15 @@ class BrowserManager:
         self.max_upload_bytes = max(1, _env_int("BROWSER_MAX_UPLOAD_MB", 25)) * 1024 * 1024
         self.download_root = os.getenv("BROWSER_DOWNLOAD_DIR") or "/tmp/browser-downloads"
         self.upload_root = os.getenv("BROWSER_UPLOAD_DIR") or "/tmp/browser-uploads"
+        # Computer 内运行：只连接目标容器已有的 Chromium（AIO 管理、VNC 同进程）。
+        # 未配置 CDP 时直接失败，禁止回退到 Backend 本机启动浏览器。
+        self.cdp_url = (os.getenv("COMPUTER_BROWSER_CDP_URL") or "").strip()
+        # 下载文件位于 /workspace 时是用户交付物，关闭会话不得删除（任务书 §7.2）
+        self.keep_downloads = _env_bool("BROWSER_KEEP_DOWNLOADS", False)
         # 仅测试环境：允许直连私有地址（生产 compose 不设置）
         self.test_allow_private = _env_bool("BROWSER_TEST_ALLOW_PRIVATE", False)
         self._playwright: Any = None
         self._browser: Any = None
-        self._proxy_ip = ""
         self._sessions: dict[str, BrowserSession] = {}
         self._lock = asyncio.Lock()
         self._reaper: Optional[asyncio.Task] = None
@@ -534,7 +552,10 @@ class BrowserManager:
     async def start(self) -> None:
         if not self.token:
             logger.warning("BROWSER_SERVICE_TOKEN 未配置：内置浏览器会话请求将全部拒绝")
-        if self.agent_enabled and self.egress_enabled and not self.test_allow_private:
+        if (
+            self.agent_enabled and self.egress_enabled
+            and not self.test_allow_private and not self.external_egress_proxy
+        ):
             self._egress = EgressProxy(host="127.0.0.1", port=self.egress_port)
             try:
                 await self._egress.start()
@@ -568,8 +589,12 @@ class BrowserManager:
             "tabs": sum(len(item.tabs) for item in self._sessions.values()),
             "downloads": sum(len(item.downloads) for item in self._sessions.values()),
             "browser": bool(self._browser is not None and self._browser.is_connected()),
-            "agent_enabled": bool(self.agent_enabled and (self._egress is not None or self.test_allow_private)),
-            "egress": bool(self._egress is not None),
+            "agent_enabled": bool(
+                self.agent_enabled
+                and (self._egress is not None or self.external_egress_proxy
+                     or self.test_allow_private)
+            ),
+            "egress": bool(self._egress is not None or self.external_egress_proxy),
             "metrics": {key: (round(value, 2) if isinstance(value, float) else value)
                         for key, value in self.metrics.items()},
         }
@@ -578,26 +603,54 @@ class BrowserManager:
         session = self._sessions.get(session_id)
         if session is None or session.closed:
             return None
+        # Chromium 崩溃/重启后，旧 Context/Page 已失效但进程内字典仍保留。
+        # 必须在这里识别为“会话不存在”，让 Backend 走 interrupted + recover，
+        # 而不是继续返回一个无法操作的 Tab。
+        browser = self._browser
+        if browser is None or not browser.is_connected():
+            session.closed = True
+            self._sessions.pop(session_id, None)
+            return None
+        pages = [tab.page for tab in session.tabs.values() if tab.page is not None]
+        try:
+            alive = [page for page in pages if not page.is_closed()]
+        except Exception:  # noqa: BLE001 连接已断开：按会话失效处理
+            alive = []
+        if not alive:
+            session.closed = True
+            self._sessions.pop(session_id, None)
+            return None
         return session
 
     # ── 会话 ──────────────────────────────────────────────────────────────
     async def create_session(
         self, session_id: str, url: str, *, width: int, height: int,
         mode: str = "preview", allowed_origins: Optional[list[str]] = None,
-        persistent: bool = False,
+        persistent: bool = False, ttl_seconds: int = 0,
     ) -> BrowserSession:
         started = time.monotonic()
         if not self.token:
             raise BrowserDisabledError("内置浏览器未启用（BROWSER_SERVICE_TOKEN 为空）")
-        if mode not in ("preview", "agent"):
-            raise BrowserNavigationError("浏览器会话模式只能是 preview / agent")
+        if mode not in ("preview", "agent", "local"):
+            raise BrowserNavigationError("浏览器会话模式只能是 preview / agent / local")
+        origins = [str(item).strip().rstrip("/") for item in (allowed_origins or [])
+                   if str(item).strip()]
         if mode == "preview":
             if url and not self._allowed_url(url):
                 raise BrowserNavigationError("只允许打开平台 Preview Proxy 的内部地址")
+        elif mode == "local":
+            # 同容器项目服务：只允许 Backend 授权的精确 Origin，且禁止控制面端口
+            if not origins:
+                raise BrowserNavigationError("local 模式必须携带授权 Origin")
+            if url and not self._allowed_local(url, origins):
+                raise BrowserNavigationError("只允许打开已授权的项目服务地址")
         else:
             if not self.agent_enabled:
                 raise BrowserNavigationError("Agent 浏览器模式未启用（BROWSER_AGENT_ENABLED=false）")
-            if self._egress is None and not self.test_allow_private:
+            if (
+                self._egress is None and not self.external_egress_proxy
+                and not self.test_allow_private
+            ):
                 raise BrowserNavigationError("Agent 浏览器模式不可用：Egress Proxy 未启动")
             if url:
                 self._check_agent_static(url)
@@ -612,8 +665,11 @@ class BrowserManager:
                 )
             await self._ensure_browser()
             proxy = None
-            if mode == "agent" and self._egress is not None and not self.test_allow_private:
-                proxy = {"server": f"http://127.0.0.1:{self._egress.port}"}
+            if mode == "agent" and not self.test_allow_private:
+                if self.external_egress_proxy:
+                    proxy = {"server": self.external_egress_proxy}
+                elif self._egress is not None:
+                    proxy = {"server": f"http://127.0.0.1:{self._egress.port}"}
             context = await self._browser.new_context(
                 viewport={"width": width, "height": height},
                 # 实测：context 的 device_scale_factor 会覆盖进程级
@@ -622,7 +678,7 @@ class BrowserManager:
                 # 高分屏文字发虚（§3.8.4 禁止伪造高分辨率）。
                 device_scale_factor=self.device_scale_factor,
                 accept_downloads=True,
-                ignore_https_errors=(mode == "preview"),
+                ignore_https_errors=(mode in ("preview", "local")),
                 proxy=proxy,
                 user_agent=(
                     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -633,7 +689,9 @@ class BrowserManager:
                 id=session_id, mode=mode, url=url,
                 viewport={"width": width, "height": height},
                 context=context, tabs={}, active_tab_id="",
+                allowed_origins=origins,
                 persistent=bool(persistent),
+                ttl_seconds=max(60, int(ttl_seconds or self.session_ttl)),
             )
             session.download_dir = os.path.join(self.download_root, session_id)
             session.upload_dir = os.path.join(self.upload_root, session_id)
@@ -729,7 +787,11 @@ class BrowserManager:
             await session.context.close()
         except Exception as exc:  # noqa: BLE001 关闭失败只记日志
             logger.info("关闭浏览器 Context 失败 session=%s: %s", session_id, exc)
-        for directory in (session.download_dir, session.upload_dir):
+        keep_downloads = self.keep_downloads or session.download_dir.startswith("/workspace/")
+        directories = [session.upload_dir]
+        if not keep_downloads:
+            directories.append(session.download_dir)
+        for directory in directories:
             if not directory:
                 continue
             try:
@@ -753,6 +815,7 @@ class BrowserManager:
             "tabs": [tab.to_dict(active=(tab.tab_id == session.active_tab_id))
                      for tab in session.tabs.values()],
             "viewport": session.viewport,
+            "stream_level": session.stream_level,
             "control_owner": session.control_owner,
             "control_lease_version": session.lease_version,
         }
@@ -1065,6 +1128,7 @@ class BrowserManager:
 
     async def detach(self, session: BrowserSession, websocket: Any) -> None:
         session.clients.discard(websocket)
+        session.stream_stats.pop(id(websocket), None)
         session.last_active = time.monotonic()
         if session.closed or session.clients:
             return
@@ -1074,6 +1138,8 @@ class BrowserManager:
             session.frame_task.cancel()
             session.frame_task = None
         session.pending_frame = None
+        # 断线/空闲后重新接入不先显示旧帧
+        session.latest_frame = b""
         tab = session.tabs.get(session.active_tab_id)
         if tab is not None:
             try:
@@ -1086,7 +1152,7 @@ class BrowserManager:
         if session.mode != "agent":
             return
         kind = str(message.get("type") or "")
-        if kind == "resize":
+        if kind in ("resize", "stream_stats"):
             return
         owner = str(message.get("control_owner") or "")
         try:
@@ -1102,11 +1168,16 @@ class BrowserManager:
         session.control_owner = "user"
         session.lease_version = version
 
-    async def handle_input(self, session: BrowserSession, message: dict) -> None:
+    async def handle_input(self, session: BrowserSession, message: dict,
+                           websocket: Any = None) -> None:
         """执行一条来自控制台的输入消息（Backend 已做用户 ACL / 租约校验）。"""
         if session.closed:
             return
         kind = str(message.get("type") or "")
+        if kind == "stream_stats":
+            # 观看质量上报不改变页面，也不要求控制租约
+            await self.apply_stream_stats(session, websocket, message)
+            return
         try:
             self._apply_user_input(session, message)
         except BrowserPolicyBlocked as exc:
@@ -1221,6 +1292,9 @@ class BrowserManager:
             if session.mode == "preview":
                 if not self._allowed_url(url):
                     raise BrowserPolicyBlocked("Preview 会话只能访问 Preview Proxy 内部地址")
+            elif session.mode == "local":
+                if not self._allowed_local(url, session.allowed_origins):
+                    raise BrowserPolicyBlocked("local 会话只能访问已授权的项目服务地址")
             else:
                 self._check_agent_static(url)
             await route.continue_()
@@ -1248,6 +1322,8 @@ class BrowserManager:
                 http_url = "http" + url[2:] if scheme == "ws" else "https" + url[3:]
                 if session.mode == "preview":
                     allowed = self._allowed_url(http_url)
+                elif session.mode == "local":
+                    allowed = self._allowed_local(http_url, session.allowed_origins)
                 else:
                     self._check_agent_static(http_url)
             except Exception:  # noqa: BLE001 未授权 WS 一律关闭
@@ -1672,6 +1748,9 @@ class BrowserManager:
         if session.mode == "preview":
             if not self._allowed_url(url):
                 raise BrowserPolicyBlocked("Preview 会话只能访问 Preview Proxy 内部地址")
+        elif session.mode == "local":
+            if not self._allowed_local(url, session.allowed_origins):
+                raise BrowserPolicyBlocked("local 会话只能访问已授权的项目服务地址")
         else:
             self._check_agent_static(url)
         await tab.page.goto(url, wait_until="domcontentloaded",
@@ -1782,7 +1861,14 @@ class BrowserManager:
                     )
                 url = str(payload.get("url") or "").strip()
                 if url:
-                    self._check_agent_static(url)
+                    if session.mode == "preview":
+                        if not self._allowed_url(url):
+                            raise BrowserPolicyBlocked("Preview 会话只能访问 Preview Proxy 内部地址")
+                    elif session.mode == "local":
+                        if not self._allowed_local(url, session.allowed_origins):
+                            raise BrowserPolicyBlocked("local 会话只能访问已授权的项目服务地址")
+                    else:
+                        self._check_agent_static(url)
                 page = await session.context.new_page()
                 page.set_default_timeout(int(self.action_timeout * 1000))
                 tab = await self._attach_page(session, page, activate=False)
@@ -1829,6 +1915,12 @@ class BrowserManager:
                 "download_id": download_id, "filename": filename, "size": 0,
                 "sha256": "", "mime": mimetypes.guess_type(filename)[0] or
                 "application/octet-stream", "created_at": _utc_iso(), "error": "",
+                # Computer 模式下下载直接落在 Workspace，返回相对路径供 Backend
+                # 登记交付物，避免再经 Backend 搬运一遍字节（任务书 §7.2）。
+                "workspace_path": (
+                    os.path.relpath(path, "/workspace")
+                    if os.path.abspath(path).startswith("/workspace/") else ""
+                ),
             }
             try:
                 await download.save_as(path)
@@ -1903,24 +1995,47 @@ class BrowserManager:
                           message=str(exc))
             return result
         temp_path = ""
+        cleanup_upload = True
         try:
-            encoded = str(payload.get("content_base64") or "")
-            try:
-                data = base64.b64decode(encoded)
-            except Exception:  # noqa: BLE001
-                raise BrowserNavigationError("上传内容不是合法 Base64") from None
-            if not data:
-                raise BrowserNavigationError("上传文件为空")
-            if len(data) > self.max_upload_bytes:
-                raise BrowserNavigationError(
-                    f"上传文件超过上限（{self.max_upload_bytes // (1024 * 1024)}MB）"
+            workspace_path = str(payload.get("workspace_path") or "").strip()
+            if workspace_path:
+                # Computer 模式：文件就在同一 Workspace，直接选择本地路径，
+                # 不再经 Backend Base64 搬运（任务书 §7.2 / E04）。
+                relative = workspace_path[len("/workspace/"):] if workspace_path.startswith(
+                    "/workspace/"
+                ) else workspace_path
+                if not relative or relative.startswith("/") or ".." in relative.split("/"):
+                    raise BrowserNavigationError("上传路径必须是 Workspace 内的相对路径")
+                temp_path = os.path.join("/workspace", relative)
+                if not os.path.isfile(temp_path):
+                    raise BrowserNavigationError(f"上传文件不存在：{relative}")
+                size = os.path.getsize(temp_path)
+                if size <= 0:
+                    raise BrowserNavigationError("上传文件为空")
+                if size > self.max_upload_bytes:
+                    raise BrowserNavigationError(
+                        f"上传文件超过上限（{self.max_upload_bytes // (1024 * 1024)}MB）"
+                    )
+                filename = _safe_filename(os.path.basename(temp_path))
+                cleanup_upload = False
+            else:
+                encoded = str(payload.get("content_base64") or "")
+                try:
+                    data = base64.b64decode(encoded)
+                except Exception:  # noqa: BLE001
+                    raise BrowserNavigationError("上传内容不是合法 Base64") from None
+                if not data:
+                    raise BrowserNavigationError("上传文件为空")
+                if len(data) > self.max_upload_bytes:
+                    raise BrowserNavigationError(
+                        f"上传文件超过上限（{self.max_upload_bytes // (1024 * 1024)}MB）"
+                    )
+                filename = _safe_filename(str(payload.get("filename") or "upload.bin"))
+                temp_path = os.path.join(
+                    session.upload_dir, f"{uuid.uuid4().hex[:8]}-{filename}"
                 )
-            filename = _safe_filename(str(payload.get("filename") or "upload.bin"))
-            temp_path = os.path.join(
-                session.upload_dir, f"{uuid.uuid4().hex[:8]}-{filename}"
-            )
-            with open(temp_path, "wb") as handle:
-                handle.write(data)
+                with open(temp_path, "wb") as handle:
+                    handle.write(data)
             async with session.action_lock:
                 tab = self._tab(session, result["tab_id"])
                 result["tab_id"] = tab.tab_id
@@ -1947,7 +2062,8 @@ class BrowserManager:
                     element_id=element_id, label=label, status="succeeded",
                 )
                 result.update(status="succeeded", element_state={
-                    "uploaded": filename, "size": len(data),
+                    "uploaded": filename,
+                    "size": os.path.getsize(temp_path) if os.path.isfile(temp_path) else 0,
                 }, message="文件已提交到页面文件输入框")
                 result["url_after"] = tab.page.url
                 result["needs_snapshot"] = True
@@ -1961,11 +2077,12 @@ class BrowserManager:
             result.update(status="failed", error_type="upload_failed",
                           message=f"{type(exc).__name__}: {str(exc)[:300]}")
         finally:
+            # Workspace 内原文件属于用户资产，不在这里删除；Base64 临时副本
             # 不能立即删除：set_input_files 返回时页面的 change 事件刚触发，
             # 异步 fetch 仍在读取 multipart body；立刻删除会让 Chromium 报
             # net::ERR_FILE_NOT_FOUND（L2-03 实录）。延迟清理，会话关闭时
             # upload_dir 整体回收。
-            if temp_path:
+            if cleanup_upload and temp_path:
                 asyncio.create_task(self._remove_file_later(temp_path, 30.0))
         result["duration_ms"] = int((time.monotonic() - started) * 1000)
         if result.get("status") == "succeeded":
@@ -2045,7 +2162,109 @@ class BrowserManager:
             self.metrics["frames_sent"] += 1
             if session.pending_frame is not None:
                 self.metrics["frames_dropped"] += 1
+            # 帧龄可观测性（E12）：在二进制帧前发送采集时间，客户端可在
+            # drawImage 时算出“采集→绘制”延迟；旧前端会忽略该文本消息。
+            captured_ms = 0
+            try:
+                captured_ms = int(
+                    float((event.get("metadata") or {}).get("timestamp") or 0) * 1000
+                )
+            except (TypeError, ValueError):
+                captured_ms = 0
+            if captured_ms > 0:
+                await self._broadcast_text(session, json.dumps({
+                    "type": "frame",
+                    "captured_at_ms": captured_ms,
+                    "sent_at_ms": int(time.time() * 1000),
+                }, ensure_ascii=False))
             await self._broadcast_bytes(session, frame)
+
+    def _stream_profile(self, level: int) -> tuple[int, float]:
+        """按自适应等级返回 (JPEG 质量, 分辨率倍率)。
+
+        level 0 保持配置默认值；逐级降低码率优先于降低帧率，避免弱网下
+        “越看越落后”。质量下限 25，分辨率下限 0.6x，仍可辨认页面。
+        """
+        level = max(0, min(4, int(level)))
+        if level == 0:
+            return self.frame_quality, float(self.device_scale_factor)
+        quality_factor = (0.85, 0.7, 0.55, 0.4)[level - 1]
+        scale_factor = (0.8, 0.6, 0.4, 0.27)[level - 1]
+        quality = max(25, int(round(self.frame_quality * quality_factor)))
+        scale = max(0.3, float(self.device_scale_factor) * scale_factor)
+        return quality, scale
+
+    async def apply_stream_stats(self, session: BrowserSession,
+                                 websocket: Any, message: dict) -> None:
+        """观看端上报真实绘制帧率/帧龄，据此调整分辨率与 JPEG 质量。
+
+        多观看端时取最差指标（慢客户端不能拖垮其他端，也不能被其他端掩盖）。
+        指标持续良好 10s 才升一级，避免在阈值附近抖动。
+        """
+        if session.closed:
+            return
+        try:
+            fps = float(message.get("fps") or 0)
+            age_ms = float(message.get("age_ms") or 0)
+        except (TypeError, ValueError):
+            return
+        if fps <= 0 or age_ms < 0:
+            return
+        now = time.monotonic()
+        key = id(websocket) if websocket is not None else "anonymous"
+        session.stream_stats[key] = (now, fps, age_ms)
+        session.stream_stats = {
+            item_key: value for item_key, value in session.stream_stats.items()
+            if now - value[0] <= 8.0
+        }
+        recent = list(session.stream_stats.values())
+        if not recent:
+            return
+        worst_fps = min(item[1] for item in recent)
+        worst_age = max(item[2] for item in recent)
+        current = int(session.stream_level)
+        # 静态页面天然帧率低（只有变化才出帧），不能仅凭 fps 降级；
+        # 只有帧龄显示积压，或“低帧率且帧龄已偏高”时才降低码率/分辨率。
+        congested = worst_age > 450 or (worst_fps < 12 and worst_age > 120)
+        if congested:
+            session.stream_good_since = 0.0
+            if current < 4 and now - session.last_stream_level_change >= 2.0:
+                await self._set_stream_level(
+                    session, current + 1,
+                    reason=f"fps={worst_fps:.1f} age_ms={worst_age:.0f}",
+                )
+        elif worst_fps > 24 and worst_age < 150:
+            if not session.stream_good_since:
+                session.stream_good_since = now
+            elif (
+                current > 0
+                and now - session.stream_good_since >= 10.0
+                and now - session.last_stream_level_change >= 5.0
+            ):
+                await self._set_stream_level(
+                    session, current - 1,
+                    reason=f"recovered fps={worst_fps:.1f} age_ms={worst_age:.0f}",
+                )
+        else:
+            session.stream_good_since = 0.0
+
+    async def _set_stream_level(self, session: BrowserSession, level: int,
+                                *, reason: str = "") -> None:
+        level = max(0, min(4, int(level)))
+        if session.closed or level == session.stream_level:
+            return
+        session.stream_level = level
+        session.stream_stats.clear()
+        session.stream_good_since = 0.0
+        session.last_stream_level_change = time.monotonic()
+        # 旧尺寸/旧质量帧立即失效，避免降级后仍显示上一档的积压帧
+        session.latest_frame = b""
+        session.pending_frame = None
+        if session.screencast:
+            await self._stop_screencast(session)
+            await self._start_screencast(session)
+        logger.info("浏览器画面自适应 session=%s level=%s %s",
+                    session.id, level, reason)
 
     async def _start_screencast(self, session: BrowserSession) -> None:
         if session.closed or session.screencast:
@@ -2053,10 +2272,10 @@ class BrowserManager:
         tab = session.tabs.get(session.active_tab_id)
         if tab is None:
             return
-        scale = float(self.device_scale_factor)
+        quality, scale = self._stream_profile(session.stream_level)
         await tab.cdp.send("Page.startScreencast", {
             "format": "jpeg",
-            "quality": self.frame_quality,
+            "quality": quality,
             "maxWidth": max(320, int(session.viewport["width"] * scale)),
             "maxHeight": max(240, int(session.viewport["height"] * scale)),
             "everyNthFrame": 1,
@@ -2162,47 +2381,38 @@ class BrowserManager:
     async def _ensure_browser(self) -> None:
         if not self.token:
             raise BrowserDisabledError("内置浏览器未启用（BROWSER_SERVICE_TOKEN 为空）")
-        proxy_ip = await asyncio.to_thread(self._resolve_proxy_ip)
-        if self._browser is not None:
-            if not self._browser.is_connected():
-                await self._reset_browser()
-            elif proxy_ip and proxy_ip != self._proxy_ip:
-                logger.info(
-                    "Preview Proxy 地址变化（%s → %s），重建浏览器进程",
-                    self._proxy_ip, proxy_ip,
-                )
-                await self._reset_browser()
-        if self._browser is not None:
-            return
         from playwright.async_api import async_playwright
 
         if self._playwright is None:
             self._playwright = await async_playwright().start()
-        args = [
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            "--disable-gpu",
-            "--hide-scrollbars",
-            "--mute-audio",
-            "--disable-background-timer-throttling",
-            "--disable-renderer-backgrounding",
-            "--disable-backgrounding-occluded-windows",
-            # 投屏按设备像素渲染：CDP screencast 只输出 CSS 尺寸，只有进程级
-            # force-device-scale-factor 能拿到 1.5x 像素（高分屏下文字不再发虚）。
-            f"--force-device-scale-factor={self.device_scale_factor:g}",
-            # 禁止 WebRTC 绕过代理直连内网（UDP 不走 HTTP 代理）
-            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-        ]
-        if proxy_ip:
-            # 把内部 Preview 域名解析到 preview-proxy 容器地址；Host 仍携带 Grant Token
-            args.append(
-                f"--host-resolver-rules=MAP *.{self.preview_domain} {proxy_ip}"
-            )
-        self._browser = await self._playwright.chromium.launch(
-            headless=True, args=args, timeout=30_000,
+        if self.cdp_url:
+            # Computer 模式：Chromium 由 AIO 在容器内启动，本服务只通过 CDP 连接；
+            # 页面、Tab、下载与用户 VNC 看到的是同一个浏览器进程。
+            if self._browser is not None and self._browser.is_connected():
+                return
+            self._browser = None
+            last_error: Optional[Exception] = None
+            for _ in range(30):
+                try:
+                    self._browser = await self._playwright.chromium.connect_over_cdp(
+                        self.cdp_url, timeout=10_000,
+                    )
+                    break
+                except Exception as exc:  # noqa: BLE001 Chromium 可能仍在启动
+                    last_error = exc
+                    await asyncio.sleep(1.0)
+            if self._browser is None:
+                raise BrowserDisabledError(
+                    f"无法连接 Computer 内 Chromium（CDP {self.cdp_url}）：{last_error}"
+                )
+            logger.info("已连接 Computer 内 Chromium（CDP %s）", self.cdp_url)
+            return
+
+        # 旧独立 browser-service 已物理下线：不得在 Backend/宿主机另起 Chromium。
+        raise BrowserDisabledError(
+            "Computer 浏览器未配置 CDP（COMPUTER_BROWSER_CDP_URL）；"
+            "拒绝回退到 Backend 本机启动浏览器"
         )
-        self._proxy_ip = proxy_ip
-        logger.info("服务端 Chromium 已启动（preview-proxy=%s）", proxy_ip or "未知")
 
     async def _reset_browser(self) -> None:
         for session_id in list(self._sessions):
@@ -2213,18 +2423,7 @@ class BrowserManager:
             except Exception:  # noqa: BLE001 关闭失败不阻断重建
                 pass
             self._browser = None
-        self._proxy_ip = ""
         self._empty_since = None
-
-    def _resolve_proxy_ip(self) -> str:
-        try:
-            infos = socket.getaddrinfo(
-                self.preview_host, None, family=socket.AF_INET,
-                type=socket.SOCK_STREAM,
-            )
-        except OSError:
-            return ""
-        return infos[0][4][0] if infos else ""
 
     def _allowed_url(self, url: str) -> bool:
         """Preview 模式：只允许 Preview Proxy 内部域名。"""
@@ -2233,6 +2432,27 @@ class BrowserManager:
             return False
         host = (parts.hostname or "").lower()
         return host == self.preview_domain or host.endswith("." + self.preview_domain)
+
+    # 同容器控制面端口：浏览器绝不能访问（AIO / CDP / 自动化 / MCP / Agent）
+    _LOCAL_BLOCKED_PORTS = frozenset({8080, 8100, 8091, 8092, 8200, 8888, 9222, 9300, 9310, 19999})
+
+    def _allowed_local(self, url: str, origins: list[str]) -> bool:
+        """local 模式：只允许 Backend 授权的同容器项目服务 Origin。"""
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https"):
+            return False
+        host = (parts.hostname or "").lower()
+        if host not in ("127.0.0.1", "localhost", "::1"):
+            return False
+        try:
+            port = parts.port or (443 if parts.scheme == "https" else 80)
+        except ValueError:
+            return False
+        if port in self._LOCAL_BLOCKED_PORTS:
+            return False
+        origin = f"{parts.scheme}://{host}:{port}"
+        allowed = {item.rstrip("/") for item in (origins or [])}
+        return origin in allowed or origin.replace("localhost", "127.0.0.1") in allowed
 
     def _check_agent_static(self, url: str) -> None:
         """Agent 模式：静态 URL 检查（DNS/IP 由 Egress Proxy 在出口二次校验）。"""
@@ -2262,9 +2482,10 @@ class BrowserManager:
         不调用浏览器工具，前端也不一定一直连着画面；此时回收会让后续步骤全部
         失败。Agent 会话只受会话 TTL 约束，Preview 会话仍按空闲时间回收。
         """
-        if now - session.created_at > self.session_ttl:
+        ttl = int(getattr(session, "ttl_seconds", 0) or self.session_ttl)
+        if now - session.created_at > ttl:
             return True
-        if session.mode == "agent" or session.persistent:
+        if session.mode in ("agent", "local") or session.persistent:
             return False
         return not session.clients and now - session.last_active > self.idle_timeout
 

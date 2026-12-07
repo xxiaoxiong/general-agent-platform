@@ -1,7 +1,8 @@
 """Browser 适配：项目内 Chromium / CDP / Browser UI 能力（任务书 §7.2）。
 
-第一阶段浏览器主链路仍由独立 browser-service 承载；本适配器只暴露 Computer
-内 Chromium 的状态与受控 CDP 信息，不把 CDP 端口直接交给客户端。
+浏览器主链路由 Computer 内的 browser_service 承载（Backend / 前端经 Runner
+Gateway 访问）；本适配器只暴露同一 Chromium 的状态与受控 CDP 信息，
+不把 CDP 端口直接交给客户端。
 """
 from __future__ import annotations
 

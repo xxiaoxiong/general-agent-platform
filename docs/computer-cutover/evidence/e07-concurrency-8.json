@@ -1,0 +1,173 @@
+{
+  "count": 8,
+  "started_at": "2026-12-06T19:17:57",
+  "projects": [
+    {
+      "project_id": 132,
+      "workspace_id": 131
+    },
+    {
+      "project_id": 133,
+      "workspace_id": 132
+    },
+    {
+      "project_id": 134,
+      "workspace_id": 133
+    },
+    {
+      "project_id": 135,
+      "workspace_id": 134
+    },
+    {
+      "project_id": 136,
+      "workspace_id": 135
+    },
+    {
+      "project_id": 137,
+      "workspace_id": 136
+    },
+    {
+      "project_id": 138,
+      "workspace_id": 137
+    },
+    {
+      "project_id": 139,
+      "workspace_id": 138
+    }
+  ],
+  "provision": [
+    {
+      "project_id": 132,
+      "workspace_id": 131,
+      "sandbox_id": 158,
+      "generation": 1,
+      "observed_state": "queued",
+      "http": "ok",
+      "seconds": 0.07
+    },
+    {
+      "project_id": 133,
+      "workspace_id": 132,
+      "sandbox_id": 157,
+      "generation": 1,
+      "observed_state": "queued",
+      "http": "ok",
+      "seconds": 0.04
+    },
+    {
+      "project_id": 134,
+      "workspace_id": 133,
+      "sandbox_id": 161,
+      "generation": 1,
+      "observed_state": "queued",
+      "http": "ok",
+      "seconds": 0.12
+    },
+    {
+      "project_id": 135,
+      "workspace_id": 134,
+      "sandbox_id": 159,
+      "generation": 1,
+      "observed_state": "queued",
+      "http": "ok",
+      "seconds": 0.09
+    },
+    {
+      "project_id": 136,
+      "workspace_id": 135,
+      "sandbox_id": 160,
+      "generation": 1,
+      "observed_state": "queued",
+      "http": "ok",
+      "seconds": 0.1
+    },
+    {
+      "project_id": 137,
+      "workspace_id": 136,
+      "http": "error",
+      "error": "POST http://127.0.0.1:8000/api/v2/projects/137/workspace/provision -> 429: {\"code\":\"sandbox_resource_unavailable\",\"message\":\"当前没有满足资源需求的 Sandbox Runner（CPU/内存/磁盘不足或节点离线）。请稍后重试，或联系管理员扩容 Runner 资源。\"}",
+      "seconds": 0.14
+    },
+    {
+      "project_id": 138,
+      "workspace_id": 137,
+      "sandbox_id": 162,
+      "generation": 1,
+      "observed_state": "queued",
+      "http": "ok",
+      "seconds": 0.13
+    },
+    {
+      "project_id": 139,
+      "workspace_id": 138,
+      "http": "error",
+      "error": "POST http://127.0.0.1:8000/api/v2/projects/139/workspace/provision -> 429: {\"code\":\"sandbox_resource_unavailable\",\"message\":\"当前没有满足资源需求的 Sandbox Runner（CPU/内存/磁盘不足或节点离线）。请稍后重试，或联系管理员扩容 Runner 资源。\"}",
+      "seconds": 0.15
+    }
+  ],
+  "cleanup": {},
+  "sandboxes": [
+    {
+      "project_id": 132,
+      "workspace_id": 131,
+      "sandbox_id": 158,
+      "generation": 1,
+      "observed_state": "ready"
+    },
+    {
+      "project_id": 133,
+      "workspace_id": 132,
+      "sandbox_id": 157,
+      "generation": 1,
+      "observed_state": "ready"
+    },
+    {
+      "project_id": 134,
+      "workspace_id": 133,
+      "sandbox_id": 161,
+      "generation": 1,
+      "observed_state": "ready"
+    },
+    {
+      "project_id": 135,
+      "workspace_id": 134,
+      "sandbox_id": 159,
+      "generation": 1,
+      "observed_state": "ready"
+    },
+    {
+      "project_id": 136,
+      "workspace_id": 135,
+      "sandbox_id": 160,
+      "generation": 1,
+      "observed_state": "ready"
+    },
+    {
+      "project_id": 137,
+      "workspace_id": 136,
+      "sandbox_id": null,
+      "generation": null,
+      "observed_state": null
+    },
+    {
+      "project_id": 138,
+      "workspace_id": 137,
+      "sandbox_id": 162,
+      "generation": 1,
+      "observed_state": "ready"
+    },
+    {
+      "project_id": 139,
+      "workspace_id": 138,
+      "sandbox_id": null,
+      "generation": null,
+      "observed_state": null
+    }
+  ],
+  "assertions": {
+    "ready": 6,
+    "failed": 0,
+    "unique_sandbox_ids": true,
+    "all_ready": false
+  }
+}

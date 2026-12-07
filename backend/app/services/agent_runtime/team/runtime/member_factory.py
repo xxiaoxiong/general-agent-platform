@@ -203,15 +203,19 @@ class MemberAgentFactory:
         include_task_get: bool = True,
     ) -> list[dict[str, Any]]:
         team_specs = build_tool_specs(leader=is_leader)
-        if not is_leader:
-            excluded = set()
-            if not include_inbox:
-                # 无待处理消息时不暴露收件箱工具，避免模型反复空查消耗轮次。
-                excluded.update({"team_inbox_list", "team_message_ack"})
-            if not include_task_get:
-                # 任务信息（ID/标题/要求/revision）已注入本轮提示，无需重复查询任务板。
-                excluded.add("team_task_get")
-            team_specs = [spec for spec in team_specs if spec["name"] not in excluded]
+        if is_leader:
+            # 负责人只做规划、复核与综合：业务取证由成员完成。规划阶段若暴露
+            # 浏览器等业务工具，弱模型会先自行探索并耗尽阶段工具预算，
+            # 导致 Task Board 尚未创建任务就失败（E11 真实回归实录）。
+            return team_specs
+        excluded = set()
+        if not include_inbox:
+            # 无待处理消息时不暴露收件箱工具，避免模型反复空查消耗轮次。
+            excluded.update({"team_inbox_list", "team_message_ack"})
+        if not include_task_get:
+            # 任务信息（ID/标题/要求/revision）已注入本轮提示，无需重复查询任务板。
+            excluded.add("team_task_get")
+        team_specs = [spec for spec in team_specs if spec["name"] not in excluded]
         return [*_business_specs(self.tool_specs, self.policy, profile), *team_specs]
 
     def build(

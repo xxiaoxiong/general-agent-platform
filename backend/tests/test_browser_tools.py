@@ -43,7 +43,7 @@ async def env(monkeypatch):
     actions: list[dict] = []
 
     async def _create(session_id, *, mode, url, width, height, allowed_origins=None,
-                      persistent=False):
+                      persistent=False, ttl_seconds=0):
         return {"id": session_id, "url": url, "title": "示例页面", "tab_id": "tab_1"}
 
     async def _get(session_id):
@@ -584,7 +584,7 @@ def test_browser_verification_requires_preview_and_action():
     )
 
     assert _browser_verification_gap(True, True, True) == ""
-    assert "没有可用的项目预览会话" in _browser_verification_gap(False, True, True)
+    assert "没有可用的项目浏览器会话" in _browser_verification_gap(False, True, True)
     assert "没有成功的页面操作" in _browser_verification_gap(True, False, True)
     assert "没有任何可观察变化" in _browser_verification_gap(True, True, False)
     assert "没有任何可见文本" in _browser_verification_gap(True, True, True, blank_final=True)
@@ -746,16 +746,17 @@ async def _cleanup_preview(db, workspace_ids: list[int], project_ids: list[int])
 
 @pytest.mark.asyncio
 async def test_open_preview_url_uses_preview_mode_and_internal_target(env, monkeypatch):
-    """项目预览地址必须切到 preview 会话并翻译为 *.preview.internal。"""
+    """项目预览地址必须切到同容器 local 会话并翻译为受权 Origin。"""
     monkeypatch.setattr(settings, "SANDBOX_ENABLED", True)
+    monkeypatch.setattr(settings, "COMPUTER_RUNTIME_ENABLED", True)
     async with AsyncSessionLocal() as db:
         user = await _make_user(db, "tools_preview")
         project, _workspace, token = await _preview_fixture(db, user)
     created: dict = {}
 
     async def _create(session_id, *, mode, url, width, height, allowed_origins=None,
-                      persistent=False):
-        created.update({"mode": mode, "url": url})
+                      persistent=False, ttl_seconds=0):
+        created.update({"mode": mode, "url": url, "allowed_origins": allowed_origins})
         return {"id": session_id, "url": url, "title": "预览页面", "tab_id": "tab_1"}
 
     monkeypatch.setattr(browser_client, "create_session", _create)
@@ -766,8 +767,11 @@ async def test_open_preview_url_uses_preview_mode_and_internal_target(env, monke
         "_tool_call_id": "c1",
     })
     assert result.status == STATUS_SUCCEEDED, result.text
-    assert created["mode"] == "preview"
-    assert created["url"] == f"http://{token}.preview.internal:8081/todos?filter=open"
+    # 统一 Computer：浏览器在同一 Sandbox 内直接访问项目服务端口
+    assert created["mode"] == "local"
+    assert created["url"].startswith("http://127.0.0.1:")
+    assert created["url"].endswith("/todos?filter=open")
+    assert created["allowed_origins"]
     async with AsyncSessionLocal() as db:
         await _cleanup_preview(db, [_workspace.id], [project.id])
 

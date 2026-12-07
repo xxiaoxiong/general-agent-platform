@@ -48,7 +48,7 @@ async def test_browser_api_create_control_and_isolation(monkeypatch):
         monkeypatch.setattr(BrowserUrlPolicy, "check_navigation", _no_dns)
 
         async def _create(session_id, *, mode, url, width, height, allowed_origins=None,
-                          persistent=False):
+                          persistent=False, ttl_seconds=0):
             return {"id": session_id, "url": url, "title": "示例", "tab_id": "tab_1"}
 
         async def _get(session_id):

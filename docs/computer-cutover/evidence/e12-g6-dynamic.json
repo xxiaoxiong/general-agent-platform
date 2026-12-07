@@ -1,0 +1,67 @@
+{
+  "base": "http://127.0.0.1",
+  "conversation": 506,
+  "first_frame_ms": 191.8,
+  "resource_before": {
+    "heap_bytes": 17100000,
+    "heap_limit": 3760000000,
+    "canvas": [
+      619,
+      516
+    ],
+    "css": [
+      619,
+      516
+    ],
+    "dpr": 1
+  },
+  "dynamic": {
+    "duration_s": 60.0,
+    "frames": 1949,
+    "fps": 32.48,
+    "interval_ms": {
+      "count": 1948,
+      "min": 23.6,
+      "mean": 30.78,
+      "p50": 30.7,
+      "p95": 32.06,
+      "max": 37.5
+    },
+    "frame_age_ms": {
+      "count": 1955,
+      "min": 4,
+      "mean": 14.45,
+      "p50": 15.0,
+      "p95": 22.0,
+      "max": 28
+    }
+  },
+  "resource_after_dynamic": {
+    "heap_bytes": 17100000,
+    "heap_limit": 3760000000,
+    "canvas": [
+      619,
+      516
+    ],
+    "css": [
+      619,
+      516
+    ],
+    "dpr": 1
+  },
+  "resource_final": {
+    "heap_bytes": 17100000,
+    "heap_limit": 3760000000,
+    "canvas": [
+      619,
+      516
+    ],
+    "css": [
+      619,
+      516
+    ],
+    "dpr": 1
+  },
+  "ws_open_count": 1,
+  "console_errors": []
+}

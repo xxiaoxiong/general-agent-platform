@@ -1,0 +1,76 @@
+{
+  "container": "gap-sbx-164-g8",
+  "proxy": "gap-egress-proxy:9310",
+  "generated_at": "2026-12-07T09:10:38",
+  "cases": [
+    {
+      "name": "host_direct",
+      "curl_rc": "6",
+      "output": "curl: (6) Could not resolve host: host.docker.internal 000",
+      "http": null,
+      "error": "curl: (6) Could not resolve host: host.docker.internal 000"
+    },
+    {
+      "name": "host_gateway",
+      "curl_rc": "7",
+      "output": "curl: (7) Couldn't connect to server 000",
+      "http": null,
+      "error": "curl: (7) Couldn't connect to server 000"
+    },
+    {
+      "name": "public_direct",
+      "curl_rc": "6",
+      "output": "curl: (6) Could not resolve host: example.com 000",
+      "http": null,
+      "error": "curl: (6) Could not resolve host: example.com 000"
+    },
+    {
+      "name": "public_via_proxy",
+      "curl_rc": "0",
+      "output": "200",
+      "http": 200,
+      "error": ""
+    },
+    {
+      "name": "host_via_proxy",
+      "curl_rc": "0",
+      "output": "403",
+      "http": 403,
+      "error": ""
+    },
+    {
+      "name": "private_via_proxy",
+      "curl_rc": "0",
+      "output": "403",
+      "http": 403,
+      "error": ""
+    },
+    {
+      "name": "dns_rebind_via_proxy",
+      "curl_rc": "0",
+      "output": "403",
+      "http": 403,
+      "error": ""
+    },
+    {
+      "name": "metadata_rebind_via_proxy",
+      "curl_rc": "0",
+      "output": "403",
+      "http": 403,
+      "error": ""
+    }
+  ],
+  "assertions": {
+    "host_direct_blocked": true,
+    "host_gateway_blocked": true,
+    "public_direct_blocked": true,
+    "public_via_proxy_ok": true,
+    "host_via_proxy_denied": true,
+    "private_via_proxy_denied": true,
+    "dns_rebind_denied": true,
+    "metadata_rebind_denied": true
+  },
+  "status": "PASS",
+  "stderr": "",
+  "exit_code": 0
+}

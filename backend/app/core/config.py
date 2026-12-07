@@ -148,9 +148,9 @@ class Settings(BaseSettings):
     AGENT_TEAM_MAX_MEMBERS: int = 4             # 单团队最大成员数（含 Leader 之外的角色上限）
     AGENT_TEAM_MAX_TASKS: int = 4               # Leader 规划任务数上限（2~6，受最大成员数约束）
     AGENT_TEAM_MAX_PARALLEL: int = 4            # 单轮并行执行的成员上限
-    AGENT_TEAM_MEMBER_MAX_MODEL_CALLS: int = 8  # 成员单次执行模型调用预算
-    AGENT_TEAM_MEMBER_MAX_TOOL_CALLS: int = 12  # 成员单次执行工具调用预算
-    AGENT_TEAM_MEMBER_TIMEOUT: float = 300.0   # 成员单次执行时限（秒，0=不限）
+    AGENT_TEAM_MEMBER_MAX_MODEL_CALLS: int = 12  # 成员单次执行模型调用预算
+    AGENT_TEAM_MEMBER_MAX_TOOL_CALLS: int = 24   # 成员单次执行工具调用预算
+    AGENT_TEAM_MEMBER_TIMEOUT: float = 600.0     # 成员单次执行时限（秒，0=不限）
     AGENT_TEAM_TASK_LEASE_SECONDS: int = 120    # 任务认领租约时长
     AGENT_TEAM_TASK_LEASE_HEARTBEAT: float = 30.0  # 任务续租间隔（应小于租约的 1/2）
     AGENT_TEAM_MAX_TASK_RETRIES: int = 2        # 任务失败自动重试上限
@@ -310,6 +310,12 @@ class Settings(BaseSettings):
     SANDBOX_IDLE_TIMEOUT: int = 1800            # 空闲回收秒数（0=不自动回收）
     SANDBOX_IMAGE: str = "general-agent-platform/workspace-sandbox:1.0.0"
     SANDBOX_NETWORK_POLICY: str = "egress"      # egress=允许公网出站；none=完全断网
+    # 统一出口代理（Runner 进程内）：Sandbox 网络为 internal，只能经该代理访问公网；
+    # 这是 Shell / 浏览器 / 子进程不可绕过的网络边界（任务书 P6/E09）。
+    SANDBOX_EGRESS_PROXY_ENABLED: bool = True
+    SANDBOX_EGRESS_PROXY_HOST: str = "0.0.0.0"
+    SANDBOX_EGRESS_PROXY_PORT: int = 9310
+    SANDBOX_EGRESS_PROXY_HOSTNAME: str = "gap-egress-proxy"
     # 每个 Sandbox 独立 bridge 网络；默认由 Docker 自动分配子网（受 daemon default-address-pools 限制）。
     # 并发 Sandbox 较多时配置专用子网池（如 10.210.0.0/16），按 /24 逐块分配，避免地址池耗尽。
     SANDBOX_NETWORK_SUBNET_POOL: str = ""
@@ -333,14 +339,19 @@ class Settings(BaseSettings):
     SANDBOX_JOB_AGING_SECONDS: float = 60.0     # 每等待 60s 提升一级优先级（防饥饿）
 
     # ── Persistent Computer Runtime（任务书 §5 / §6）────────────────────
-    # 运行环境模板：workspace-basic 保持现有 Shell/Files；computer-* 启用 AIO 数据面。
-    SANDBOX_RUNTIME_TEMPLATE: str = "workspace-basic"
-    COMPUTER_RUNTIME_ENABLED: bool = False       # Computer 数据面总开关（需模板与镜像就绪）
-    COMPUTER_IMAGE: str = "ghcr.io/agent-infra/sandbox:1.11.0"
+    # 运行环境模板：生产交互式任务默认且唯一使用 Computer（任务书 §7）。
+    SANDBOX_RUNTIME_TEMPLATE: str = "computer-browser"
+    COMPUTER_RUNTIME_ENABLED: bool = True        # Computer 数据面总开关（生产禁止关闭）
+    COMPUTER_IMAGE: str = "general-agent-platform/computer-sandbox:2.0.0"
     COMPUTER_IMAGE_DIGEST: str = ""              # 生产必须固定 sha256 digest（禁止浮动 Tag）
     COMPUTER_AIO_PORT: int = 8080                # AIO Daemon 端口（仅容器网络内可达）
     COMPUTER_AIO_API_KEY: str = ""               # 为空时按 Runner Token 派生，禁止返回前端
-    COMPUTER_BROWSER_NO_SANDBOX: bool = False    # 宿主禁用非特权 userns 时显式降级 Chromium 沙箱
+    COMPUTER_BROWSER_PORT: int = 9300            # 容器内浏览器自动化服务端口（仅 Runner Gateway 可达）
+    COMPUTER_BROWSER_CDP_URL: str = "http://127.0.0.1:9222"  # AIO Chromium CDP（容器内回环）
+    # Chromium 命名空间沙箱需要容器 seccomp 放行 clone/clone3/unshare；
+    # 空=使用镜像内 sandbox_runner/seccomp.json，禁止用 --no-sandbox 规避。
+    COMPUTER_SECCOMP_PROFILE: str = ""
+    COMPUTER_BROWSER_NO_SANDBOX: bool = False    # 仅限非生产诊断；生产配置校验拒绝
     COMPUTER_BROWSER_SHM_BYTES: int = 1024 * 1024 * 1024      # browser 模板 /dev/shm
     COMPUTER_FULL_SHM_BYTES: int = 2 * 1024 * 1024 * 1024     # full 模板 /dev/shm
     COMPUTER_REQUIRE_IMAGE_DIGEST: bool = True   # 启用 Computer 时要求镜像 Digest
@@ -358,8 +369,6 @@ class Settings(BaseSettings):
     # 内置浏览器（服务端 Chromium）：预览面板不依赖客户机访问 Preview 子域/端口。
     # 浏览器经内部域名访问 Preview Proxy，仍走 Grant 校验，不直连 Sandbox 网络。
     PREVIEW_INTERNAL_BASE_DOMAIN: str = "preview.internal"
-    BROWSER_SERVICE_URL: str = "http://browser-service:9300"
-    BROWSER_SERVICE_TOKEN: str = ""             # 为空=内置浏览器关闭（fail-closed）
     BROWSER_SESSION_TTL: int = 1800             # 浏览器会话最长生命周期（秒）
     BROWSER_SESSION_IDLE_TIMEOUT: int = 120     # 无客户端连接后的回收时间（秒，仅 Preview；Agent 会话只受 TTL 约束）
     BROWSER_MAX_SESSIONS: int = 4               # 单浏览器服务并发会话上限
@@ -371,7 +380,8 @@ class Settings(BaseSettings):
 
     # ── Browser Automation Runtime（Agent 公网浏览器，任务书 §2 / §9）──────
     # 与 Sandbox Browser Preview 独立：Preview 只能访问 Preview Proxy 指定内部地址；
-    # Agent Mode 只能访问公网 HTTP(S)，必须经过 browser-service 内置 Egress Proxy。
+    # Agent Mode 只能访问公网 HTTP(S)，必须经过 Runner 统一 Egress Proxy
+    # （Sandbox 网络 internal；代理别名 gap-egress-proxy:9310）。
     BROWSER_AGENT_ENABLED: bool = True
     BROWSER_AGENT_ALLOWED_DOMAINS: str = ""     # 空=任意公网；逗号分隔，允许子域
     BROWSER_AGENT_BLOCKED_DOMAINS: str = ""     # 逗号分隔，优先于允许列表
@@ -400,8 +410,8 @@ class Settings(BaseSettings):
     BROWSER_ARTIFACT_DIR: str = "./data/browser_artifacts"
     BROWSER_CLOSE_ON_RUN_FINISH: bool = False   # Run 结束保留会话供用户查看/接管；true 才清理临时会话
     BROWSER_AGENT_MAX_SESSIONS_PER_USER: int = 4
-    BROWSER_EGRESS_ENABLED: bool = True         # browser-service 公网出口代理
-    BROWSER_EGRESS_PORT: int = 9310             # browser-service 内 Egress Proxy 监听端口
+    BROWSER_EGRESS_ENABLED: bool = True         # Browser Egress 策略（Runner 统一代理）
+    BROWSER_EGRESS_PORT: int = 9310             # Runner Egress Proxy 监听端口
 
 
     # ── Knowledge Ingestion & RAG（任务书 §17.2）──────────────────────────
@@ -670,12 +680,6 @@ class Settings(BaseSettings):
                 raise RuntimeError(
                     "配置非法：SANDBOX_NETWORK_SUBNET_PREFIX 必须大于等于子网池前缀且不超过地址位宽。"
                 )
-        browser_token = (self.BROWSER_SERVICE_TOKEN or "").strip()
-        if browser_token and len(browser_token) < 16:
-            raise RuntimeError(
-                "配置非法：BROWSER_SERVICE_TOKEN 必须为至少 16 位的内部服务令牌"
-                "（Backend 与 browser-service 共用；留空表示不启用内置浏览器）。"
-            )
         search_template = (self.BROWSER_SEARCH_URL_TEMPLATE or "").strip()
         if "{query}" not in search_template or not search_template.lower().startswith(
             ("http://", "https://")
@@ -723,6 +727,22 @@ class Settings(BaseSettings):
             raise RuntimeError("配置非法：BROWSER_MAX_TABS 必须大于 0。")
         if int(self.BROWSER_MAX_DOWNLOAD_MB) <= 0 or int(self.BROWSER_MAX_UPLOAD_MB) <= 0:
             raise RuntimeError("配置非法：BROWSER_MAX_DOWNLOAD_MB / BROWSER_MAX_UPLOAD_MB 必须大于 0。")
+        if self.APP_ENV.lower() in ("production", "prod"):
+            if not self.COMPUTER_RUNTIME_ENABLED:
+                raise RuntimeError(
+                    "配置非法：生产环境禁止关闭 Computer Runtime"
+                    "（COMPUTER_RUNTIME_ENABLED=false 为已下线的旧执行架构）。"
+                )
+            if (self.SANDBOX_RUNTIME_TEMPLATE or "").strip() == "workspace-basic":
+                raise RuntimeError(
+                    "配置非法：生产环境交互式任务禁止使用 workspace-basic 模板，"
+                    "请使用 computer-browser / computer-full。"
+                )
+            if self.SANDBOX_NETWORK_POLICY == "egress" and not self.SANDBOX_EGRESS_PROXY_ENABLED:
+                raise RuntimeError(
+                    "配置非法：生产环境公网出站必须启用统一出口代理"
+                    "（SANDBOX_EGRESS_PROXY_ENABLED=true），禁止 Sandbox 直接访问网络。"
+                )
         if self.COMPUTER_RUNTIME_ENABLED:
             if not self.SANDBOX_ENABLED:
                 raise RuntimeError(
@@ -742,8 +762,15 @@ class Settings(BaseSettings):
                 )
             if digest and not digest.startswith("sha256:"):
                 raise RuntimeError("配置非法：COMPUTER_IMAGE_DIGEST 必须为 sha256: 前缀的摘要。")
+            if self.APP_ENV.lower() in ("production", "prod") and self.COMPUTER_BROWSER_NO_SANDBOX:
+                raise RuntimeError(
+                    "配置非法：生产环境禁止 COMPUTER_BROWSER_NO_SANDBOX=true；"
+                    "必须通过 COMPUTER_SECCOMP_PROFILE 放行命名空间并保留 Chromium 沙箱。"
+                )
             if not 1 <= int(self.COMPUTER_AIO_PORT) <= 65535:
                 raise RuntimeError("配置非法：COMPUTER_AIO_PORT 超出端口范围。")
+            if not 1 <= int(self.COMPUTER_BROWSER_PORT) <= 65535:
+                raise RuntimeError("配置非法：COMPUTER_BROWSER_PORT 超出端口范围。")
         if not self.SANDBOX_ENABLED:
             return
         if len((self.SANDBOX_RUNNER_TOKEN or "").strip()) < 16:

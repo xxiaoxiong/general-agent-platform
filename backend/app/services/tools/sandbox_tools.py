@@ -553,10 +553,31 @@ async def handle_execute_command(ctx: Any, params: dict) -> ToolResult:
     timeout = max(1, min(int(params.get("timeout_seconds") or settings.SANDBOX_COMMAND_TIMEOUT),
                          int(settings.SANDBOX_COMMAND_TIMEOUT or 600)))
     wait_seconds = float(params.get("wait_seconds") or settings.SANDBOX_SYNC_COMMAND_WAIT)
-    data = await agent_client.exec_command(
-        ref.sandbox_id, command, working_directory=cwd,
-        timeout_seconds=timeout, wait_seconds=min(60.0, wait_seconds),
-    )
+    # 统一入口：命令经 Computer Facade（绑定 + 能力校验）进入同一 Sandbox，
+    # 底层仍复用 workspace-agent 的 operation 语义。测试 / 旧部署未启用
+    # Computer 时仍使用同一 Sandbox 内的 provider（不是第二个执行环境）。
+    if settings.COMPUTER_RUNTIME_ENABLED:
+        from app.services.computer_runtime.facade import get_computer_facade
+
+        async with AsyncSessionLocal() as db:
+            result = await get_computer_facade().run_command(
+                db, ref.workspace_id, command, working_directory=cwd,
+                timeout_seconds=timeout, wait_seconds=min(60.0, wait_seconds),
+            )
+        data = {
+            "operation_id": result.operation_id,
+            "status": result.status,
+            "exit_code": result.exit_code,
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "truncated": result.truncated,
+            "duration_ms": result.duration_ms,
+        }
+    else:
+        data = await agent_client.exec_command(
+            ref.sandbox_id, command, working_directory=cwd,
+            timeout_seconds=timeout, wait_seconds=min(60.0, wait_seconds),
+        )
     await _persist_operation(ref, ctx, data, command, cwd, timeout)
     text = _format_command(data, command)
     return ToolResult.succeeded(
@@ -569,7 +590,15 @@ async def handle_execute_command(ctx: Any, params: dict) -> ToolResult:
 async def handle_get_command_status(ctx: Any, params: dict) -> ToolResult:
     operation_id = str(params.get("operation_id") or "")
     ref = await _operation_ctx(operation_id, ctx)
-    data = await agent_client.operation_status(ref.sandbox_id, operation_id)
+    if settings.COMPUTER_RUNTIME_ENABLED:
+        from app.services.computer_runtime.facade import get_computer_facade
+
+        async with AsyncSessionLocal() as db:
+            data = await get_computer_facade().operation_status(
+                db, ref.workspace_id, operation_id,
+            )
+    else:
+        data = await agent_client.operation_status(ref.sandbox_id, operation_id)
     await _persist_operation(ref, ctx, data, "", "/workspace", 0)
     return ToolResult.succeeded(
         f"operation_id: {operation_id}\n状态: {data.get('status')}\n"
@@ -583,7 +612,15 @@ async def handle_get_command_output(ctx: Any, params: dict) -> ToolResult:
     operation_id = str(params.get("operation_id") or "")
     tail = max(1, min(2000, int(params.get("tail_lines") or 200)))
     ref = await _operation_ctx(operation_id, ctx)
-    data = await agent_client.operation_status(ref.sandbox_id, operation_id)
+    if settings.COMPUTER_RUNTIME_ENABLED:
+        from app.services.computer_runtime.facade import get_computer_facade
+
+        async with AsyncSessionLocal() as db:
+            data = await get_computer_facade().operation_status(
+                db, ref.workspace_id, operation_id,
+            )
+    else:
+        data = await agent_client.operation_status(ref.sandbox_id, operation_id)
     await _persist_operation(ref, ctx, data, "", "/workspace", 0)
     stdout = "\n".join(str(data.get("stdout") or "").splitlines()[-tail:])
     stderr = "\n".join(str(data.get("stderr") or "").splitlines()[-tail:])
@@ -597,7 +634,15 @@ async def handle_get_command_output(ctx: Any, params: dict) -> ToolResult:
 async def handle_cancel_command(ctx: Any, params: dict) -> ToolResult:
     operation_id = str(params.get("operation_id") or "")
     ref = await _operation_ctx(operation_id, ctx)
-    data = await agent_client.cancel_operation(ref.sandbox_id, operation_id)
+    if settings.COMPUTER_RUNTIME_ENABLED:
+        from app.services.computer_runtime.facade import get_computer_facade
+
+        async with AsyncSessionLocal() as db:
+            data = await get_computer_facade().cancel_operation(
+                db, ref.workspace_id, operation_id,
+            )
+    else:
+        data = await agent_client.cancel_operation(ref.sandbox_id, operation_id)
     await _persist_operation(ref, ctx, data, "", "/workspace", 0)
     return ToolResult.succeeded(
         f"命令已取消（状态 {data.get('status')}，退出码 {data.get('exit_code')}）",

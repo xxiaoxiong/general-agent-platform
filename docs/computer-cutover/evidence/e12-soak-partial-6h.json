@@ -1,0 +1,80 @@
+{
+  "status": "STOPPED_BY_USER",
+  "not_a_pass": true,
+  "requirement": "8h 长任务/空闲唤醒混合长稳",
+  "started_at": "2026-12-07T01:40:02",
+  "stopped_at": "2026-12-07T07:59:31",
+  "elapsed_hours": 6.32,
+  "samples": 354,
+  "fps": {
+    "min": 32.2,
+    "mean": 32.85,
+    "last": 32.9
+  },
+  "frame_age_p95_ms": {
+    "max": 26.7,
+    "mean": 21.93
+  },
+  "heap_bytes_max": 47400000,
+  "idle_wakes": [
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 116.0
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 128.0
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 104.0
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 123.9
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 115.2
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 109.7
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 145.9
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 219.0
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 128.0
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 221.8
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 117.9
+    },
+    {
+      "idle_seconds": 180.0,
+      "wake_ms": 124.9
+    }
+  ],
+  "heartbeat_lines_final": 760,
+  "low_fps_samples": 0,
+  "sample_errors": 0,
+  "failures": [],
+  "sandbox": {
+    "id": 164,
+    "generation": 8,
+    "observed_state": "ready"
+  },
+  "container": "gap-sbx-164-g8",
+  "note": "用户要求在约 6h19m 时结束采样以进入发布收尾；未达到 8h 门槛，不得计为 8h PASS。2h 长稳 PASS 仍以 e12-stability-2h.json 为准。"
+}

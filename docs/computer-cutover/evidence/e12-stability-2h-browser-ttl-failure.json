@@ -1,0 +1,27 @@
+{
+  "sandbox_id": 136,
+  "generation": 6,
+  "window": "2026-12-06T22:36:10+08:00..2026-12-06T23:08:10+08:00",
+  "browser_session_id": "br76f15df48ce741a7ae6055322df644",
+  "session_created_at": "2026-12-06T22:35:59+08:00",
+  "last_good_sample": {
+    "at": "2026-12-06T23:05:10+08:00",
+    "fps": 32.9,
+    "frame_age_p95_ms": 23.0,
+    "sandbox_state": "ready"
+  },
+  "first_zero_sample": {
+    "at": "2026-12-06T23:06:10+08:00",
+    "fps": 0.0,
+    "sandbox_state": "ready",
+    "services": "healthy"
+  },
+  "browser_service_health": {
+    "sessions": 0,
+    "frames_sent": 58231,
+    "crashes": 0
+  },
+  "db_session_status": "interrupted",
+  "root_cause": "Browser Service session_ttl 默认 1800s；Backend DB TTL=86400s 未传入容器，30 分钟时被 _reap_loop 回收",
+  "status": "FAIL"
+}

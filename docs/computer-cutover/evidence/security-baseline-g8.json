@@ -1,0 +1,61 @@
+{
+  "collected_at": "2026-12-07T02:55:00",
+  "sandbox": {
+    "id": 164,
+    "generation": 8,
+    "container": "gap-sbx-164-g8",
+    "image": "127.0.0.1:5000/gap/computer-sandbox@sha256:cd8d37bdd8afc56e471e5c6397469f8bbedced2d53bae91dd88342154611fbee",
+    "user": "1000"
+  },
+  "host_config": {
+    "privileged": false,
+    "cap_add": ["SYS_CHROOT"],
+    "cap_drop": ["ALL"],
+    "no_new_privileges": true,
+    "seccomp": {
+      "type": "custom",
+      "default_action": "SCMP_ACT_ERRNO",
+      "first_allow": ["clone", "clone3", "unshare", "setns"],
+      "confined": true
+    },
+    "readonly_rootfs": false,
+    "network_mode": "gap-net-164-g8",
+    "network_internal": true,
+    "network_driver": "bridge",
+    "pids_limit": 2048,
+    "memory_bytes": 4294967296,
+    "nano_cpus": 2000000000,
+    "port_bindings": {},
+    "network_members": ["gap-sbx-164-g8", "ai_plat_sandbox_runner"],
+    "egress_alias": "gap-egress-proxy",
+    "egress_ip": "172.19.0.2"
+  },
+  "cgroup": {
+    "pids_max": "2048",
+    "memory_max": "4294967296"
+  },
+  "chromium": {
+    "version": "Chrome/146.0.7680.31",
+    "cdp_version_url": "http://127.0.0.1:9222/json/version",
+    "cdp_http_status": 200,
+    "no_sandbox_flag_present": false,
+    "chrome_args_sample": "/opt/browser/chrome --user-data-dir=/home/gem/.config/browser ... --remote-debugging-port=9222"
+  },
+  "browser_service": {
+    "health_url": "http://127.0.0.1:9300/health",
+    "http_status": 200
+  },
+  "assertions": {
+    "non_root": true,
+    "no_privileged": true,
+    "cap_drop_all": true,
+    "only_sys_chroot_added": true,
+    "no_new_privileges": true,
+    "custom_seccomp_confined": true,
+    "chromium_sandbox_enabled": true,
+    "no_host_port_mapping": true,
+    "internal_network_with_egress_proxy": true,
+    "resource_limits_applied": true
+  },
+  "status": "PASS"
+}

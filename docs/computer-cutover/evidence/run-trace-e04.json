@@ -1,0 +1,43 @@
+{
+  "source": "MySQL agent_runs / agent_tool_executions / agent_run_events / computer_run_bindings / browser_sessions / browser_downloads",
+  "read_only": true,
+  "run_ids": [],
+  "prefix_resolution": [],
+  "runs": [],
+  "sessions": [
+    {
+      "session_id": "brff3f3f6db1764ffc82f77dc5188b87",
+      "found": true,
+      "browser_session": {
+        "id": "brff3f3f6db1764ffc82f77dc5188b87",
+        "run_id": "e2e-cutover-1796538583",
+        "status": "closed",
+        "mode": "local",
+        "project_id": 72,
+        "workspace_id": 70,
+        "sandbox_id": 64,
+        "sandbox_generation": 1,
+        "browser_runtime_id": null,
+        "current_url": "http://127.0.0.1:18081/",
+        "current_title": "E2E Fixture",
+        "control_owner": "none",
+        "control_lease_version": 2,
+        "created_at": "2026-12-06T06:29:44"
+      },
+      "browser_downloads": [
+        {
+          "session_id": "brff3f3f6db1764ffc82f77dc5188b87",
+          "filename": "data.csv",
+          "size": 12,
+          "sha256": "b9485148546419a0f6a85e8d708c923557c15d7f3c7d078ef1fa7f7c0f57d5a5",
+          "storage_path": "browser-downloads/brff3f3f6db1764ffc82f77dc5188b87/d1-data.csv",
+          "created_at": "2026-12-06T06:29:47"
+        }
+      ],
+      "counts": {
+        "browser_downloads": 1
+      }
+    }
+  ],
+  "status": "PASS"
+}

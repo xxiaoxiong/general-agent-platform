@@ -1,0 +1,731 @@
+{
+  "generated_at": "2026-12-07T02:31:54",
+  "environment": "Linux backend 镜像 (general-agent-platform-backend:2.4.0) + 当前工作树挂载; 每文件独立 SQLite; 单文件 240s 超时",
+  "total": 120,
+  "passed": 119,
+  "failed": 0,
+  "skipped": 1,
+  "skip_reason": "test_browser_integration.py 需要 playwright 模块（后端镜像不含），由真实浏览器 E2E 探针覆盖",
+  "files": [
+    {
+      "file": "tests/test_acceptance_contract.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 11
+    },
+    {
+      "file": "tests/test_agent_loop_guard.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_agent_runtime.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 9
+    },
+    {
+      "file": "tests/test_agent_runtime_durable.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 23
+    },
+    {
+      "file": "tests/test_agent_runtime_e2e.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 3
+    },
+    {
+      "file": "tests/test_agent_runtime_persistence.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_agent_runtime_security.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 9
+    },
+    {
+      "file": "tests/test_agent_versions.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_api_idempotency_session.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 13
+    },
+    {
+      "file": "tests/test_api_smoke.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 14
+    },
+    {
+      "file": "tests/test_api_v2_artifacts_admin.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_api_v2_assistants.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 11
+    },
+    {
+      "file": "tests/test_api_v2_conversation_delete.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_api_v2_evolution.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_api_v2_runs.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 25
+    },
+    {
+      "file": "tests/test_api_v2_workspace.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_asr.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_audit_capture.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_browser_api.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_browser_control_lease.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_browser_egress_proxy.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_browser_integration.py",
+      "status": "SKIP",
+      "returncode": 5,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_browser_orchestrator.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_browser_policy.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_browser_recovery.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_browser_security.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_browser_session.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_browser_tools.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_capability_registry.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_checkpointer_persistence.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_claim_evidence.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_completion_continuation.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_computer_runtime.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_context_budget.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_context_compressor.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_context_limit.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_context_resume.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_conversation_memory.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 30
+    },
+    {
+      "file": "tests/test_conversation_memory_api.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_decision_architecture.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_deepagents_capabilities.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_defect_autogen.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_deploy_security.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_document_api.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 13
+    },
+    {
+      "file": "tests/test_document_attachment_api.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_document_engine.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_document_office_edits.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_document_preview.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_document_review.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_document_runtime.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 15
+    },
+    {
+      "file": "tests/test_document_storage.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 12
+    },
+    {
+      "file": "tests/test_evaluation_api_v2.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_evaluation_module.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 15
+    },
+    {
+      "file": "tests/test_evaluation_runtime.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_evaluation_v2.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 9
+    },
+    {
+      "file": "tests/test_evolution_advisor_apply.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_evolution_dev_briefing.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_evolution_evaluator_claim.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_evolution_judge.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_evolution_langfuse_api.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_evolution_metrics.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_execution_budget.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_goal_mode_steering.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 12
+    },
+    {
+      "file": "tests/test_goal_research_eval.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_goal_runtime.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 11
+    },
+    {
+      "file": "tests/test_harness_compare.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_knowledge_rag.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 19
+    },
+    {
+      "file": "tests/test_long_horizon_context.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_long_horizon_eval.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_long_term_memory_api.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_mcp_module.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_memory_extraction_worker.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_memory_migration.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 26
+    },
+    {
+      "file": "tests/test_memory_router.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_memory_store.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_metrics.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_migration_mysql.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_model_capability_probe.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_model_router.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_observability_langfuse.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_otel_tracing.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_perf_concurrency.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 12
+    },
+    {
+      "file": "tests/test_project_memory.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 28
+    },
+    {
+      "file": "tests/test_project_verifier.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_prompt_delete.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_recovery_decision.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_run_lease_fencing.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 15
+    },
+    {
+      "file": "tests/test_sandbox_api.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 22
+    },
+    {
+      "file": "tests/test_sandbox_docker_integration.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_sandbox_docker_vite.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_sandbox_runtime.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 11
+    },
+    {
+      "file": "tests/test_sandbox_security.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_skill_management.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_skills_subagents.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_startup_seed.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_structured_audit_api.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 9
+    },
+    {
+      "file": "tests/test_task_verification.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 9
+    },
+    {
+      "file": "tests/test_team_graph.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_team_memory_handoff.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_team_project_coverage.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_team_project_files.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 9
+    },
+    {
+      "file": "tests/test_team_project_graph.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_team_project_intent.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_team_project_plan_recovery.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_team_project_runtime.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_team_runtime.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10
+    },
+    {
+      "file": "tests/test_tool_ledger_guard.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_tool_result_semantics.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 8
+    },
+    {
+      "file": "tests/test_tool_retry.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 16
+    },
+    {
+      "file": "tests/test_user_delete.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5
+    },
+    {
+      "file": "tests/test_verification_protocol.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_web_tools_searxng.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_work_artifact_merge.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 3
+    },
+    {
+      "file": "tests/test_work_orchestrator_graph.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_work_orchestrator_integration.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_work_plan_schema.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_work_planner.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 4
+    },
+    {
+      "file": "tests/test_work_step_browser_gate.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    },
+    {
+      "file": "tests/test_working_context.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6
+    },
+    {
+      "file": "tests/test_working_context_incremental.py",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 7
+    }
+  ]
+}

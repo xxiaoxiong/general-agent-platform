@@ -1,6 +1,7 @@
 """Persistent Computer Runtime：模板 / 能力 / 控制租约 / 票据 / Generation 失效。"""
 from __future__ import annotations
 
+import base64
 import uuid
 from datetime import datetime, timedelta
 
@@ -61,11 +62,17 @@ async def test_runtime_templates_seed_and_select():
     async with AsyncSessionLocal() as db:
         await template_service.ensure_default_templates(db)
         await db.commit()
-        basic = await template_service.select_template(db, "workspace-basic")
+        assert await template_service.select_template(db, "workspace-basic") is None
+        basic = (await db.execute(
+            select(SandboxRuntimeTemplate).where(
+                SandboxRuntimeTemplate.name == "workspace-basic")
+        )).scalars().first()
+        assert basic is not None and basic.enabled is False
         browser = await template_service.select_template(db, "computer-browser")
         full = await template_service.select_template(db, "computer-full")
-        assert basic is not None and basic.browser_enabled is False
         assert browser is not None and browser.browser_enabled is True
+        assert browser.version >= 2 and browser.desktop_enabled is True
+        assert browser.capabilities_json["declared"]["computer_use"] is True
         assert full is not None and full.desktop_enabled is True
         payload = template_service.template_payload(full)
         assert payload["shm_size_bytes"] >= 1024 * 1024 * 1024
@@ -277,6 +284,10 @@ def test_runner_container_spec_uses_template_security(monkeypatch):
     from app.sandbox_runner.executor import RunnerExecutor
 
     executor = RunnerExecutor(engine=None)  # _container_spec 不需要 Docker
+    monkeypatch.setattr(settings, "COMPUTER_BROWSER_NO_SANDBOX", False)
+    monkeypatch.setattr(settings, "SANDBOX_EGRESS_PROXY_ENABLED", True)
+    monkeypatch.setattr(settings, "SANDBOX_EGRESS_PROXY_HOSTNAME", "gap-egress-proxy")
+    monkeypatch.setattr(settings, "SANDBOX_EGRESS_PROXY_PORT", 9310)
     payload = {
         "sandbox_id": 11, "workspace_id": 22, "generation": 1,
         "volume_id": "gap-ws-test", "image": "computer:test",
@@ -299,12 +310,19 @@ def test_runner_container_spec_uses_template_security(monkeypatch):
     assert host["ShmSize"] == 2 * 1024 * 1024 * 1024
     assert host["ReadonlyRootfs"] is False
     assert host["CapDrop"] == ["ALL"]
+    assert host["CapAdd"] == ["SYS_CHROOT"]
+    assert "SYS_ADMIN" not in host["CapAdd"] and "DOCKER" not in host["CapAdd"]
     assert host["Privileged"] is False
     assert "seccomp=unconfined" not in " ".join(host["SecurityOpt"])
+    assert any(opt.startswith("seccomp={") for opt in host["SecurityOpt"])
+    assert "clone3" in " ".join(host["SecurityOpt"])
     assert "gap-bp-test:/home/gem/.config" in host["Binds"]
     assert host["Tmpfs"]["/run"].endswith("mode=1777")
     assert any(env.startswith("SANDBOX_API_KEY=") for env in spec["Env"])
     assert not any(env.startswith("BROWSER_NO_SANDBOX=") for env in spec["Env"])
+    assert "COMPUTER_EGRESS_PROXY_URL=http://gap-egress-proxy:9310" in spec["Env"]
+    assert "HTTP_PROXY=http://gap-egress-proxy:9310" in spec["Env"]
+    assert "NO_PROXY=127.0.0.1,localhost,::1,0.0.0.0" in spec["Env"]
     assert spec["Labels"]["platform.template"] == "computer-full"
 
     monkeypatch.setattr(settings, "COMPUTER_BROWSER_NO_SANDBOX", True, raising=False)
@@ -319,6 +337,7 @@ def test_runner_container_spec_uses_template_security(monkeypatch):
     legacy_spec = executor._container_spec(
         legacy, network="gap-net-1-g1", token="t")
     assert legacy_spec["HostConfig"]["ReadonlyRootfs"] is True
+    assert legacy_spec["HostConfig"]["CapAdd"] == []
     assert legacy_spec["HostConfig"]["ShmSize"] == 64 * 1024 * 1024
     assert legacy_spec["HostConfig"]["Tmpfs"]["/run"].endswith("mode=755")
     assert len(legacy_spec["HostConfig"]["Binds"]) == 1
@@ -426,6 +445,50 @@ async def test_wake_restarts_stopped_computer_and_invalidates_runtime_sessions(m
         assert session.control_owner == "none"
 
 
+@pytest.mark.asyncio
+async def test_container_recreation_invalidates_runtime_sessions():
+    """同 Generation 容器被重建：旧 BrowserSession / 票据必须失效。"""
+    from types import SimpleNamespace
+
+    from app.services.sandbox import runtime as sandbox_runtime
+
+    await engine.dispose()
+    await init_db()
+    async with AsyncSessionLocal() as db:
+        user, _project, workspace = await _workspace(db)
+        sandbox = _sandbox(
+            workspace, container_id="old-container", container_name="gap-sbx-old",
+        )
+        db.add(sandbox)
+        await db.commit()
+        await db.refresh(sandbox)
+        session = BrowserSession(
+            id=f"bws-{uuid.uuid4().hex[:12]}",
+            user_id=user.id, workspace_id=workspace.id,
+            sandbox_id=sandbox.id, sandbox_generation=1,
+            status="ready", connection_status="connected",
+            control_owner="agent",
+            expires_at=datetime.utcnow() + timedelta(hours=1),
+        )
+        db.add(session)
+        await db.commit()
+
+        result = await sandbox_runtime.report_sandbox_states(
+            db, SimpleNamespace(id=1),
+            [{
+                "sandbox_id": sandbox.id, "workspace_id": workspace.id,
+                "container_id": "new-container", "container_name": "gap-sbx-new",
+                "observed_state": "ready",
+            }],
+        )
+        await db.commit()
+        await db.refresh(session)
+        assert result["updated"] == 1
+        assert session.status == "interrupted"
+        assert session.connection_status == "runtime_lost"
+        assert session.control_owner == "none"
+
+
 def test_desktop_action_command_whitelist():
     from app.services.computer_runtime.desktop_adapter import build_action_command
     from app.services.computer_runtime.exceptions import ComputerRuntimeError
@@ -452,6 +515,31 @@ def test_desktop_action_command_whitelist():
     ):
         with pytest.raises(ComputerRuntimeError):
             build_action_command(action, **kwargs)
+
+
+@pytest.mark.asyncio
+async def test_desktop_screenshot_reads_full_base64(monkeypatch):
+    """AIO exec 截断 stdout 时，必须改读完整文件，不能解码截断的 base64。"""
+    from app.services.computer_runtime import desktop_adapter
+
+    png = b"\x89PNG\r\n\x1a\n" + b"x" * 120000
+    encoded = base64.b64encode(png).decode()
+    calls: list[str] = []
+
+    async def fake_exec(sandbox_id, command, *, cwd="/workspace", timeout=120.0):
+        calls.append(command)
+        return {"stdout": encoded[:50000], "exit_code": 0}
+
+    async def fake_read(sandbox_id, path):
+        return {"content": encoded}
+
+    monkeypatch.setattr(desktop_adapter.aio_client, "exec_command", fake_exec)
+    monkeypatch.setattr(desktop_adapter.aio_client, "read_file", fake_read)
+    shot = await desktop_adapter.screenshot(7)
+    assert shot["bytes"] == len(png)
+    assert shot["image_base64"] == encoded
+    assert any("import -window root" in item for item in calls)
+    assert any(item.startswith("rm -f") for item in calls)
 
 
 @pytest.mark.asyncio

@@ -6,10 +6,10 @@
 - 连续滚动时的实际显示帧率、帧间隔、可见帧龄（CDP 采集时间戳 → 客户端到达时间）；
 - 发送/丢弃帧数、帧字节数。
 
-本脚本必须运行在 browser-service 镜像内（已包含 Playwright/Chromium）：
+本脚本必须运行在项目 Workspace Computer 容器内（含 Playwright/Chromium）：
 
-    docker cp backend/scripts/browser_perf_probe.py ai_plat_browser_service:/tmp/
-    docker exec -w /opt/browser ai_plat_browser_service \
+    docker cp backend/scripts/browser_perf_probe.py gap-sbx-<id>-g<gen>:/tmp/
+    docker exec -w /workspace gap-sbx-<id>-g<gen> \
         python /tmp/browser_perf_probe.py --out /tmp/browser-perf.json
 
 测量使用独立 ``BrowserManager`` 实例与本地受控测试页，不打开外网；除
@@ -262,7 +262,12 @@ async def main() -> int:
     os.environ.setdefault("BROWSER_DOWNLOAD_DIR", "/tmp/browser-perf-downloads")
     os.environ.setdefault("BROWSER_UPLOAD_DIR", "/tmp/browser-perf-uploads")
 
-    from app.browser_service.manager import BrowserManager  # noqa: E402
+    try:
+        from app.browser_service.manager import BrowserManager  # noqa: E402
+    except ImportError:
+        # Computer 镜像内的 browser_service 以独立包安装在 /opt/gap/browser_service。
+        sys.path.insert(0, "/opt/gap/browser_service")
+        from browser_service.manager import BrowserManager  # noqa: E402
 
     server, base_url = start_site()
     mgr = BrowserManager()

@@ -1,13 +1,13 @@
-"""Backend → Browser Service 内部调用客户端。
+"""Backend → 浏览器数据面客户端。
 
-安全边界：
-- 只使用 ``BROWSER_SERVICE_TOKEN`` 内部服务令牌；
-- Browser Service 地址与令牌不暴露给模型与前端；
-- 所有返回都按真实状态解析，网络错误不伪装成功。
+- 按 BrowserSession 的 sandbox_id 经 Runner Gateway 访问容器内 browser_service；
+- 不存在全局 browser-service 回落；Computer 未启用时直接不可用；
+- 地址与令牌不暴露给模型与前端；所有返回都按真实状态解析，网络错误不伪装成功。
 """
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Optional
 
 import httpx
@@ -34,18 +34,53 @@ class BrowserServiceUnavailable(BrowserServiceError):
 
 
 def browser_available() -> bool:
-    """Browser Service 是否已配置（令牌 + 地址）。"""
-    return bool((settings.BROWSER_SERVICE_TOKEN or "").strip()) and bool(
-        (settings.BROWSER_SERVICE_URL or "").strip()
-    )
+    """浏览器数据面是否可用。
+
+    唯一路径：目标 Sandbox 内 browser_service，经 Runner Gateway 访问。
+    不存在全局 browser-service 回落；Computer 未启用时直接不可用。
+    """
+    return bool(settings.COMPUTER_RUNTIME_ENABLED) and bool(
+        (settings.SANDBOX_RUNNER_CONTROL_URL or "").strip()
+    ) and bool((settings.SANDBOX_RUNNER_TOKEN or "").strip())
 
 
-def _base() -> str:
-    return (settings.BROWSER_SERVICE_URL or "").strip().rstrip("/")
+async def _sandbox_id_for_session(session_id: str) -> int:
+    """浏览器会话所属 Sandbox；Computer 模式下缺失即拒绝，禁止隐式回落。"""
+    from app.core.database import AsyncSessionLocal
+    from app.models.browser import BrowserSession
+
+    async with AsyncSessionLocal() as db:
+        row = await db.get(BrowserSession, session_id)
+    if row is None or not row.sandbox_id:
+        return 0
+    return int(row.sandbox_id)
 
 
-def _headers() -> dict:
-    return {"Authorization": f"Bearer {(settings.BROWSER_SERVICE_TOKEN or '').strip()}"}
+async def _endpoint(
+    path: str, *, session_id: str = "", sandbox_id: int = 0,
+) -> tuple[str, dict]:
+    if not settings.COMPUTER_RUNTIME_ENABLED:
+        raise BrowserServiceUnavailable(
+            "Computer Runtime 未启用：浏览器只能在项目 Computer 内运行，"
+            "不再回落到全局 browser-service"
+        )
+    if not browser_available():
+        raise BrowserServiceUnavailable("Computer Runtime 未配置 Runner Gateway")
+    runner = (settings.SANDBOX_RUNNER_CONTROL_URL or "").strip().rstrip("/")
+    token = (settings.SANDBOX_RUNNER_TOKEN or "").strip()
+    if not runner or not token:
+        raise BrowserServiceUnavailable("Computer Runtime 未配置 Runner Gateway")
+    target = int(sandbox_id or 0)
+    if not target and session_id:
+        target = await _sandbox_id_for_session(session_id)
+    if not target:
+        raise BrowserServiceUnavailable(
+            "浏览器会话未绑定 Computer（Sandbox 未就绪或项目会话缺失），"
+            "请确认项目工作空间已启动后重试"
+        )
+    return f"{runner}/gateway/sandboxes/{target}/browser{path}", {
+        "X-Runner-Token": token,
+    }
 
 
 def _error(response: httpx.Response) -> BrowserServiceError:
@@ -61,7 +96,9 @@ def _error(response: httpx.Response) -> BrowserServiceError:
                 message = value
                 break
     code = ""
-    if response.status_code == 404:
+    if isinstance(data, dict) and str(data.get("code") or "").strip():
+        code = str(data["code"]).strip()
+    elif response.status_code == 404:
         code = "browser_session_not_found"
     elif response.status_code == 409:
         code = "browser_control_conflict"
@@ -70,23 +107,28 @@ def _error(response: httpx.Response) -> BrowserServiceError:
     return BrowserServiceError(message, status_code=response.status_code, code=code)
 
 
+_SESSION_PATH_RE = re.compile(r"^/sessions/([^/?#]+)")
+
+
+def _session_from_path(path: str) -> str:
+    match = _SESSION_PATH_RE.match(path or "")
+    return match.group(1) if match else ""
+
+
 async def _request_json(
     method: str, path: str, *, json: Optional[dict] = None,
-    timeout: float = 30.0,
+    timeout: float = 30.0, session_id: str = "",
 ) -> dict:
-    if not browser_available():
-        raise BrowserServiceUnavailable(
-            "内置浏览器未启用（BROWSER_SERVICE_TOKEN / BROWSER_SERVICE_URL 未配置）"
-        )
+    url, headers = await _endpoint(
+        path, session_id=session_id or _session_from_path(path),
+    )
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=timeout,
                                                            write=timeout, pool=10.0)) as client:
-            response = await client.request(
-                method, f"{_base()}{path}", json=json, headers=_headers(),
-            )
+            response = await client.request(method, url, json=json, headers=headers)
     except httpx.HTTPError as exc:
         raise BrowserServiceUnavailable(
-            "内置浏览器服务暂不可达，请确认 browser-service 已启动"
+            "浏览器数据面暂不可达，请确认项目 Computer 与 Runner 正常"
         ) from exc
     if response.status_code >= 400:
         raise _error(response)
@@ -108,20 +150,18 @@ async def dialog_response(session_id: str, *, action: str = "accept",
 
 async def _request_bytes(
     method: str, path: str, *, json: Optional[dict] = None, timeout: float = 60.0,
+    session_id: str = "",
 ) -> tuple[bytes, httpx.Headers]:
-    if not browser_available():
-        raise BrowserServiceUnavailable(
-            "内置浏览器未启用（BROWSER_SERVICE_TOKEN / BROWSER_SERVICE_URL 未配置）"
-        )
+    url, headers = await _endpoint(
+        path, session_id=session_id or _session_from_path(path),
+    )
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=timeout,
                                                            write=timeout, pool=10.0)) as client:
-            response = await client.request(
-                method, f"{_base()}{path}", json=json, headers=_headers(),
-            )
+            response = await client.request(method, url, json=json, headers=headers)
     except httpx.HTTPError as exc:
         raise BrowserServiceUnavailable(
-            "内置浏览器服务暂不可达，请确认 browser-service 已启动"
+            "浏览器数据面暂不可达，请确认项目 Computer 与 Runner 正常"
         ) from exc
     if response.status_code >= 400:
         raise _error(response)
@@ -131,6 +171,7 @@ async def _request_bytes(
 async def create_session(
     session_id: str, *, mode: str, url: str, width: int, height: int,
     allowed_origins: Optional[list[str]] = None, persistent: bool = False,
+    ttl_seconds: int = 0,
 ) -> dict:
     return await _request_json(
         "POST", "/sessions",
@@ -141,8 +182,10 @@ async def create_session(
             "viewport": {"width": int(width), "height": int(height)},
             "allowed_origins": allowed_origins or [],
             "persistent": bool(persistent),
+            "ttl_seconds": int(ttl_seconds or 0),
         },
         timeout=max(60.0, float(settings.BROWSER_NAVIGATION_TIMEOUT_SECONDS) + 30.0),
+        session_id=session_id,
     )
 
 

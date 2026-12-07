@@ -41,6 +41,11 @@ logger = logging.getLogger("ai_plat.browser.session")
 _ACTIVE_STATUSES = ("created", "starting", "ready", "agent_running", "user_takeover",
                     "waiting_approval", "interrupted")
 _TERMINAL_STATUSES = ("closed", "expired", "failed")
+# Runner Gateway 的基础设施 404：Computer 暂不可用，不等于浏览器会话被关闭
+_COMPUTER_TRANSIENT_CODES = frozenset({
+    "sandbox_not_ready", "sandbox_container_missing", "sandbox_not_found",
+    "runner_not_ready", "computer_runtime_disabled",
+})
 _MAX_BATCH_ACTIONS = 5
 _BATCH_BLOCKED_ACTIONS = frozenset({
     "upload", "confirm", "open", "navigate", "close_tab",
@@ -152,6 +157,7 @@ async def create_session(
     sandbox_generation: Optional[int] = None,
     browser_runtime_id: str = "",
     browser_profile_id: str = "",
+    allowed_origins: Optional[list[str]] = None,
 ) -> BrowserSession:
     """创建平台 Browser Session（agent / preview 两种模式）。
 
@@ -161,18 +167,32 @@ async def create_session(
     项目会话会绑定当前 Sandbox Generation（任务书 §7.1）；Generation 变化后由
     ``computer_runtime.session_manager`` 统一失效。
     """
-    if mode not in ("agent", "preview"):
-        raise BrowserSessionError("浏览器会话模式只能是 agent / preview")
+    if mode not in ("agent", "preview", "local"):
+        raise BrowserSessionError("浏览器会话模式只能是 agent / preview / local")
     if mode == "agent" and not settings.BROWSER_AGENT_ENABLED:
         raise BrowserAgentDisabled(
             "Agent 浏览器能力未启用（BROWSER_AGENT_ENABLED=false）"
         )
     if not browser_client.browser_available():
         raise browser_client.BrowserServiceUnavailable(
-            "内置浏览器未启用（BROWSER_SERVICE_TOKEN / BROWSER_SERVICE_URL 未配置）"
+            "Computer 浏览器不可用：请启动项目 Computer 并确认 Runner Gateway 正常"
         )
     if mode == "agent" and url and not url_checked:
         await BrowserUrlPolicy.from_settings().check_navigation(url)
+    if (mode == "agent" and sandbox_id is None and workspace_id is None
+            and project_id is None and bool(settings.COMPUTER_RUNTIME_ENABLED)):
+        # ADR-06：未显式选择项目的会话自动挂接用户默认项目，避免生成没有
+        # Computer identity 的活动会话；Sandbox 未对该用户开放时明确失败。
+        from app.models.user import User
+        from app.services.sandbox.common import sandbox_enabled_for
+        from app.services.sandbox.projects import default_project
+
+        user = await db.get(User, int(user_id))
+        if user is not None and sandbox_enabled_for(user.id):
+            project = await default_project(db, user)
+            project_id = int(project.id)
+        else:
+            raise BrowserSessionError("会话未绑定项目，无法创建 Computer 浏览器会话")
     if check_quota and int(settings.BROWSER_AGENT_MAX_SESSIONS_PER_USER) > 0:
         active = await _count_active_for_user(db, user_id)
         if active >= int(settings.BROWSER_AGENT_MAX_SESSIONS_PER_USER):
@@ -184,6 +204,16 @@ async def create_session(
     height = int((viewport or {}).get("height") or settings.BROWSER_VIEWPORT_HEIGHT)
     width = max(320, min(3840, width))
     height = max(240, min(2160, height))
+    if sandbox_id is None and workspace_id is None and project_id:
+        # 项目会话：Workspace 由 Project 唯一决定（调用方无需传内部 ID）
+        workspace = (await db.execute(
+            select(Workspace).where(
+                Workspace.project_id == int(project_id),
+                Workspace.deleted_at.is_(None),
+            )
+        )).scalar_one_or_none()
+        if workspace is not None:
+            workspace_id = int(workspace.id)
     if sandbox_id is None and workspace_id:
         # 项目会话必须绑定当前 Computer Generation；Sandbox 未就绪时不绑定，
         # 由调用方按能力缺失处理（不伪造 generation）。
@@ -197,6 +227,7 @@ async def create_session(
         except Exception:  # noqa: BLE001 绑定失败不阻断旧链路
             pass
     session_id = new_session_id()
+    ttl = _ttl_seconds(ttl_seconds)
     row = BrowserSession(
         id=session_id,
         browser_service_session_id=session_id,
@@ -218,8 +249,11 @@ async def create_session(
         control_owner="none",
         control_lease_version=0,
         keep_open=bool(keep_open),
-        checkpoint_json={"viewport": {"width": width, "height": height}, "last_url": url},
-        expires_at=_utcnow() + timedelta(seconds=_ttl_seconds(ttl_seconds)),
+        checkpoint_json={
+            "viewport": {"width": width, "height": height}, "last_url": url,
+            "allowed_origins": list(allowed_origins or []),
+        },
+        expires_at=_utcnow() + timedelta(seconds=ttl),
         last_active_at=_utcnow(),
     )
     db.add(row)
@@ -231,6 +265,8 @@ async def create_session(
             # Run 绑定的会话（含 Agent 的 preview 会话）在 Run 结束后保留，
             # 便于用户查看最终页面并接管；只有显式 TTL 才回收。
             persistent=bool(run_id),
+            allowed_origins=list(allowed_origins or []),
+            ttl_seconds=ttl,
         )
     except browser_client.BrowserServiceError as exc:
         row.status = "failed"
@@ -305,7 +341,7 @@ async def session_view(db: AsyncSession, row: BrowserSession) -> dict:
     except browser_client.BrowserServiceError as exc:
         # Browser Service 重启导致会话丢失（404）：如实标记 interrupted，不伪装 ready；
         # 其他错误（503 等）只返回缓存状态，不把暂时不可达当作会话丢失
-        if exc.status_code == 404 and row.status in (
+        if exc.status_code == 404 and exc.code not in _COMPUTER_TRANSIENT_CODES and row.status in (
             "ready", "agent_running", "user_takeover",
         ):
             row.status = "interrupted"
@@ -439,8 +475,8 @@ async def ensure_remote_alive(db: AsyncSession, row: BrowserSession) -> None:
     except browser_client.BrowserServiceError as exc:
         if exc.status_code != 404:
             logger.info(
-                "浏览器会话探测失败（非 404）session=%s status=%s: %s",
-                row.id, exc.status_code, exc,
+                "浏览器会话探测失败（非 404）session=%s code=%s: %s",
+                row.id, exc.code, exc,
             )
             raise BrowserSessionInterrupted(
                 f"浏览器服务暂不可用：{exc}"
@@ -464,6 +500,19 @@ async def recover_session(db: AsyncSession, row: BrowserSession) -> BrowserSessi
     last_url = str((row.checkpoint_json or {}).get("last_url") or row.current_url or "")
     if not last_url:
         raise BrowserSessionInterrupted("浏览器会话已中断，且没有可恢复的页面地址")
+    # Generation 变化后旧 Sandbox 已删除：恢复必须重新绑定最新 Computer，
+    # 否则会继续向旧 sandbox 请求并得到 sandbox_not_ready。
+    if row.workspace_id:
+        from app.services.sandbox.runtime import latest_sandbox
+
+        latest = await latest_sandbox(db, int(row.workspace_id))
+        if latest is not None and (
+            int(row.sandbox_id or 0) != int(latest.id)
+            or int(row.sandbox_generation or 0) != int(latest.generation)
+        ):
+            row.sandbox_id = int(latest.id)
+            row.sandbox_generation = int(latest.generation)
+            await db.commit()
     if row.mode == "agent":
         await BrowserUrlPolicy.from_settings().check_navigation(last_url)
     width = int((row.checkpoint_json or {}).get("viewport", {}).get("width")
@@ -471,9 +520,14 @@ async def recover_session(db: AsyncSession, row: BrowserSession) -> BrowserSessi
     height = int((row.checkpoint_json or {}).get("viewport", {}).get("height")
                  or settings.BROWSER_VIEWPORT_HEIGHT)
     try:
+        remaining_ttl = max(
+            60, int((row.expires_at - _utcnow()).total_seconds())
+        ) if row.expires_at else 0
         remote = await browser_client.create_session(
             row.id, mode=row.mode, url=last_url, width=width, height=height,
             persistent=bool(row.run_id),
+            allowed_origins=list((row.checkpoint_json or {}).get("allowed_origins") or []),
+            ttl_seconds=remaining_ttl,
         )
     except browser_client.BrowserServiceError as exc:
         # 并发恢复：多个工具调用同时发现会话丢失时，只有一个能创建成功，
@@ -792,9 +846,21 @@ async def _preview_target(
     prefix = f"/p/{token}"
     if path == prefix or path.startswith(prefix + "/"):
         path = path[len(prefix):] or "/"
+    query = f"?{parts.query}" if parts.query else ""
+    if settings.COMPUTER_RUNTIME_ENABLED:
+        # 统一 Computer：浏览器就在项目 Sandbox 内，直接访问同容器服务端口，
+        # 不再经 Preview Proxy 绕出容器。Origin 由 Grant 解析出的服务端口精确授权。
+        service_port = int(getattr(_service, "port", 0) or 0)
+        if service_port:
+            origin = f"http://127.0.0.1:{service_port}"
+            return {
+                "url": f"{origin}{path}{query}",
+                "workspace_id": workspace.id,
+                "mode": "local",
+                "allowed_origins": [origin],
+            }
     internal = (settings.PREVIEW_INTERNAL_BASE_DOMAIN or "preview.internal").lower()
     port = int(settings.PREVIEW_PROXY_PORT)
-    query = f"?{parts.query}" if parts.query else ""
     return {
         "url": f"http://{token}.{internal}:{port}{path}{query}",
         "workspace_id": workspace.id,
@@ -850,6 +916,7 @@ async def tool_open(ctx: Any, params: dict) -> dict:
                 ttl_seconds=ttl,
                 keep_open=bool(params.get("keep_open")),
                 url_checked=True,
+                allowed_origins=(target or {}).get("allowed_origins") or [],
             )
         else:
             recovered = False
@@ -1101,9 +1168,28 @@ async def tool_action(ctx: Any, params: dict) -> dict:
                     )
                 value = target["url"]
             elif target is not None:
-                raise BrowserSessionError(
-                    "检测到项目预览地址，请改用 browser_open 打开（会切换到 preview 会话）"
-                )
+                # local 会话已在创建时锁定了授权 Origin。若预览地址解析到的
+                # local Origin 正是已授权服务，允许原地导航（服务重启后刷新页面
+                # 的常见路径）；跨服务/跨模式仍要求走 browser_open 重建会话。
+                allowed = {
+                    str(item).rstrip("/")
+                    for item in ((row.checkpoint_json or {}).get("allowed_origins") or [])
+                }
+                target_url = str(target.get("url") or "")
+                parts = urlsplit(target_url)
+                try:
+                    port = parts.port or (443 if parts.scheme == "https" else 80)
+                except ValueError:
+                    port = 0
+                origin = f"{parts.scheme}://{parts.hostname}:{port}"
+                if not (
+                    row.mode == "local" and target.get("mode") == "local"
+                    and origin in allowed
+                ):
+                    raise BrowserSessionError(
+                        "检测到项目预览地址，请改用 browser_open 打开（会切换到 local 会话）"
+                    )
+                value = target_url
         request = BrowserActionRequest(
             action_id=str(params.get("action_id") or f"a-{uuid.uuid4().hex[:16]}"),
             action=action,
@@ -1293,30 +1379,54 @@ async def tool_upload(ctx: Any, params: dict) -> dict:
     relative = str(params.get("path") or "").strip()
     if not relative:
         raise BrowserSessionError("browser_upload 需要 path（会话工作区相对路径）")
-    data, filename = await read_upload_bytes(
-        user_id=int(ctx.scope.user_id), agent_id=ctx.agent_id,
-        chat_session_id=ctx.session_id, project_id=ctx.project_id,
-        relative_path=relative,
-    )
     async with AsyncSessionLocal() as db:
         row = await _require_run_session(db, ctx)
+        upload_payload: dict[str, Any]
+        if settings.COMPUTER_RUNTIME_ENABLED and row.project_id:
+            # 浏览器与文件在同一 Computer：只传 Workspace 内相对路径，
+            # 由容器内浏览器服务直接选择文件，避免 Backend Base64 搬运。
+            from .artifacts import resolve_upload_path
+
+            _kind, normalized = resolve_upload_path(
+                user_id=int(ctx.scope.user_id), agent_id=ctx.agent_id,
+                chat_session_id=ctx.session_id, project_id=ctx.project_id,
+                relative_path=relative,
+            )
+            filename = normalized.rsplit("/", 1)[-1]
+            upload_payload = {
+                "filename": filename,
+                "workspace_path": f"/workspace/{normalized}",
+            }
+        else:
+            data, filename = await read_upload_bytes(
+                user_id=int(ctx.scope.user_id), agent_id=ctx.agent_id,
+                chat_session_id=ctx.session_id, project_id=ctx.project_id,
+                relative_path=relative,
+            )
+            import base64 as _b64
+
+            upload_payload = {
+                "filename": filename,
+                "content_base64": _b64.b64encode(data).decode("ascii"),
+            }
         await ensure_remote_alive(db, row)
         version = await _ensure_agent_lease(db, row, ctx)
-        import base64 as _b64
-
         result = await _run_action(row, browser_client.upload, {
             "action_id": str(params.get("action_id") or f"up-{uuid.uuid4().hex[:12]}"),
             "tab_id": str(params.get("tab_id") or row.active_tab_id or ""),
             "snapshot_id": str(params.get("snapshot_id") or ""),
             "element_id": element_id,
-            "filename": filename,
-            "content_base64": _b64.b64encode(data).decode("ascii"),
+            **upload_payload,
             "expected_lease_version": version,
         })
         row.last_active_at = _utcnow()
         await db.commit()
         payload = _result_payload(result)
-        payload["uploaded"] = {"filename": filename, "size": len(data)}
+        state = result.get("element_state") or {}
+        payload["uploaded"] = {
+            "filename": filename,
+            "size": int(state.get("size") or 0),
+        }
         return payload
 
 
@@ -1345,6 +1455,37 @@ async def tool_download(ctx: Any, params: dict) -> dict:
                     "size": existing.size, "mime": existing.mime,
                     "sha256": existing.sha256, "path": existing.storage_path,
                     "download_url": f"/api/v2/browser/sessions/{row.id}/downloads/{existing.id}",
+                })
+                continue
+            # Computer 模式：下载文件已由容器内浏览器直接写入 /workspace，
+            # 这里只登记交付物路径，不再把字节搬回 Backend（任务书 §7.2）。
+            workspace_path = str(record.get("workspace_path") or "")
+            if (
+                workspace_path and row.project_id and settings.COMPUTER_RUNTIME_ENABLED
+                and record.get("sha256") and int(record.get("size") or 0) > 0
+                and not record.get("error")
+            ):
+                name = safe_filename(str(record.get("filename") or "download.bin"))
+                download_row = BrowserDownload(
+                    session_id=row.id,
+                    user_id=int(ctx.scope.user_id),
+                    run_id=ctx.run_id,
+                    filename=name,
+                    mime=str(record.get("mime") or "application/octet-stream"),
+                    size=int(record.get("size") or 0),
+                    sha256=str(record.get("sha256") or ""),
+                    storage_path=workspace_path,
+                )
+                db.add(download_row)
+                await db.commit()
+                await db.refresh(download_row)
+                saved.append({
+                    "id": download_row.id, "filename": name,
+                    "size": download_row.size, "mime": download_row.mime,
+                    "sha256": download_row.sha256, "path": workspace_path,
+                    "download_url": (
+                        f"/api/v2/browser/sessions/{row.id}/downloads/{download_row.id}"
+                    ),
                 })
                 continue
             content, meta = await browser_client.download_bytes(row.id, download_id)

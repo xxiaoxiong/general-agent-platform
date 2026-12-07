@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 
 import websockets
@@ -51,16 +52,17 @@ async def create_browser_session(
     )
     if not browser_service.browser_available():
         raise browser_service.BrowserUnavailableError(
-            "内置浏览器未启用：请在部署配置中设置 BROWSER_SERVICE_TOKEN 并启动 browser-service。"
+            "Computer 浏览器不可用：请先启动项目 Computer 并确认 Runner Gateway 正常。"
         )
     service = await service_manager.get_service(db, workspace, service_id)
     sandbox = await runtime.latest_sandbox(db, workspace.id)
-    if sandbox is not None and sandbox.observed_state == "ready":
-        try:
-            await service_manager.sync_service_states(db, workspace, sandbox)
-            await db.refresh(service)
-        except Exception:  # noqa: BLE001 同步失败时按数据库状态判断
-            pass
+    if sandbox is None or sandbox.observed_state != "ready":
+        raise SandboxNotReadyError("项目 Computer 尚未就绪，无法打开内部浏览器")
+    try:
+        await service_manager.sync_service_states(db, workspace, sandbox)
+        await db.refresh(service)
+    except Exception:  # noqa: BLE001 同步失败时按数据库状态判断
+        pass
     service_manager.ensure_service_healthy(service)
 
     ttl = int(body.ttl_seconds or settings.BROWSER_SESSION_TTL)
@@ -79,14 +81,15 @@ async def create_browser_session(
         body.viewport_width, body.viewport_height,
     )
     session_id = browser_service.new_browser_session_id()
-    internal_url = browser_service.build_internal_preview_url(
-        grant_token, access_token,
-    )
-    await browser_service.create_remote_session(
-        session_id, internal_url, width=width, height=height,
+    # 浏览器与项目服务在同一 Computer：直接访问容器回环端口，并只授权该 Origin。
+    local_origin = f"http://127.0.0.1:{int(service.port)}"
+    await browser_service.create_computer_session(
+        int(sandbox.id), session_id, f"{local_origin}/",
+        width=width, height=height, allowed_origins=[local_origin],
     )
     session_token = browser_service.create_browser_session_token(
         session_id, current_user.id, workspace.id, service.id, ttl,
+        sandbox_id=int(sandbox.id),
     )
     grant_info = preview_service.grant_to_dict(grant, grant_token, access_token or None)
     return {
@@ -110,13 +113,16 @@ async def delete_browser_session(
     payload = browser_service.decode_browser_session_token(token)
     if payload is None or str(payload.get("sid") or "") != session_id:
         raise browser_service.BrowserUnavailableError("浏览器会话令牌无效或已过期")
-    await browser_service.delete_remote_session(session_id)
+    await browser_service.delete_computer_session(
+        int(payload.get("sandbox") or 0), session_id,
+    )
     return {"status": "closed", "session_id": session_id}
 
 
 @router.websocket("/browser-sessions/{session_id}/stream")
 async def stream_browser_session(websocket: WebSocket, session_id: str):
-    """控制台 WebSocket ↔ browser-service：双向转发 JPEG 帧与输入 JSON。"""
+    """控制台 WebSocket ↔ Computer 内 browser_service（经 Runner Gateway）：
+    双向转发 JPEG 帧与输入 JSON。"""
     token = websocket.query_params.get("token") or ""
     payload = browser_service.decode_browser_session_token(token)
     if payload is None or str(payload.get("sid") or "") != session_id:
@@ -128,8 +134,12 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
     try:
         user_id = int(payload.get("sub") or 0)
         workspace_id = int(payload.get("wid") or 0)
+        sandbox_id = int(payload.get("sandbox") or 0)
     except (TypeError, ValueError):
         await websocket.close(code=4403)
+        return
+    if sandbox_id <= 0:
+        await websocket.close(code=4409)
         return
     try:
         async with AsyncSessionLocal() as db:
@@ -145,16 +155,11 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
         await websocket.close(code=4403)
         return
 
-    upstream_base = (
-        (settings.BROWSER_SERVICE_URL or "").strip().rstrip("/")
-        .replace("http://", "ws://").replace("https://", "wss://")
-    )
+    upstream_base, upstream_headers = browser_service.computer_upstream(sandbox_id)
     try:
         upstream = await websockets.connect(
             f"{upstream_base}/sessions/{session_id}/stream",
-            additional_headers={
-                "Authorization": f"Bearer {(settings.BROWSER_SERVICE_TOKEN or '').strip()}",
-            },
+            additional_headers=upstream_headers,
             open_timeout=15, ping_interval=20, max_size=None,
         )
     except Exception as exc:  # noqa: BLE001 浏览器服务不可达
@@ -183,15 +188,54 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
                 pass
 
     async def upstream_to_client() -> None:
+        # 与 Agent 浏览器同一策略：只保留最新一帧，慢客户端丢旧帧而不是积压。
+        latest_frame = {"frame": None, "meta": None}
+        latest_meta = {"text": None}
+        frame_event = asyncio.Event()
+
+        async def frame_sender() -> None:
+            while True:
+                await frame_event.wait()
+                frame_event.clear()
+                frame = latest_frame["frame"]
+                meta = latest_frame["meta"]
+                latest_frame["frame"] = None
+                latest_frame["meta"] = None
+                if frame is None:
+                    continue
+                if meta is not None:
+                    await websocket.send_text(meta)
+                try:
+                    await asyncio.wait_for(websocket.send_bytes(frame), timeout=5.0)
+                except asyncio.TimeoutError:
+                    await websocket.close(code=1013)
+                    return
+
+        sender = asyncio.create_task(frame_sender())
         try:
             async for message in upstream:
                 if isinstance(message, bytes):
-                    await websocket.send_bytes(message)
+                    latest_frame["frame"] = message
+                    latest_frame["meta"] = latest_meta["text"]
+                    latest_meta["text"] = None
+                    frame_event.set()
+                    continue
+                try:
+                    parsed = json.loads(message)
+                except ValueError:
+                    parsed = None
+                if isinstance(parsed, dict) and parsed.get("type") == "frame":
+                    latest_meta["text"] = message
                 else:
                     await websocket.send_text(message)
         except Exception:  # noqa: BLE001 连接关闭属正常路径
             pass
         finally:
+            sender.cancel()
+            try:
+                await sender
+            except BaseException:  # noqa: BLE001 发送任务可能已因断连失败
+                pass
             try:
                 await websocket.close()
             except Exception:  # noqa: BLE001 客户端可能已断开

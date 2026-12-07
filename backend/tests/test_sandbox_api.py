@@ -285,21 +285,24 @@ def _ready_workspace(client, headers: dict, username: str) -> int:
 def test_browser_session_uses_internal_preview_and_checks_acl(
     client, sandbox_enabled, monkeypatch,
 ):
-    """内置浏览器会话：内部 Preview 域名 + 服务/项目权限；未启用时 503。"""
+    """Computer 浏览器会话：同容器 local Origin + 服务/项目权限；未启用时 503。"""
     from app.services.sandbox import agent_client, browser as browser_service
 
-    monkeypatch.setattr(settings, "BROWSER_SERVICE_TOKEN", "test-browser-token-123456")
-    monkeypatch.setattr(settings, "PREVIEW_INTERNAL_BASE_DOMAIN", "preview.internal")
+    monkeypatch.setattr(settings, "COMPUTER_RUNTIME_ENABLED", True)
+    monkeypatch.setattr(settings, "SANDBOX_RUNNER_TOKEN", "test-runner-token-123456")
     monkeypatch.setattr(settings, "PREVIEW_REQUIRE_LOGIN", False)
     captured: dict = {}
 
-    async def fake_create(session_id, url, *, width, height):
-        captured.update(session_id=session_id, url=url, width=width, height=height)
+    async def fake_create(sandbox_id, session_id, url, *, width, height, allowed_origins):
+        captured.update(
+            sandbox_id=sandbox_id, session_id=session_id, url=url,
+            width=width, height=height, allowed_origins=allowed_origins,
+        )
 
     async def fake_start(_sandbox_id, _config):
         return {"observed_state": "healthy", "process_id": "1"}
 
-    monkeypatch.setattr(browser_service, "create_remote_session", fake_create)
+    monkeypatch.setattr(browser_service, "create_computer_session", fake_create)
     monkeypatch.setattr(agent_client, "start_service", fake_start)
 
     owner_id = _user("sbxapi-browser")
@@ -324,8 +327,10 @@ def test_browser_session_uses_internal_preview_and_checks_acl(
     assert data["preview_url"]
     assert captured["session_id"] == data["session_id"]
     assert captured["width"] == 1000 and captured["height"] == 700
-    assert ".preview.internal:8081" in captured["url"]
-    assert "access_token" not in captured["url"]
+    assert captured["sandbox_id"] > 0
+    assert captured["url"] == f"http://127.0.0.1:{captured['allowed_origins'][0].split(':')[-1]}/"
+    assert captured["allowed_origins"]
+    assert ".preview.internal" not in captured["url"]
 
     outsider_id = _user("sbxapi-browser-out")
     denied = client.post(
@@ -334,7 +339,7 @@ def test_browser_session_uses_internal_preview_and_checks_acl(
     )
     assert denied.status_code == 404
 
-    monkeypatch.setattr(settings, "BROWSER_SERVICE_TOKEN", "")
+    monkeypatch.setattr(settings, "COMPUTER_RUNTIME_ENABLED", False)
     disabled = client.post(
         f"/api/v2/workspaces/{workspace_id}/services/{service_id}/browser-sessions",
         json={}, headers=headers,

@@ -38,7 +38,9 @@ import time
 import uuid
 from contextlib import AsyncExitStack
 from datetime import datetime
-from typing import Annotated, Any, Callable, Coroutine, Dict, List, Optional, Type
+from typing import (
+    TYPE_CHECKING, Annotated, Any, Callable, Coroutine, Dict, List, Optional, Type,
+)
 
 from langchain_core.tools import InjectedToolCallId, StructuredTool
 from langgraph.errors import GraphBubbleUp
@@ -47,8 +49,6 @@ from pydantic import BaseModel, Field, create_model
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.services.sandbox.common import SandboxError
-from app.services.tools import BUILTIN_TOOLS, get_tool_by_name
-from app.services.tools import ToolExecutor
 from app.services.tools.result import (
     STATUS_FAILED,
     STATUS_SUCCEEDED,
@@ -88,6 +88,13 @@ from .classification import (
     tool_outcome_class,
 )
 from .policy import BudgetExceededError, ToolPolicy, ToolPolicyError
+
+if TYPE_CHECKING:  # 延迟导入：避免 tools 包初始化时经 research_tools 形成环
+    from app.services.tools import ToolExecutor
+
+# 运行期惰性绑定：tools/__init__ 尚未定义 ToolExecutor 时先留空，首次执行再导入；
+# 测试可继续 monkeypatch 本模块的 ToolExecutor。
+ToolExecutor: Any = None
 
 _TYPE_MAP: Dict[str, Type] = {
     "string": str,
@@ -720,6 +727,11 @@ class ToolAdapterFactory:
                     db = await stack.enter_async_context(read_bound_database(connection))
                 # ToolExecutor 保持 (db, agent_config) 既有构造签名（测试注入 fake
                 # executor 兼容）；Run Context 通过属性传入，供 Sandbox 工具使用。
+                global ToolExecutor
+                if ToolExecutor is None:
+                    from app.services.tools import ToolExecutor as _ToolExecutor
+
+                    ToolExecutor = _ToolExecutor
                 executor = ToolExecutor(db, self.ctx.agent_config)
                 executor.ctx = self.ctx
                 result = await execute_with_retry(
@@ -985,3 +997,13 @@ class ToolAdapterFactory:
             return await repo.mark_needs_reconciliation(exec_id, error=error, lease=lease)
 
         return await self._ledger_op(_op)
+
+
+# tools 包完成初始化后绑定真实 ToolExecutor；若本模块是在环中被导入的，
+# 这里会 ImportError，保留 None 由第一次 execute 惰性导入。
+try:
+    from app.services.tools import ToolExecutor as _ToolExecutor
+
+    ToolExecutor = _ToolExecutor
+except ImportError:  # pragma: no cover - 仅循环导入的初始化顺序
+    pass

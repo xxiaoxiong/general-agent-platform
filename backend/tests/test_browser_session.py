@@ -42,8 +42,11 @@ async def env(monkeypatch):
     created: list[dict] = []
 
     async def _create(session_id: str, *, mode: str, url: str, width: int, height: int,
-                      allowed_origins=None, persistent=False):
-        created.append({"id": session_id, "mode": mode, "url": url})
+                      allowed_origins=None, persistent=False, ttl_seconds=0):
+        created.append({
+            "id": session_id, "mode": mode, "url": url,
+            "ttl_seconds": ttl_seconds,
+        })
         return {"id": session_id, "url": url, "title": "示例页面", "tab_id": "tab_1"}
 
     async def _get(session_id: str):
@@ -78,6 +81,30 @@ async def test_create_session_persists_and_returns_view(env):
         assert view["tabs"][0]["tab_id"] == "tab_1"
         assert view["content_kind"] == "untrusted_web_content"
         assert env[0]["mode"] == "agent"
+
+
+@pytest.mark.asyncio
+async def test_agent_session_without_project_binds_default_project(env, monkeypatch):
+    """ADR-06：未显式选择项目的 Agent 会话必须挂接默认项目，不能产生无 Computer 会话。"""
+    from app.models.sandbox import Project, Workspace
+
+    monkeypatch.setattr(settings, "COMPUTER_RUNTIME_ENABLED", True)
+    monkeypatch.setattr(settings, "SANDBOX_ENABLED", True)
+    monkeypatch.setattr(settings, "SANDBOX_ROLLOUT_USER_IDS", "")
+    monkeypatch.setattr(settings, "SANDBOX_ROLLOUT_PROJECT_IDS", "")
+    async with AsyncSessionLocal() as db:
+        user = await _make_user(db, "browser_auto_bind")
+        row = await session_service.create_session(
+            db, user_id=user.id, agent_id=1, run_id="run-auto-bind",
+            url="https://example.com", mode="agent",
+        )
+        assert row.project_id is not None
+        project = await db.get(Project, row.project_id)
+        assert project is not None and project.owner_id == user.id
+        workspace = (await db.execute(
+            select(Workspace).where(Workspace.project_id == row.project_id)
+        )).scalars().first()
+        assert workspace is not None
 
 
 @pytest.mark.asyncio
@@ -228,4 +255,76 @@ def test_agent_bound_preview_session_is_not_idle_reaped():
     assert manager._should_reap(session, now) is False
     session.persistent = False
     assert manager._should_reap(session, now) is True
+
+
+def test_should_reap_respects_session_ttl_override():
+    """Backend 的 DB TTL 必须覆盖容器默认 30 分钟 TTL。"""
+    from types import SimpleNamespace
+
+    from app.browser_service.manager import BrowserManager
+
+    manager = BrowserManager.__new__(BrowserManager)
+    manager.session_ttl = 1800
+    manager.idle_timeout = 120
+    now = 1000.0
+    session = SimpleNamespace(
+        mode="local", persistent=False, created_at=now - 2400,
+        clients=set(), last_active=now - 2400, ttl_seconds=3600,
+    )
+    assert manager._should_reap(session, now) is False
+    session.created_at = now - 3601
+    assert manager._should_reap(session, now) is True
+
+
+def test_stream_profile_degrades_quality_and_resolution():
+    """P4：弱网自适应必须逐级降低码率/分辨率，且保留可辨认下限。"""
+    from app.browser_service.manager import BrowserManager
+
+    manager = BrowserManager.__new__(BrowserManager)
+    manager.frame_quality = 80
+    manager.device_scale_factor = 1.5
+    profiles = [manager._stream_profile(level) for level in range(5)]
+    assert profiles[0] == (80, 1.5)
+    qualities = [item[0] for item in profiles]
+    scales = [item[1] for item in profiles]
+    assert qualities == sorted(qualities, reverse=True)
+    assert scales == sorted(scales, reverse=True)
+    assert len(set(qualities)) == 5
+    assert len(set(scales)) == 5
+    assert profiles[-1][0] >= 25
+    assert profiles[-1][1] >= 0.3
+
+
+@pytest.mark.asyncio
+async def test_stream_stats_degrades_to_slowest_client(monkeypatch):
+    """多观看端时按最差帧率/帧龄降级，且不要求控制租约。"""
+    from types import SimpleNamespace
+
+    from app.browser_service.manager import BrowserManager
+
+    manager = BrowserManager.__new__(BrowserManager)
+    session = SimpleNamespace(
+        id="stream-test", closed=False, stream_level=0, stream_stats={},
+        stream_good_since=0.0, last_stream_level_change=0.0,
+    )
+    changes: list[int] = []
+
+    async def _set(_session, level, **_kwargs):
+        changes.append(level)
+        _session.stream_level = level
+        _session.stream_stats.clear()
+        _session.last_stream_level_change = 100.0
+
+    manager._set_stream_level = _set
+    monkeypatch.setattr(
+        "app.browser_service.manager.time.monotonic", lambda: 100.0,
+    )
+    fast, slow = object(), object()
+    await manager.apply_stream_stats(session, fast, {"fps": 30, "age_ms": 30})
+    assert changes == []
+    await manager.apply_stream_stats(session, slow, {"fps": 8, "age_ms": 300})
+    assert changes == [1]
+    # 静态页面只有点击才出帧：低 fps 但帧龄正常时不能继续降级
+    await manager.apply_stream_stats(session, slow, {"fps": 1, "age_ms": 20})
+    assert changes == [1]
 

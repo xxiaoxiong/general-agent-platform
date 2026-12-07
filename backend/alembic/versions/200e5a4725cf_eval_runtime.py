@@ -128,22 +128,20 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_eval_trace_item_run_scope", table_name="eval_traces")
-    op.drop_index("ix_eval_traces_trace_digest", table_name="eval_traces")
-    op.drop_index("ix_eval_traces_scope", table_name="eval_traces")
-    op.drop_index("ix_eval_traces_run_id", table_name="eval_traces")
-    op.drop_index("ix_eval_traces_eval_run_item_id", table_name="eval_traces")
-    op.drop_index("ix_eval_traces_id", table_name="eval_traces")
+    # 直接删表即可一并删除索引；先删外键依赖列上的索引在 MySQL 8 会报
+    # 1553 Cannot drop index ... needed in a foreign key constraint。
     op.drop_table("eval_traces")
 
+    # 先在独立批次删外键，再删依赖索引；MySQL 8 不允许删除外键正在使用的索引。
+    with op.batch_alter_table("eval_grades") as batch_op:
+        batch_op.drop_constraint("fk_eval_grades_profile_version",
+                                 type_="foreignkey")
     op.drop_index("ix_eval_grade_trial_metric", table_name="eval_grades")
     op.drop_index("ix_eval_grades_profile_version_id", table_name="eval_grades")
     op.drop_index("ix_eval_grades_trace_id", table_name="eval_grades")
     op.drop_index("ix_eval_grades_metric_key", table_name="eval_grades")
     op.drop_index("ix_eval_grades_engine", table_name="eval_grades")
     with op.batch_alter_table("eval_grades") as batch_op:
-        batch_op.drop_constraint("fk_eval_grades_profile_version",
-                                 type_="foreignkey")
         batch_op.drop_column("profile_version_id")
         batch_op.drop_column("trace_id")
         batch_op.drop_column("latency_ms")
@@ -153,25 +151,18 @@ def downgrade() -> None:
         batch_op.drop_column("engine_version")
         batch_op.drop_column("engine")
 
-    op.drop_index("ix_eval_runs_metric_profile_version_id", table_name="eval_runs")
-    op.drop_index("ix_eval_runs_metric_profile_id", table_name="eval_runs")
     with op.batch_alter_table("eval_runs") as batch_op:
         batch_op.drop_constraint("fk_eval_runs_metric_profile_version",
                                  type_="foreignkey")
         batch_op.drop_constraint("fk_eval_runs_metric_profile",
                                  type_="foreignkey")
+    op.drop_index("ix_eval_runs_metric_profile_version_id", table_name="eval_runs")
+    op.drop_index("ix_eval_runs_metric_profile_id", table_name="eval_runs")
+    with op.batch_alter_table("eval_runs") as batch_op:
         batch_op.drop_column("engine_mode")
         batch_op.drop_column("metric_profile_version_id")
         batch_op.drop_column("metric_profile_id")
 
-    op.drop_index("ix_eval_metric_profile_versions_digest",
-                  table_name="eval_metric_profile_versions")
-    op.drop_index("ix_eval_metric_profile_versions_profile_id",
-                  table_name="eval_metric_profile_versions")
-    op.drop_index("ix_eval_metric_profile_versions_id",
-                  table_name="eval_metric_profile_versions")
+    # 直接删表即可一并删除索引与外键，避免先删索引的 1553。
     op.drop_table("eval_metric_profile_versions")
-
-    op.drop_index("ix_eval_metric_profiles_key", table_name="eval_metric_profiles")
-    op.drop_index("ix_eval_metric_profiles_id", table_name="eval_metric_profiles")
     op.drop_table("eval_metric_profiles")

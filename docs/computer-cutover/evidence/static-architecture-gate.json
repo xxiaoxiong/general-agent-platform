@@ -1,0 +1,93 @@
+{
+  "root": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat",
+  "checks": [
+    {
+      "name": "compose_no_browser_service",
+      "status": "PASS",
+      "evidence": "docker/docker-compose.yml 无 browser-service 服务定义"
+    },
+    {
+      "name": "compose_no_browser_service_env",
+      "status": "PASS",
+      "evidence": "Compose 无 BROWSER_SERVICE_URL / browser_api / browser_preview"
+    },
+    {
+      "name": "nginx_no_legacy_browser_route",
+      "status": "PASS",
+      "evidence": "frontend/nginx.conf 无旧浏览器服务路由"
+    },
+    {
+      "name": "production_code_no_global_browser_url",
+      "status": "PASS",
+      "evidence": "backend/app 无 BROWSER_SERVICE_URL 引用"
+    },
+    {
+      "name": "browser_client_no_legacy_fallback",
+      "status": "PASS",
+      "evidence": "browser_client 只经 Runner Gateway，不含全局服务回退"
+    },
+    {
+      "name": "backend_host_chromium_fallback_removed",
+      "status": "PASS",
+      "evidence": "browser_service 未配置 CDP 时明确拒绝，不在 Backend 宿主启动 Chromium"
+    },
+    {
+      "name": "computer_runtime_default_on",
+      "status": "PASS",
+      "evidence": "docker/.env COMPUTER_RUNTIME_ENABLED=true"
+    },
+    {
+      "name": "default_template_not_workspace_basic",
+      "status": "PASS",
+      "evidence": "docker/.env SANDBOX_RUNTIME_TEMPLATE=computer-browser"
+    },
+    {
+      "name": "image_digest_pinned",
+      "status": "PASS",
+      "evidence": "COMPUTER_IMAGE 使用 @sha256 且 REQUIRE_IMAGE_DIGEST=true"
+    },
+    {
+      "name": "chromium_sandbox_enabled",
+      "status": "PASS",
+      "evidence": "COMPUTER_BROWSER_NO_SANDBOX=false"
+    },
+    {
+      "name": "entrypoint_no_no_sandbox_flag",
+      "status": "PASS",
+      "evidence": "sandbox/computer/entrypoint.py 不含 --no-sandbox"
+    },
+    {
+      "name": "workspace_basic_disabled",
+      "status": "PASS",
+      "evidence": "workspace-basic 模板播种为 enabled=false"
+    },
+    {
+      "name": "browser_tools_registered",
+      "status": "PASS",
+      "evidence": "browser_* 工具仍注册在 services/tools 并由 HANDLERS 执行"
+    },
+    {
+      "name": "browser_tools_computer_backed",
+      "status": "PASS",
+      "evidence": "browser_tools 只经 Browser Session Service，不直连 Playwright/旧服务"
+    },
+    {
+      "name": "browser_api_computer_backed",
+      "status": "PASS",
+      "evidence": "api/browser 入口经 Computer Browser Client，无旧服务依赖"
+    },
+    {
+      "name": "sandbox_browser_api_computer_backed",
+      "status": "PASS",
+      "evidence": "api/sandbox/browser 项目预览入口经 Runner Gateway Computer 浏览器"
+    },
+    {
+      "name": "compose_render_has_no_browser_service",
+      "status": "PASS",
+      "evidence": "services=asr,redis,searxng,checkpoint_pg,mysql,qdrant,backend,frontend,knowledge-worker,preview-proxy,project_verifier"
+    }
+  ],
+  "passed": 17,
+  "failed": 0,
+  "status": "PASS"
+}

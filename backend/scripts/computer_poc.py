@@ -931,7 +931,7 @@ def main() -> int:
             "- 但官方镜像**不满足平台安全基线**：非 root、CapDrop、no-new-privileges "
             "任一硬档位均无法启动；只有 root + 无 CapDrop + seccomp=unconfined 才能运行。"
             "这属于明确的安全差距，禁止直接用于生产；\n"
-            "- 必须使用 `sandbox/computer` 定制镜像（构建期预创建 gem、非 root、预置可写目录）"
+            "- 必须使用 `docker/computer.Dockerfile` 定制镜像（构建期预创建 gem、非 root、预置可写目录）"
             "重新执行 hardened 档位 PoC；在 hardened 通过前，"
             "`COMPUTER_RUNTIME_ENABLED` 必须保持 false。"
         )

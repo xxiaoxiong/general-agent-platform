@@ -2,7 +2,8 @@ import { defineConfig } from '@playwright/test'
 
 /**
  * Browser Agent Runtime 真实浏览器 E2E：访问已部署栈（默认 http://localhost），
- * 不启动开发服务器。需要 E2E_USERNAME / E2E_PASSWORD 与已启用的 browser-service。
+ * 不启动开发服务器。需要 E2E_USERNAME / E2E_PASSWORD，以及已启用的
+ * COMPUTER_RUNTIME_ENABLED / BROWSER_AGENT_ENABLED 与 ready 的项目 Computer。
  *
  * 运行：E2E_USERNAME=... E2E_PASSWORD=... npm run test:e2e:browser
  */

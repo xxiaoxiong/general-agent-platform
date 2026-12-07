@@ -182,6 +182,7 @@ services:
       retries: 5
 
   backend:
+    image: general-agent-platform/backend:${APP_IMAGE_TAG:-latest}
     build:
       # 构建上下文为仓库根目录，docker/ 目录集中存放部署文件
       context: ..
@@ -315,6 +316,21 @@ services:
       SANDBOX_JOB_LEASE_SECONDS: ${SANDBOX_JOB_LEASE_SECONDS:-90}
       SANDBOX_COMMAND_TIMEOUT: ${SANDBOX_COMMAND_TIMEOUT:-600}
       SANDBOX_SYNC_COMMAND_WAIT: ${SANDBOX_SYNC_COMMAND_WAIT:-30}
+      # Persistent Computer Runtime：生产交互式任务默认且唯一工作环境
+      SANDBOX_RUNTIME_TEMPLATE: ${SANDBOX_RUNTIME_TEMPLATE:-computer-browser}
+      COMPUTER_RUNTIME_ENABLED: ${COMPUTER_RUNTIME_ENABLED:-true}
+      COMPUTER_IMAGE: ${COMPUTER_IMAGE:-general-agent-platform/computer-sandbox:2.0.0}
+      COMPUTER_IMAGE_DIGEST: ${COMPUTER_IMAGE_DIGEST:-}
+      COMPUTER_REQUIRE_IMAGE_DIGEST: ${COMPUTER_REQUIRE_IMAGE_DIGEST:-true}
+      COMPUTER_AIO_PORT: ${COMPUTER_AIO_PORT:-8080}
+      COMPUTER_BROWSER_PORT: ${COMPUTER_BROWSER_PORT:-9300}
+      COMPUTER_BROWSER_CDP_URL: ${COMPUTER_BROWSER_CDP_URL:-http://127.0.0.1:9222}
+      COMPUTER_BROWSER_NO_SANDBOX: ${COMPUTER_BROWSER_NO_SANDBOX:-false}
+      COMPUTER_BROWSER_SHM_BYTES: ${COMPUTER_BROWSER_SHM_BYTES:-1073741824}
+      COMPUTER_FULL_SHM_BYTES: ${COMPUTER_FULL_SHM_BYTES:-2147483648}
+      COMPUTER_CAPABILITY_PROBE_INTERVAL: ${COMPUTER_CAPABILITY_PROBE_INTERVAL:-60}
+      COMPUTER_ACCESS_TICKET_TTL: ${COMPUTER_ACCESS_TICKET_TTL:-120}
+      COMPUTER_CONTROL_LEASE_SECONDS: ${COMPUTER_CONTROL_LEASE_SECONDS:-180}
       # Preview：本地使用 {token}.localhost:8081；生产必须配置独立 https 域名
       PREVIEW_BASE_DOMAIN: ${PREVIEW_BASE_DOMAIN:-localhost}
       PREVIEW_PUBLIC_BASE_URL: ${PREVIEW_PUBLIC_BASE_URL:-}
@@ -324,10 +340,8 @@ services:
       PREVIEW_REQUIRE_LOGIN: ${PREVIEW_REQUIRE_LOGIN:-false}
       PREVIEW_PROXY_PORT: ${PREVIEW_PROXY_PORT:-8081}
       PREVIEW_PROXY_HOST_PORT: ${PREVIEW_PROXY_HOST_PORT:-8081}
-      # 内置浏览器（服务端 Chromium）：预览面板不依赖客户机访问 Preview 端口
+      # 内置浏览器：生产由项目 Computer 内的 Chromium 承载，经 Runner Gateway 访问
       PREVIEW_INTERNAL_BASE_DOMAIN: ${PREVIEW_INTERNAL_BASE_DOMAIN:-preview.internal}
-      BROWSER_SERVICE_URL: ${BROWSER_SERVICE_URL:-http://browser-service:9300}
-      BROWSER_SERVICE_TOKEN: ${BROWSER_SERVICE_TOKEN:-}
       BROWSER_SESSION_TTL: ${BROWSER_SESSION_TTL:-1800}
       BROWSER_SESSION_IDLE_TIMEOUT: ${BROWSER_SESSION_IDLE_TIMEOUT:-120}
       BROWSER_MAX_SESSIONS: ${BROWSER_MAX_SESSIONS:-4}
@@ -374,9 +388,6 @@ services:
     networks:
       - default
       - langfuse
-      # Browser 控制面专用网络：browser-service 只能经该网络与 Backend 通信，
-      # 不在默认网络上，因此无法直连 MySQL / Redis / Runner / Docker Socket
-      - browser_api
     depends_on:
       mysql:
         condition: service_healthy
@@ -392,6 +403,7 @@ services:
   # ── Workspace Sandbox：独立 Runner（唯一持有 Docker Socket 的平台服务）─────
   # 默认不启动；启用：docker compose --profile sandbox up -d
   sandbox-runner:
+    image: general-agent-platform/sandbox-runner:${APP_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: docker/backend.Dockerfile
@@ -415,6 +427,11 @@ services:
       SANDBOX_BACKEND_URL: http://backend:8000
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-general-agent-platform/workspace-sandbox:1.0.0}
       SANDBOX_NETWORK_POLICY: ${SANDBOX_NETWORK_POLICY:-egress}
+      SANDBOX_EGRESS_PROXY_ENABLED: ${SANDBOX_EGRESS_PROXY_ENABLED:-true}
+      SANDBOX_EGRESS_PROXY_HOST: ${SANDBOX_EGRESS_PROXY_HOST:-0.0.0.0}
+      SANDBOX_EGRESS_PROXY_PORT: ${SANDBOX_EGRESS_PROXY_PORT:-9310}
+      SANDBOX_EGRESS_PROXY_HOSTNAME: ${SANDBOX_EGRESS_PROXY_HOSTNAME:-gap-egress-proxy}
+      BROWSER_EGRESS_ALLOWED_PORTS: ${BROWSER_EGRESS_ALLOWED_PORTS:-80,443,8080,8443}
       SANDBOX_NETWORK_SUBNET_POOL: ${SANDBOX_NETWORK_SUBNET_POOL:-}
       SANDBOX_NETWORK_SUBNET_PREFIX: ${SANDBOX_NETWORK_SUBNET_PREFIX:-24}
       SANDBOX_DOCKER_SOCKET: /var/run/docker.sock
@@ -426,6 +443,15 @@ services:
       SANDBOX_JOB_LEASE_SECONDS: ${SANDBOX_JOB_LEASE_SECONDS:-90}
       SANDBOX_JOB_HEARTBEAT_INTERVAL: ${SANDBOX_JOB_HEARTBEAT_INTERVAL:-20}
       SANDBOX_AGENT_PORT: ${SANDBOX_AGENT_PORT:-19999}
+      # Computer Runtime：Runner Gateway 需要同一组开关与容器内端口
+      COMPUTER_RUNTIME_ENABLED: ${COMPUTER_RUNTIME_ENABLED:-true}
+      COMPUTER_IMAGE: ${COMPUTER_IMAGE:-general-agent-platform/computer-sandbox:2.0.0}
+      COMPUTER_IMAGE_DIGEST: ${COMPUTER_IMAGE_DIGEST:-}
+      COMPUTER_REQUIRE_IMAGE_DIGEST: ${COMPUTER_REQUIRE_IMAGE_DIGEST:-true}
+      COMPUTER_AIO_PORT: ${COMPUTER_AIO_PORT:-8080}
+      COMPUTER_BROWSER_PORT: ${COMPUTER_BROWSER_PORT:-9300}
+      COMPUTER_BROWSER_CDP_URL: ${COMPUTER_BROWSER_CDP_URL:-http://127.0.0.1:9222}
+      COMPUTER_BROWSER_NO_SANDBOX: ${COMPUTER_BROWSER_NO_SANDBOX:-false}
       AGENT_TIMEZONE: ${AGENT_TIMEZONE:-Asia/Shanghai}
     volumes:
       # 只有 Runner 允许挂载 Docker Socket；Backend / Preview Proxy / Sandbox 均不挂载
@@ -440,6 +466,7 @@ services:
 
   # ── Preview Proxy：Preview Grant 校验 + 子域路由（不持有 Docker Socket）────
   preview-proxy:
+    image: general-agent-platform/preview-proxy:${APP_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: docker/backend.Dockerfile
@@ -473,73 +500,14 @@ services:
       PREVIEW_INTERNAL_BASE_DOMAIN: ${PREVIEW_INTERNAL_BASE_DOMAIN:-preview.internal}
     networks:
       - default
-      # 仅 Browser Service ↔ Preview Proxy 的受限网络（Preview Grant 仍强制校验）
-      - browser_preview
     depends_on:
       backend:
-        condition: service_started
-
-  # ── 内置浏览器：服务端 Chromium（预览面板不依赖客户机访问 Preview 端口）──
-  # 浏览器经内部域名 {token}.preview.internal 访问 Preview Proxy，仍走 Grant 校验；
-  # 不映射宿主机端口、不挂载 Docker Socket。未配置 BROWSER_SERVICE_TOKEN 时拒绝服务。
-  browser-service:
-    build:
-      context: ..
-      dockerfile: docker/browser-service.Dockerfile
-      args:
-        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}
-    container_name: ai_plat_browser_service
-    restart: unless-stopped
-    environment:
-      BROWSER_SERVICE_TOKEN: ${BROWSER_SERVICE_TOKEN:-}
-      BROWSER_SERVICE_PORT: "9300"
-      BROWSER_PREVIEW_HOST: preview-proxy
-      BROWSER_PREVIEW_DOMAIN: ${PREVIEW_INTERNAL_BASE_DOMAIN:-preview.internal}
-      BROWSER_MAX_SESSIONS: ${BROWSER_MAX_SESSIONS:-4}
-      BROWSER_SESSION_TTL: ${BROWSER_SESSION_TTL:-1800}
-      BROWSER_SESSION_IDLE_TIMEOUT: ${BROWSER_SESSION_IDLE_TIMEOUT:-120}
-      BROWSER_VIEWPORT_WIDTH: ${BROWSER_VIEWPORT_WIDTH:-1280}
-      BROWSER_VIEWPORT_HEIGHT: ${BROWSER_VIEWPORT_HEIGHT:-800}
-      BROWSER_DEVICE_SCALE_FACTOR: ${BROWSER_DEVICE_SCALE_FACTOR:-1.5}
-      BROWSER_FRAME_QUALITY: ${BROWSER_FRAME_QUALITY:-80}
-      BROWSER_FRAME_INTERVAL_MS: ${BROWSER_FRAME_INTERVAL_MS:-30}
-      # Agent 模式：公网访问必须经本进程内 Egress Proxy（127.0.0.1，仅 Chromium 可见）
-      BROWSER_AGENT_ENABLED: ${BROWSER_AGENT_ENABLED:-true}
-      BROWSER_EGRESS_ENABLED: ${BROWSER_EGRESS_ENABLED:-true}
-      BROWSER_EGRESS_PORT: ${BROWSER_EGRESS_PORT:-9310}
-      BROWSER_EGRESS_ALLOWED_PORTS: ${BROWSER_EGRESS_ALLOWED_PORTS:-80,443,8080,8443}
-      BROWSER_EGRESS_ALLOWED_DOMAINS: ${BROWSER_EGRESS_ALLOWED_DOMAINS:-}
-      BROWSER_EGRESS_BLOCKED_DOMAINS: ${BROWSER_EGRESS_BLOCKED_DOMAINS:-}
-      BROWSER_INTERNAL_ALLOWLIST: ${BROWSER_INTERNAL_ALLOWLIST:-}
-      BROWSER_MAX_TABS: ${BROWSER_MAX_TABS:-8}
-      BROWSER_SNAPSHOT_MAX_ELEMENTS: ${BROWSER_SNAPSHOT_MAX_ELEMENTS:-120}
-      BROWSER_SNAPSHOT_MAX_TEXT: ${BROWSER_SNAPSHOT_MAX_TEXT:-2000}
-      BROWSER_ACTION_TIMEOUT_SECONDS: ${BROWSER_ACTION_TIMEOUT_SECONDS:-20}
-      BROWSER_MAX_DOWNLOAD_MB: ${BROWSER_MAX_DOWNLOAD_MB:-50}
-      BROWSER_MAX_UPLOAD_MB: ${BROWSER_MAX_UPLOAD_MB:-25}
-    shm_size: 256m
-    mem_limit: 1g
-    pids_limit: 512
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:9300/health', timeout=3)\""]
-      interval: 20s
-      timeout: 5s
-      start_period: 15s
-      retries: 5
-    networks:
-      # 不加入默认网络：浏览器无法直接访问 MySQL / Redis / Runner / Docker；
-      # 公网访问只经进程内 Egress Proxy，Preview 访问只经 preview-proxy
-      - browser_api
-      - browser_preview
-    depends_on:
-      preview-proxy:
         condition: service_started
 
   # ── Knowledge Ingestion Worker：Docling / OCR / Embedding / Qdrant 写入 ──
   # 独立进程（API 请求进程不执行 CPU 密集型解析）；数据库 Job 队列 + Lease/Heartbeat
   knowledge-worker:
+    image: general-agent-platform/knowledge-worker:${APP_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: docker/knowledge-worker.Dockerfile
@@ -584,12 +552,13 @@ services:
   workspace-sandbox-image:
     image: ${SANDBOX_IMAGE:-general-agent-platform/workspace-sandbox:1.0.0}
     build:
-      context: ../sandbox
-      dockerfile: Dockerfile
+      context: ../docker/sandbox
+      dockerfile: ../docker/workspace-sandbox.Dockerfile
     profiles: ["sandbox-image"]
     command: ["true"]
 
   project_verifier:
+    image: general-agent-platform/project-verifier:${APP_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: docker/project-verifier.Dockerfile
@@ -618,9 +587,10 @@ services:
       - project_verifier_queue:/var/lib/project-verifier
 
   asr:
-    image: general-agent-platform-asr:local
+    image: general-agent-platform/asr:${APP_IMAGE_TAG:-local}
     build:
-      context: ../deploy/asr
+      context: ../docker/asr
+      dockerfile: ../docker/asr.Dockerfile
     container_name: ai_plat_asr
     restart: unless-stopped
     volumes:
@@ -640,6 +610,7 @@ services:
       retries: 4
 
   frontend:
+    image: general-agent-platform/frontend:${APP_IMAGE_TAG:-latest}
     build:
       context: ../frontend
       dockerfile: ../docker/frontend.Dockerfile
@@ -674,9 +645,3 @@ networks:
   langfuse:
     external: true
     name: langfuse-deploy_default
-  # Browser Control Plane：Backend ↔ browser-service
-  browser_api:
-    name: ai-generalplat_browser_api
-  # Browser → Preview Proxy：只用于 Preview Grant 预览访问
-  browser_preview:
-    name: ai-generalplat_browser_preview

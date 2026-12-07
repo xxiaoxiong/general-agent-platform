@@ -36,7 +36,13 @@ os.environ.setdefault("CONVERSATION_MEMORY_INDEX_ENABLED", "false")
 # 需要 Langfuse 行为的测试自行 monkeypatch settings（见 test_observability_langfuse）
 os.environ.setdefault("LANGFUSE_PUBLIC_KEY", "")
 os.environ.setdefault("LANGFUSE_SECRET_KEY", "")
-# Browser Automation 默认关闭：避免真实 .env 中的 BROWSER_SERVICE_TOKEN 让所有测试
-# 会话自动装配 browser_* 工具（浏览器相关用例自行 monkeypatch 开启）
+# Browser Automation 默认关闭：避免所有测试会话自动装配 browser_* 工具
+# （浏览器相关用例自行 monkeypatch 开启）
 os.environ.setdefault("BROWSER_AGENT_ENABLED", "false")
-os.environ.setdefault("BROWSER_SERVICE_TOKEN", "")
+# Computer Runtime 需要真实 Docker / Runner；单元测试默认关闭，避免生产默认值
+# 让所有既有用例被迫满足 SANDBOX_ENABLED / 镜像 Digest 等部署前置条件。
+# Computer 相关用例显式 monkeypatch COMPUTER_RUNTIME_ENABLED=True。
+os.environ.setdefault("COMPUTER_RUNTIME_ENABLED", "false")
+# 生产默认模板是 computer-browser；单元测试若不针对模板本身，使用不存在的
+# 测试模板名走基础资源档，避免所有 provisioning 用例被迫要求 Computer/Digest。
+os.environ.setdefault("SANDBOX_RUNTIME_TEMPLATE", "test-none")

@@ -1,0 +1,8181 @@
+{
+  "minutes": 120.0,
+  "samples": 120,
+  "fps": {
+    "min": 32.4,
+    "mean": 32.97
+  },
+  "frame_age_p95": {
+    "max": 23.0,
+    "mean": 21.68
+  },
+  "heap_bytes": {
+    "max": 81400000,
+    "first": 18200000,
+    "last": 81400000
+  },
+  "failures": [],
+  "status": "PASS",
+  "samples_detail": [
+    {
+      "at": "2026-12-06T23:13:54",
+      "elapsed_s": 1.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 324,
+        "fps": 32.4,
+        "interval_ms": {
+          "count": 323,
+          "min": 22.5,
+          "mean": 30.84,
+          "p50": 30.8,
+          "p95": 32.2,
+          "max": 39.5
+        },
+        "frame_age_ms": {
+          "count": 325,
+          "min": 5,
+          "mean": 14.29,
+          "p50": 15.0,
+          "p95": 21.8,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "854.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:14:54",
+      "elapsed_s": 61.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.3,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 31.8,
+          "max": 38.1
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.14,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "856.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:15:54",
+      "elapsed_s": 121.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 22.9,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 31.8,
+          "max": 40.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 13.9,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "864.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:16:54",
+      "elapsed_s": 181.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 21.8,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 39.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.15,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "866.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:17:54",
+      "elapsed_s": 241.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 21.6,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 32.06,
+          "max": 39.8
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 4,
+          "mean": 13.86,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "867.3MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:18:54",
+      "elapsed_s": 301.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.3,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.17,
+          "max": 38.7
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.0,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "873.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:19:54",
+      "elapsed_s": 361.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.5,
+          "mean": 30.84,
+          "p50": 30.7,
+          "p95": 32.2,
+          "max": 38.9
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.57,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "871.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:20:54",
+      "elapsed_s": 421.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.2,
+          "mean": 30.83,
+          "p50": 30.8,
+          "p95": 31.9,
+          "max": 37.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.25,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "874.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:21:54",
+      "elapsed_s": 481.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.2,
+          "mean": 30.82,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 36.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.17,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "872.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:22:54",
+      "elapsed_s": 541.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.4,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 32.06,
+          "max": 38.1
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.28,
+          "p50": 15.0,
+          "p95": 21.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "875.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:23:54",
+      "elapsed_s": 601.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 26.5,
+          "mean": 30.78,
+          "p50": 30.8,
+          "p95": 31.86,
+          "max": 34.1
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.03,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "873MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:24:54",
+      "elapsed_s": 661.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.1,
+          "mean": 30.82,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 38.8
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.46,
+          "p50": 15.0,
+          "p95": 21.0,
+          "max": 31
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "873.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:25:54",
+      "elapsed_s": 721.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 26.6,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 36.2
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.24,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "874.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:26:54",
+      "elapsed_s": 781.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 26.9,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 32.16,
+          "max": 34.6
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.24,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "876.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:27:54",
+      "elapsed_s": 841.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.5,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.2,
+          "max": 38.0
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.18,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "874.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:28:54",
+      "elapsed_s": 901.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.1,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 31.97,
+          "max": 36.8
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 4,
+          "mean": 14.1,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "876.8MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:29:54",
+      "elapsed_s": 961.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 26.1,
+          "mean": 30.84,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 36.6
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.39,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "876.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:30:54",
+      "elapsed_s": 1021.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.2,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 36.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.18,
+          "p50": 15.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "877.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:31:54",
+      "elapsed_s": 1081.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.5,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.4
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.26,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "879.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:32:54",
+      "elapsed_s": 1141.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.2,
+          "mean": 30.82,
+          "p50": 30.8,
+          "p95": 32.1,
+          "max": 38.2
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.48,
+          "p50": 14.5,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 18200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "883.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:33:54",
+      "elapsed_s": 1201.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.2,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.2,
+          "max": 37.2
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 4,
+          "mean": 13.82,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "885MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:34:54",
+      "elapsed_s": 1261.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.5,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 38.6
+        },
+        "frame_age_ms": {
+          "count": 329,
+          "min": 5,
+          "mean": 14.62,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "887.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:35:54",
+      "elapsed_s": 1321.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.1,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.17,
+          "max": 37.7
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.47,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "884.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:36:54",
+      "elapsed_s": 1381.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.3,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 32.07,
+          "max": 37.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.39,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "885.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:37:54",
+      "elapsed_s": 1441.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.6,
+          "mean": 30.83,
+          "p50": 30.7,
+          "p95": 32.2,
+          "max": 36.4
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.66,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "885.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:38:54",
+      "elapsed_s": 1501.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.0,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.3
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.4,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "885MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:39:54",
+      "elapsed_s": 1561.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.3,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.8
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 4,
+          "mean": 13.73,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "885.3MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:40:54",
+      "elapsed_s": 1621.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.8,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.06,
+          "max": 36.3
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 13.98,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "886.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:41:54",
+      "elapsed_s": 1681.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 24.0,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 31.96,
+          "max": 37.1
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.11,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "886.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:42:54",
+      "elapsed_s": 1741.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.5,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 31.96,
+          "max": 35.8
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.56,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "882.3MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:43:54",
+      "elapsed_s": 1801.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 26.7,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 31.8,
+          "max": 35.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 13.87,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "883.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:44:54",
+      "elapsed_s": 1861.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.7,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 36.6
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.9,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "886.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:45:54",
+      "elapsed_s": 1921.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.0,
+          "mean": 30.79,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 38.3
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 13.82,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "884.3MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:46:54",
+      "elapsed_s": 1981.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.8,
+          "mean": 30.82,
+          "p50": 30.8,
+          "p95": 32.2,
+          "max": 36.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.39,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "887MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:47:54",
+      "elapsed_s": 2041.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.4,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 31.9,
+          "max": 39.0
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.64,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "886.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:48:54",
+      "elapsed_s": 2101.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 22.8,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 38.6
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.14,
+          "p50": 14.0,
+          "p95": 21.5,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "886.8MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:49:54",
+      "elapsed_s": 2161.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.1,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 38.6
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.54,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "887.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:50:54",
+      "elapsed_s": 2221.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 26.4,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 31.86,
+          "max": 34.7
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 13.88,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "889.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:51:54",
+      "elapsed_s": 2281.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 22.8,
+          "mean": 30.85,
+          "p50": 30.8,
+          "p95": 32.06,
+          "max": 38.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.73,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "889.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:52:54",
+      "elapsed_s": 2341.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 21.3,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.17,
+          "max": 40.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.5,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 31200000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "889.8MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:53:54",
+      "elapsed_s": 2401.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.7,
+          "mean": 30.84,
+          "p50": 30.8,
+          "p95": 32.1,
+          "max": 37.8
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.55,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "889.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:54:54",
+      "elapsed_s": 2461.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.5,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 37.7
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.08,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "890.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:55:54",
+      "elapsed_s": 2521.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.8,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 31.97,
+          "max": 36.5
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.53,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "889.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:56:54",
+      "elapsed_s": 2581.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.7,
+          "mean": 30.85,
+          "p50": 30.7,
+          "p95": 32.3,
+          "max": 47.8
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.69,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 32
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "889.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:57:54",
+      "elapsed_s": 2641.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.8,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 36.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.4,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "890.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:58:54",
+      "elapsed_s": 2701.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 26,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 35.4
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.09,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "888.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-06T23:59:54",
+      "elapsed_s": 2761.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 25.9,
+          "mean": 30.82,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 36.1
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 13.95,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "889.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:00:54",
+      "elapsed_s": 2821.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.3,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.2,
+          "max": 39.0
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.14,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "886.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:01:54",
+      "elapsed_s": 2881.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 1.1,
+          "mean": 30.83,
+          "p50": 30.7,
+          "p95": 32.36,
+          "max": 53.5
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 4,
+          "mean": 14.7,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 62
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "889.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:02:54",
+      "elapsed_s": 2941.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.1,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 36.0
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.62,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "895.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:03:54",
+      "elapsed_s": 3001.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.1,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 36.9
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.0,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "893.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:04:54",
+      "elapsed_s": 3061.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.1,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 38.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.41,
+          "p50": 15.0,
+          "p95": 21.5,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "896.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:05:54",
+      "elapsed_s": 3121.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 25.4,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.58,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "896.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:06:54",
+      "elapsed_s": 3181.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.5,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.06,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "897.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:07:54",
+      "elapsed_s": 3241.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.5,
+          "mean": 30.83,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 47.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.15,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "898.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:08:54",
+      "elapsed_s": 3301.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.3,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 36.3
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.34,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "898.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:09:54",
+      "elapsed_s": 3361.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.5,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 38.0
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.63,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "898.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:10:54",
+      "elapsed_s": 3421.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 22.8,
+          "mean": 30.75,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 38.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.31,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 29
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:11:54",
+      "elapsed_s": 3481.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.4,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 38.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.21,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "898MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:12:54",
+      "elapsed_s": 3541.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.7,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 37.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.04,
+          "p50": 14.0,
+          "p95": 21.5,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 44700000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:13:54",
+      "elapsed_s": 3601.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.4,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 38.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.1,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "893.3MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:14:54",
+      "elapsed_s": 3661.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 22.5,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 32.06,
+          "max": 39.0
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.06,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "898.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:15:54",
+      "elapsed_s": 3721.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 22.8,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 31.96,
+          "max": 39.7
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.13,
+          "p50": 14.0,
+          "p95": 21.45,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "898.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:16:54",
+      "elapsed_s": 3781.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 21.8,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 39.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.75,
+          "p50": 15.0,
+          "p95": 23.0,
+          "max": 34
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:17:54",
+      "elapsed_s": 3841.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.8,
+          "mean": 30.79,
+          "p50": 30.8,
+          "p95": 31.8,
+          "max": 38.3
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.81,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:18:54",
+      "elapsed_s": 3901.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 22.9,
+          "mean": 30.82,
+          "p50": 30.8,
+          "p95": 31.9,
+          "max": 40.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.23,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 32
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:19:54",
+      "elapsed_s": 3961.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.6,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 37.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.36,
+          "p50": 15.0,
+          "p95": 21.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:20:54",
+      "elapsed_s": 4021.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 27.8,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 31.96,
+          "max": 34.3
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.5,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:21:54",
+      "elapsed_s": 4081.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.9,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 31.96,
+          "max": 37.6
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.38,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "900.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:22:54",
+      "elapsed_s": 4141.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.1,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 32.06,
+          "max": 36.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.5,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "900.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:23:54",
+      "elapsed_s": 4201.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 22.8,
+          "mean": 30.76,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 39.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.5,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "898.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:24:54",
+      "elapsed_s": 4261.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.9,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 38
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.57,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.3MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:25:54",
+      "elapsed_s": 4321.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.4,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 31.96,
+          "max": 36.6
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.22,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "900MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:26:54",
+      "elapsed_s": 4381.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.9,
+          "mean": 30.76,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.53,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "898.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:27:54",
+      "elapsed_s": 4441.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.3,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 38.6
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.33,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "900.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:28:54",
+      "elapsed_s": 4501.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.6,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.26,
+          "max": 36.7
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.5,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "899.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:29:54",
+      "elapsed_s": 4561.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 25.1,
+          "mean": 30.74,
+          "p50": 30.65,
+          "p95": 32.1,
+          "max": 36.6
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 4,
+          "mean": 14.02,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 22
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "900.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:30:54",
+      "elapsed_s": 4621.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.1,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 32.1,
+          "max": 36.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.33,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "900.3MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:31:54",
+      "elapsed_s": 4681.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.4,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.52,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "895.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:32:54",
+      "elapsed_s": 4741.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.3,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 32.2,
+          "max": 35.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 6,
+          "mean": 15.08,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 31
+        }
+      },
+      "resource": {
+        "heap_bytes": 47400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "900.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:33:54",
+      "elapsed_s": 4801.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.4,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 38.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.47,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "902MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:34:54",
+      "elapsed_s": 4861.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.2,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 31.8,
+          "max": 37.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.28,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "902.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:35:54",
+      "elapsed_s": 4921.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.5,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 38.1
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.58,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "901.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:36:54",
+      "elapsed_s": 4981.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.1,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 38.7
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.11,
+          "p50": 14.5,
+          "p95": 21.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "903.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:37:54",
+      "elapsed_s": 5041.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 21.5,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 39.0
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.77,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "902.3MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:38:54",
+      "elapsed_s": 5101.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 23.6,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.3
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.85,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "901.8MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:39:54",
+      "elapsed_s": 5161.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 22.9,
+          "mean": 30.85,
+          "p50": 30.8,
+          "p95": 32.06,
+          "max": 37.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.65,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "901.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:40:54",
+      "elapsed_s": 5221.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.3,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 38.2
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.22,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "902.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:41:54",
+      "elapsed_s": 5281.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 26.6,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 35.7
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.35,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "902.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:42:54",
+      "elapsed_s": 5341.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.9,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 31.9,
+          "max": 38.3
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.15,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "904.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:43:54",
+      "elapsed_s": 5401.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 24.4,
+          "mean": 30.79,
+          "p50": 30.75,
+          "p95": 32.16,
+          "max": 36.6
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.8,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "900MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:44:54",
+      "elapsed_s": 5461.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.5,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 38.6
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.89,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "901.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:45:54",
+      "elapsed_s": 5521.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.4,
+          "mean": 30.84,
+          "p50": 30.8,
+          "p95": 32.1,
+          "max": 37.2
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.63,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "902MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:46:54",
+      "elapsed_s": 5581.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 22.6,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 39.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.75,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "902.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:47:54",
+      "elapsed_s": 5641.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.1,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.16,
+          "max": 38.4
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.12,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "905.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:48:54",
+      "elapsed_s": 5701.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.8,
+          "mean": 30.82,
+          "p50": 30.8,
+          "p95": 31.96,
+          "max": 35.7
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.21,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "905.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:49:54",
+      "elapsed_s": 5761.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.8,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 36.9
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.9,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "904.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:50:54",
+      "elapsed_s": 5821.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.9,
+          "mean": 30.83,
+          "p50": 30.8,
+          "p95": 32.1,
+          "max": 35.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 6,
+          "mean": 15.21,
+          "p50": 15.0,
+          "p95": 22.5,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "901.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:51:54",
+      "elapsed_s": 5881.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 23.2,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 32.06,
+          "max": 37.7
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.52,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 26
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "905.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:52:54",
+      "elapsed_s": 5941.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.2,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 32.3,
+          "max": 37.5
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 15.05,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 53500000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "902.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:53:54",
+      "elapsed_s": 6001.3,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 25.3,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 31.9,
+          "max": 35.9
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.23,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "906.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:54:54",
+      "elapsed_s": 6061.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 21.3,
+          "mean": 30.79,
+          "p50": 30.8,
+          "p95": 32.2,
+          "max": 40.1
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 15.08,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "906.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:55:54",
+      "elapsed_s": 6121.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 25.2,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 36.8
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.38,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "906.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:56:54",
+      "elapsed_s": 6181.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 21.4,
+          "mean": 30.85,
+          "p50": 30.8,
+          "p95": 32.1,
+          "max": 39.4
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 4,
+          "mean": 13.83,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "905.8MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:57:54",
+      "elapsed_s": 6241.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 26.6,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 31.96,
+          "max": 34
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 13.96,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "906.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:58:54",
+      "elapsed_s": 6301.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.1,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 31.9,
+          "max": 37.0
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.29,
+          "p50": 14.0,
+          "p95": 21.55,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "905.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T00:59:54",
+      "elapsed_s": 6361.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.3,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 31.96,
+          "max": 38.7
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.01,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "905.7MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:00:54",
+      "elapsed_s": 6421.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 331,
+        "fps": 33.1,
+        "interval_ms": {
+          "count": 330,
+          "min": 23.4,
+          "mean": 30.78,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 37.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.22,
+          "p50": 14.0,
+          "p95": 21.5,
+          "max": 29
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "907.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:01:54",
+      "elapsed_s": 6481.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.5,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 32.1,
+          "max": 37.8
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.14,
+          "p50": 15.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "906.5MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:02:54",
+      "elapsed_s": 6541.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 26.4,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 36.0
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.76,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "907.9MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:03:54",
+      "elapsed_s": 6601.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 22.8,
+          "mean": 30.81,
+          "p50": 30.8,
+          "p95": 31.96,
+          "max": 39.0
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.3,
+          "p50": 14.0,
+          "p95": 22.0,
+          "max": 29
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "906MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:04:54",
+      "elapsed_s": 6661.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.5,
+          "mean": 30.82,
+          "p50": 30.8,
+          "p95": 32.0,
+          "max": 37.8
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 4,
+          "mean": 14.13,
+          "p50": 14.0,
+          "p95": 21.5,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "906.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:05:54",
+      "elapsed_s": 6721.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.9,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 32.2,
+          "max": 37.3
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.29,
+          "p50": 15.0,
+          "p95": 21.5,
+          "max": 25
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "907.6MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:06:54",
+      "elapsed_s": 6781.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 24.7,
+          "mean": 30.8,
+          "p50": 30.7,
+          "p95": 32.17,
+          "max": 38.0
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.53,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 27
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "909.1MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:07:54",
+      "elapsed_s": 6841.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.7,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 37.3
+        },
+        "frame_age_ms": {
+          "count": 332,
+          "min": 5,
+          "mean": 14.65,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "908.8MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:08:54",
+      "elapsed_s": 6901.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.4,
+          "mean": 30.78,
+          "p50": 30.7,
+          "p95": 31.9,
+          "max": 36.2
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.05,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "908.2MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:09:54",
+      "elapsed_s": 6961.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.8,
+          "mean": 30.79,
+          "p50": 30.7,
+          "p95": 32.0,
+          "max": 37.4
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 14.42,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "908MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:10:54",
+      "elapsed_s": 7021.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 23.6,
+          "mean": 30.8,
+          "p50": 30.8,
+          "p95": 32.06,
+          "max": 38.5
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.58,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 24
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "907.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:11:54",
+      "elapsed_s": 7081.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 330,
+        "fps": 33.0,
+        "interval_ms": {
+          "count": 329,
+          "min": 24.3,
+          "mean": 30.77,
+          "p50": 30.7,
+          "p95": 32.06,
+          "max": 37.7
+        },
+        "frame_age_ms": {
+          "count": 331,
+          "min": 5,
+          "mean": 14.54,
+          "p50": 15.0,
+          "p95": 22.0,
+          "max": 28
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "907.4MiB / 4GiB",
+        "error": ""
+      }
+    },
+    {
+      "at": "2026-12-07T01:12:54",
+      "elapsed_s": 7141.4,
+      "frames": {
+        "duration_s": 10.0,
+        "frames": 329,
+        "fps": 32.9,
+        "interval_ms": {
+          "count": 328,
+          "min": 23.5,
+          "mean": 30.81,
+          "p50": 30.7,
+          "p95": 32.2,
+          "max": 38
+        },
+        "frame_age_ms": {
+          "count": 330,
+          "min": 5,
+          "mean": 13.99,
+          "p50": 14.0,
+          "p95": 21.0,
+          "max": 23
+        }
+      },
+      "resource": {
+        "heap_bytes": 81400000,
+        "heap_limit": 3760000000,
+        "canvas": [
+          619,
+          516
+        ],
+        "css": [
+          619,
+          516
+        ],
+        "dpr": 1
+      },
+      "health": {
+        "status": "ok",
+        "version": "2.0.0"
+      },
+      "sandbox": {
+        "id": 163,
+        "generation": 7,
+        "observed_state": "ready"
+      },
+      "services": [
+        {
+          "id": 41,
+          "name": "e2e-fixture",
+          "state": "healthy"
+        },
+        {
+          "id": 42,
+          "name": "e2e-fixture-2",
+          "state": "healthy"
+        },
+        {
+          "id": 43,
+          "name": "e2e-webapp",
+          "state": "healthy"
+        }
+      ],
+      "container": {
+        "raw": "908.1MiB / 4GiB",
+        "error": ""
+      }
+    }
+  ]
+}

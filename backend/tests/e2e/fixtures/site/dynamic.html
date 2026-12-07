@@ -1,0 +1,10 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>E12 Dynamic</title>
+<style>html,body{margin:0;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c" width="1280" height="800"></canvas>
+<script>
+const c=document.getElementById('c');const ctx=c.getContext('2d');let n=0;
+function draw(){n++;ctx.fillStyle=`hsl(${n*7%360},80%,50%)`;ctx.fillRect(0,0,1280,800);
+ctx.fillStyle='#fff';ctx.font='48px sans-serif';ctx.fillText('E12 '+n,50,100);
+requestAnimationFrame(draw);}draw();
+</script></body></html>

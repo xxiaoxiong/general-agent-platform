@@ -1,0 +1,32 @@
+{
+    "sandbox_id":  163,
+    "generation":  7,
+    "container_id":  "674091df5f93612afafa21719be01817352dffa15635ea9d55f6107a51dc3345",
+    "cases":  [
+                  {
+                      "path":  "/etc/passwd",
+                      "http_status":  502,
+                      "rejected":  true,
+                      "error":  "Sandbox 操作失败（HTTP 400）：路径越界（仅允许 /workspace 之下）: /etc/passwd"
+                  },
+                  {
+                      "path":  "../../etc/passwd",
+                      "http_status":  502,
+                      "rejected":  true,
+                      "error":  "Sandbox 操作失败（HTTP 400）：路径越界（仅允许 /workspace 之下）: ../../etc/passwd"
+                  },
+                  {
+                      "path":  "/workspace/../etc/passwd",
+                      "http_status":  502,
+                      "rejected":  true,
+                      "error":  "Sandbox 操作失败（HTTP 400）：路径越界（仅允许 /workspace 之下）: /workspace/../etc/passwd"
+                  },
+                  {
+                      "path":  "/workspace/gap-symlink-test",
+                      "http_status":  502,
+                      "rejected":  true,
+                      "error":  "Sandbox 操作失败（HTTP 400）：路径越界（仅允许 /workspace 之下）: /workspace/gap-symlink-test"
+                  }
+              ],
+    "status":  "PASS"
+}

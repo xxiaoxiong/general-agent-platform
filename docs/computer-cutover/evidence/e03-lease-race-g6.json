@@ -1,0 +1,23 @@
+{
+  "run_id": "e03-lease-g6",
+  "session_id": "br915ddae83285481b866ecca52cc24c",
+  "sandbox_id": 136,
+  "generation": 6,
+  "after_takeover": {
+    "owner": "user",
+    "lease_version": 1
+  },
+  "agent_action_during_takeover": {
+    "error_class": "BrowserConfirmationRequired",
+    "message": "用户正在接管浏览器，Agent 操作已暂停。请停止本轮浏览器操作并说明当前进度；用户交还后可继续"
+  },
+  "after_stale_release": {
+    "owner": "none",
+    "lease_version": 2
+  },
+  "idempotent_release": {
+    "owner": "none",
+    "lease_version": 2
+  },
+  "status": "PASS"
+}

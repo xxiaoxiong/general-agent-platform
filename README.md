@@ -114,7 +114,7 @@ Vite 工程在容器内执行项目的 `npm run build`，再通过 Vite 预览�
 | MySQL / Redis / PostgreSQL | 宿主机回环地址 `127.0.0.1`，分别使用 `3308`、`6379` 与 `5433` |
 | ASR | Docker 项目网络中的 `http://asr:8000`，由平台后端转发 |
 
-登录后在「模型配置」登记模型服务、访问密钥和模型名称，再到「智能体对话」选择可用模型。启用 Langfuse 时，在 `docker/.env` 配置 `LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY` 和可访问的服务地址，浏览器跳转地址由 `LANGFUSE_PUBLIC_URL` 控制。语音服务的检查与停用见 [本地语音转写服务](deploy/asr/README.md)。
+登录后在「模型配置」登记模型服务、访问密钥和模型名称，再到「智能体对话」选择可用模型。启用 Langfuse 时，在 `docker/.env` 配置 `LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY` 和可访问的服务地址，浏览器跳转地址由 `LANGFUSE_PUBLIC_URL` 控制。语音服务的检查与停用见 [本地语音转写服务](docker/asr/README.md)。
 
 ## 本地开发
 
@@ -177,7 +177,7 @@ Vue 3、TypeScript、Vite 与 Element Plus 提供工作台。FastAPI 和异步 S
 | [backend/app/services/agent_runtime/](backend/app/services/agent_runtime/) | 智能体任务、Worker、流式事件和检查点 |
 | [backend/app/services/documents/](backend/app/services/documents/) | 文档规范、生成、编辑、审阅和预览 |
 | [frontend/src/](frontend/src/) | 工作台页面、文档组件、API 与导航 |
-| [docker/](docker/) · [deploy/asr/](deploy/asr/) | Compose 部署、镜像、监控和语音服务 |
+| [docker/](docker/) | Compose 部署、镜像、监控、语音服务与 Sandbox 运行时资产 |
 
 ## 项目资料与许可
 

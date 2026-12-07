@@ -293,17 +293,20 @@ async def test_browser_session_token_and_internal_url(monkeypatch):
     """浏览器会话 JWT 绑定 sid / user / workspace，内部 URL 只指向 Preview Proxy。"""
     from app.services.sandbox import browser
 
-    monkeypatch.setattr(settings, "BROWSER_SERVICE_TOKEN", "browser-token-1234567890")
+    monkeypatch.setattr(settings, "COMPUTER_RUNTIME_ENABLED", True)
+    monkeypatch.setattr(settings, "SANDBOX_RUNNER_CONTROL_URL", "http://sandbox-runner:9100")
+    monkeypatch.setattr(settings, "SANDBOX_RUNNER_TOKEN", "browser-token-1234567890")
     monkeypatch.setattr(settings, "PREVIEW_INTERNAL_BASE_DOMAIN", "preview.internal")
     monkeypatch.setattr(settings, "PREVIEW_PROXY_PORT", 8081)
     assert browser.browser_available() is True
     assert browser.build_internal_preview_url("tokentoken", "access-token") == (
         "http://tokentoken.preview.internal:8081/?access_token=access-token"
     )
-    token = browser.create_browser_session_token("bs1", 3, 7, 9, 120)
+    token = browser.create_browser_session_token("bs1", 3, 7, 9, 120, sandbox_id=12)
     payload = browser.decode_browser_session_token(token)
     assert payload["sid"] == "bs1" and payload["type"] == "browser"
     assert payload["wid"] == 7 and payload["svc"] == 9 and payload["sub"] == "3"
+    assert payload["sandbox"] == 12
     assert browser.decode_browser_session_token("not-a-jwt") is None
 
 

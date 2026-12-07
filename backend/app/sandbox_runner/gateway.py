@@ -22,7 +22,9 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.sandbox import SandboxInstance, WorkspaceService
-from app.services.sandbox.runtime import agent_token, computer_api_key
+from app.services.sandbox.runtime import (
+    agent_token, browser_service_token, computer_api_key,
+)
 
 logger = logging.getLogger("ai_plat.sandbox.runner.gateway")
 
@@ -205,6 +207,124 @@ async def proxy_aio(request: Request, sandbox_id: int, path: str):
     headers.pop("Authorization", None)
     headers["X-AIO-API-Key"] = computer_api_key(sandbox.id, sandbox.generation)
     return await _http_proxy(request, f"http://{ip}:{aio_port}/{path}", headers, timeout=600.0)
+
+
+@router.api_route(
+    "/gateway/sandboxes/{sandbox_id}/browser/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+)
+async def proxy_browser(request: Request, sandbox_id: int, path: str):
+    """Computer 内浏览器自动化服务（Playwright over CDP）。
+
+    - 固定目标端口 ``COMPUTER_BROWSER_PORT``，不接受任意 upstream；
+    - 浏览器进程与 Shell / 文件在同一 Sandbox 容器内；
+    - 令牌按 Sandbox + Generation 派生，不暴露给前端。
+    """
+    if not _authorized(request.headers.get("x-runner-token")):
+        return _error(401, "runner_auth_failed")
+    if _ENGINE is None:
+        return _error(503, "runner_not_ready")
+    if not settings.COMPUTER_RUNTIME_ENABLED:
+        return _error(404, "computer_runtime_disabled")
+    try:
+        ip, _meta = await _resolve(sandbox_id, int(settings.COMPUTER_BROWSER_PORT),
+                                   check_service=False)
+    except LookupError as exc:
+        return _error(404, str(exc))
+    sandbox = await _sandbox_row(sandbox_id)
+    token = browser_service_token(sandbox_id, sandbox.generation if sandbox else 0)
+    headers = _forward_headers(request, target_port=int(settings.COMPUTER_BROWSER_PORT))
+    headers.pop("Authorization", None)
+    headers["Authorization"] = f"Bearer {token}"
+    return await _http_proxy(
+        request,
+        f"http://{ip}:{int(settings.COMPUTER_BROWSER_PORT)}/{path}",
+        headers, timeout=600.0,
+    )
+
+
+@router.websocket("/gateway/sandboxes/{sandbox_id}/browser/{path:path}")
+async def proxy_browser_ws(websocket: WebSocket, sandbox_id: int, path: str):
+    """Browser UI 画面流（CDP screencast）与用户输入的双向 WebSocket。"""
+    token = websocket.headers.get("x-runner-token") or websocket.query_params.get("__token")
+    if not _authorized(token):
+        await websocket.close(code=4401)
+        return
+    if _ENGINE is None:
+        await websocket.close(code=1011)
+        return
+    if not settings.COMPUTER_RUNTIME_ENABLED:
+        await websocket.close(code=4404)
+        return
+    try:
+        ip, _meta = await _resolve(sandbox_id, int(settings.COMPUTER_BROWSER_PORT),
+                                   check_service=False)
+    except LookupError:
+        await websocket.close(code=4404)
+        return
+    sandbox = await _sandbox_row(sandbox_id)
+    browser_token = browser_service_token(sandbox_id, sandbox.generation if sandbox else 0)
+    port = int(settings.COMPUTER_BROWSER_PORT)
+    subprotocols = [
+        item.strip()
+        for item in (websocket.headers.get("sec-websocket-protocol") or "").split(",")
+        if item.strip()
+    ] or None
+    upstream_url = f"ws://{ip}:{port}/{path}"
+    query = _raw_query(websocket.scope, drop=("__token",))
+    if query:
+        upstream_url += f"?{query}"
+    try:
+        upstream = await websockets.connect(
+            upstream_url,
+            additional_headers={"Authorization": f"Bearer {browser_token}"},
+            subprotocols=subprotocols,
+            open_timeout=15,
+            ping_interval=None,
+            max_size=None,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.info("浏览器 WebSocket 上游连接失败 %s: %s", upstream_url, exc)
+        await websocket.close(code=1011)
+        return
+
+    await websocket.accept(subprotocol=upstream.subprotocol)
+
+    async def client_to_upstream():
+        try:
+            while True:
+                message = await websocket.receive()
+                if message.get("type") == "websocket.disconnect":
+                    break
+                if message.get("text") is not None:
+                    await upstream.send(message["text"])
+                elif message.get("bytes") is not None:
+                    await upstream.send(message["bytes"])
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            try:
+                await upstream.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def upstream_to_client():
+        try:
+            async for message in upstream:
+                if isinstance(message, bytes):
+                    await websocket.send_bytes(message)
+                else:
+                    await websocket.send_text(message)
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            try:
+                await websocket.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    await asyncio.gather(client_to_upstream(), upstream_to_client(),
+                         return_exceptions=True)
 
 
 @router.websocket("/gateway/sandboxes/{sandbox_id}/aio/ws/{path:path}")

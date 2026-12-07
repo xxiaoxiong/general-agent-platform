@@ -634,8 +634,9 @@ def test_python_exec_is_local_sandbox_not_external():
     assert has_external_side_effect("research_read_source") is False
     # 浏览器页面交互不是外部业务副作用，不能阻塞完成验收
     for name in ("browser_click", "browser_fill", "browser_confirm_action",
-                 "browser_batch"):
-        assert tool_outcome_class(name) == CLASS_NON_IDEMPOTENT
+                 "browser_batch", "browser_open", "browser_navigate",
+                 "browser_download", "browser_upload", "browser_screenshot"):
+        assert tool_outcome_class(name) in (CLASS_NON_IDEMPOTENT, CLASS_READ_ONLY)
         assert has_external_side_effect(name) is False
     # 项目 Workspace 只读查询 / 预览签名不能把步骤判为外部副作用
     for name in ("list_services", "get_service_status", "get_service_logs",

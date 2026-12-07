@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-07T03:08:00",
+  "environment": "MySQL 8 (ai_plat_mysql, 127.0.0.1:3308) / 测试库 ai_plat_migration_test",
+  "command": "TEST_MYSQL_MIGRATE_SYNC_DSN=mysql+pymysql://root:***@mysql:3306/ai_plat_migration_test pytest tests/test_migration_mysql.py -q",
+  "result": {
+    "passed": 3,
+    "failed": 0,
+    "duration_s": 46.96
+  },
+  "covered": [
+    "存量库从 a1b2c3d4e5f6 升级到 head",
+    "head downgrade -> d7e8f9a0b1c2 -> upgrade head 往返",
+    "MySQL 8 专属索引/唯一约束校验"
+  ],
+  "fixes_applied": [
+    "b1c2d3e4f5a6（Persistent Computer Runtime）：先删外键再删 runtime_template_id 索引",
+    "200e5a4725cf（Eval Runtime）：eval_traces 直接删表；eval_grades/eval_runs 先删外键再删索引",
+    "c3d4e5f6a7b8（Knowledge RAG）：MySQL 下先摘除 knowledge_base_id 外键，删索引后恢复",
+    "f0a1b2c3d4e5（Workspace Sandbox）：MySQL 下先删 agent_sessions.project_id 外键再删索引/列"
+  ],
+  "final_head": "9f8e7d6c5b4a",
+  "new_data_migration": "9f8e7d6c5b4a：退役未绑定 Computer 或 Sandbox 非 ready/代际不一致的活动旧浏览器会话（结构不变，downgrade 为 no-op）",
+  "live_precheck": {
+    "active_sessions": 25,
+    "to_retire": 24,
+    "will_stay": 1,
+    "will_stay_session": "br4bc2bb4dac4843e386171d06a6fd57 (sandbox 164 g8 ready)"
+  },
+  "note": "以上均为 MySQL 8 对“外键依赖索引”的限制（错误 1553/1828），SQLite 路径不受影响；迁移测试后最终回归为 1573 passed / 2 个顺序型超时（隔离复跑 2 passed）/ 13 skipped；新增 5 个配置用例前为 1570 passed / 13 skipped / 0 failed。"
+}

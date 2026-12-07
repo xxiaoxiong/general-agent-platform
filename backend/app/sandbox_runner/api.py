@@ -293,17 +293,28 @@ class SandboxRunnerAgent:
 
 
 _agent: Optional[SandboxRunnerAgent] = None
+_egress_proxy = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _agent
+    global _agent, _egress_proxy
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     if not settings.SANDBOX_ENABLED:
         logger.warning("SANDBOX_ENABLED=false：Runner 仍会启动但不会领取任务")
+    if settings.SANDBOX_EGRESS_PROXY_ENABLED:
+        # Sandbox 网络为 internal，唯一公网出口是这个代理；它运行在 Runner
+        # 进程内并监听所有 Sandbox 网络，策略与浏览器 Egress 完全一致。
+        from app.browser_service.egress import EgressProxy
+
+        _egress_proxy = EgressProxy(
+            host=settings.SANDBOX_EGRESS_PROXY_HOST,
+            port=int(settings.SANDBOX_EGRESS_PROXY_PORT),
+        )
+        await _egress_proxy.start()
     _agent = SandboxRunnerAgent()
     await _agent.start()
     try:
@@ -311,6 +322,9 @@ async def lifespan(app: FastAPI):
     finally:
         await _agent.stop()
         _agent = None
+        if _egress_proxy is not None:
+            await _egress_proxy.stop()
+            _egress_proxy = None
 
 
 app = FastAPI(title="Sandbox Runner", lifespan=lifespan)

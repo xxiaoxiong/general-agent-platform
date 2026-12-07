@@ -1,0 +1,57 @@
+{
+  "session_id": "br4bc2bb4dac4843e386171d06a6fd57",
+  "runner_container": "ai_plat_sandbox_runner",
+  "started_at": "2026-12-07T09:23:18",
+  "baseline": {
+    "found": true,
+    "session_id": "br4bc2bb4dac4843e386171d06a6fd57",
+    "status": "user_takeover",
+    "sandbox_id": 164,
+    "sandbox_generation": 8,
+    "mode": "local",
+    "alive": true,
+    "url": "http://127.0.0.1:18081/dynamic.html",
+    "title": "E12 Dynamic",
+    "tabs": 1
+  },
+  "stdout": {
+    "stop_rc": 0,
+    "stop_error": "",
+    "start_rc": 0,
+    "start_error": ""
+  },
+  "runner_stopped": {
+    "found": true,
+    "session_id": "br4bc2bb4dac4843e386171d06a6fd57",
+    "status": "user_takeover",
+    "sandbox_id": 164,
+    "sandbox_generation": 8,
+    "mode": "local",
+    "alive": false,
+    "error_class": "BrowserSessionInterrupted",
+    "error": "浏览器服务暂不可用：浏览器数据面暂不可达，请确认项目 Computer 与 Runner 正常",
+    "code": "browser_session_interrupted",
+    "status_code": 409
+  },
+  "recovered": {
+    "found": true,
+    "session_id": "br4bc2bb4dac4843e386171d06a6fd57",
+    "status": "user_takeover",
+    "sandbox_id": 164,
+    "sandbox_generation": 8,
+    "mode": "local",
+    "alive": true,
+    "url": "http://127.0.0.1:18081/dynamic.html",
+    "title": "E12 Dynamic",
+    "tabs": 1
+  },
+  "recovery_seconds": 3.8,
+  "assertions": {
+    "baseline_alive": true,
+    "runner_stopped_structured_error": true,
+    "same_session_recovered": true,
+    "legacy_fallback_absent": true
+  },
+  "status": "PASS",
+  "finished_at": "2026-12-07T09:23:30"
+}

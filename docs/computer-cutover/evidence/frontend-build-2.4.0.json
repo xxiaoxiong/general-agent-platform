@@ -1,0 +1,433 @@
+{
+    "command":  "npm --prefix frontend run build",
+    "exit_code":  0,
+    "duration_s":  23.37,
+    "status":  "PASS",
+    "tail":  [
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/UiDialog-Rxdx-tJj.js                                        \u001b[39m\u001b[1m\u001b[2m 88.14 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  27.26 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/AuditLog-DotuqMPr.js                                        \u001b[39m\u001b[1m\u001b[2m108.00 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  32.68 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/swimlanes-42K2YHIH-DgawB3NQ.js                              \u001b[39m\u001b[1m\u001b[2m117.40 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  42.98 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/sequenceDiagram-WJ2MYXX4-DEDVnsz8.js                        \u001b[39m\u001b[1m\u001b[2m117.68 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  31.39 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/architectureDiagram-5GKGNRK7-B47W5Qfp.js                    \u001b[39m\u001b[1m\u001b[2m152.08 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  43.32 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/Evaluation-Djbc8w1S.js                                      \u001b[39m\u001b[1m\u001b[2m153.57 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  45.99 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/index-DdKHQH4h.js                                           \u001b[39m\u001b[1m\u001b[2m224.95 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  86.55 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/WorkflowEditor-9uQ1WAO2.js                                  \u001b[39m\u001b[1m\u001b[2m255.21 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  83.65 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/katex-C5jXJg4s.js                                           \u001b[39m\u001b[1m\u001b[2m258.49 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip:  77.57 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/WorkspaceHome-B-FT5m7T.js                                   \u001b[39m\u001b[1m\u001b[2m391.40 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip: 130.53 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/cytoscape.esm-Di_ihNId.js                                   \u001b[39m\u001b[1m\u001b[2m451.13 kB\u001b[22m\u001b[1m\u001b[22m\u001b[2m │ gzip: 144.49 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/echarts-DslrLLKl.js                                         \u001b[39m\u001b[1m\u001b[33m536.55 kB\u001b[39m\u001b[22m\u001b[2m │ gzip: 180.87 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/mermaid.core-B3aPlzOO.js                                    \u001b[39m\u001b[1m\u001b[33m622.92 kB\u001b[39m\u001b[22m\u001b[2m │ gzip: 144.75 kB\u001b[22m",
+                 "\u001b[2mdist/\u001b[22m\u001b[36massets/cynefin-OW5HDTMX-CxFKy6Bh.js                                \u001b[39m\u001b[1m\u001b[33m690.59 kB\u001b[39m\u001b[22m\u001b[2m │ gzip: 155.09 kB\u001b[22m",
+                 {
+                     "Exception":  {
+                                       "SerializedRemoteException":  null,
+                                       "SerializedRemoteInvocationInfo":  null,
+                                       "ErrorRecord":  {
+                                                           "Exception":  "System.Management.Automation.ParentContainsErrorRecordException: \u001b[33m",
+                                                           "TargetObject":  null,
+                                                           "CategoryInfo":  "NotSpecified: (:) [], ParentContainsErrorRecordException",
+                                                           "FullyQualifiedErrorId":  "RuntimeException",
+                                                           "ErrorDetails":  null,
+                                                           "InvocationInfo":  null,
+                                                           "ScriptStackTrace":  null,
+                                                           "PipelineIterationInfo":  ""
+                                                       },
+                                       "WasThrownFromThrowStatement":  false,
+                                       "Message":  "\u001b[33m",
+                                       "Data":  {
+
+                                                },
+                                       "InnerException":  null,
+                                       "TargetSite":  null,
+                                       "StackTrace":  null,
+                                       "HelpLink":  null,
+                                       "Source":  null,
+                                       "HResult":  -2146233087
+                                   },
+                     "TargetObject":  "\u001b[33m",
+                     "CategoryInfo":  {
+                                          "Category":  0,
+                                          "Activity":  "",
+                                          "Reason":  "RemoteException",
+                                          "TargetName":  "\u001b[33m",
+                                          "TargetType":  "String"
+                                      },
+                     "FullyQualifiedErrorId":  "NativeCommandErrorMessage",
+                     "ErrorDetails":  null,
+                     "InvocationInfo":  {
+                                            "MyCommand":  {
+                                                              "Path":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Extension":  ".exe",
+                                                              "Definition":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Source":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Version":  "22.23.1.0",
+                                                              "Visibility":  0,
+                                                              "OutputType":  "System.String",
+                                                              "Name":  "node.exe",
+                                                              "CommandType":  32,
+                                                              "ModuleName":  "",
+                                                              "Module":  null,
+                                                              "RemotingCapability":  1,
+                                                              "Parameters":  null,
+                                                              "ParameterSets":  null
+                                                          },
+                                            "BoundParameters":  {
+
+                                                                },
+                                            "UnboundArguments":  [
+
+                                                                 ],
+                                            "ScriptLineNumber":  1,
+                                            "OffsetInLine":  1,
+                                            "HistoryId":  -1,
+                                            "ScriptName":  "",
+                                            "Line":  "\u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node.exe\" \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node_modules/npm/bin/npm-cli.js\" --prefix frontend run build",
+                                            "PositionMessage":  "所在位置 行:1 字符: 1\r\n+ \u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219 ...\r\n+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+                                            "PSScriptRoot":  "",
+                                            "PSCommandPath":  null,
+                                            "InvocationName":  "\u0026",
+                                            "PipelineLength":  0,
+                                            "PipelinePosition":  0,
+                                            "ExpectingInput":  false,
+                                            "CommandOrigin":  1,
+                                            "DisplayScriptPosition":  null
+                                        },
+                     "ScriptStackTrace":  "在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 1 行\r\n在 \u003cScriptBlock\u003e、C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\npm.ps1 中: 第 47 行\r\n在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 15 行",
+                     "PipelineIterationInfo":  [
+                                                   0,
+                                                   0
+                                               ],
+                     "writeErrorStream":  true,
+                     "PSMessageDetails":  null
+                 },
+                 {
+                     "Exception":  {
+                                       "SerializedRemoteException":  null,
+                                       "SerializedRemoteInvocationInfo":  null,
+                                       "ErrorRecord":  {
+                                                           "Exception":  "System.Management.Automation.ParentContainsErrorRecordException: (!) Some chunks are larger than 500 kB after minification. Consider:",
+                                                           "TargetObject":  null,
+                                                           "CategoryInfo":  "NotSpecified: (:) [], ParentContainsErrorRecordException",
+                                                           "FullyQualifiedErrorId":  "RuntimeException",
+                                                           "ErrorDetails":  null,
+                                                           "InvocationInfo":  null,
+                                                           "ScriptStackTrace":  null,
+                                                           "PipelineIterationInfo":  ""
+                                                       },
+                                       "WasThrownFromThrowStatement":  false,
+                                       "Message":  "(!) Some chunks are larger than 500 kB after minification. Consider:",
+                                       "Data":  {
+
+                                                },
+                                       "InnerException":  null,
+                                       "TargetSite":  null,
+                                       "StackTrace":  null,
+                                       "HelpLink":  null,
+                                       "Source":  null,
+                                       "HResult":  -2146233087
+                                   },
+                     "TargetObject":  "(!) Some chunks are larger than 500 kB after minification. Consider:",
+                     "CategoryInfo":  {
+                                          "Category":  0,
+                                          "Activity":  "",
+                                          "Reason":  "RemoteException",
+                                          "TargetName":  "(!) Some chunks are larger than 500 kB after minification. Consider:",
+                                          "TargetType":  "String"
+                                      },
+                     "FullyQualifiedErrorId":  "NativeCommandErrorMessage",
+                     "ErrorDetails":  null,
+                     "InvocationInfo":  {
+                                            "MyCommand":  {
+                                                              "Path":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Extension":  ".exe",
+                                                              "Definition":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Source":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Version":  "22.23.1.0",
+                                                              "Visibility":  0,
+                                                              "OutputType":  "System.String",
+                                                              "Name":  "node.exe",
+                                                              "CommandType":  32,
+                                                              "ModuleName":  "",
+                                                              "Module":  null,
+                                                              "RemotingCapability":  1,
+                                                              "Parameters":  null,
+                                                              "ParameterSets":  null
+                                                          },
+                                            "BoundParameters":  {
+
+                                                                },
+                                            "UnboundArguments":  [
+
+                                                                 ],
+                                            "ScriptLineNumber":  1,
+                                            "OffsetInLine":  1,
+                                            "HistoryId":  -1,
+                                            "ScriptName":  "",
+                                            "Line":  "\u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node.exe\" \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node_modules/npm/bin/npm-cli.js\" --prefix frontend run build",
+                                            "PositionMessage":  "所在位置 行:1 字符: 1\r\n+ \u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219 ...\r\n+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+                                            "PSScriptRoot":  "",
+                                            "PSCommandPath":  null,
+                                            "InvocationName":  "\u0026",
+                                            "PipelineLength":  0,
+                                            "PipelinePosition":  0,
+                                            "ExpectingInput":  false,
+                                            "CommandOrigin":  1,
+                                            "DisplayScriptPosition":  null
+                                        },
+                     "ScriptStackTrace":  "在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 1 行\r\n在 \u003cScriptBlock\u003e、C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\npm.ps1 中: 第 47 行\r\n在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 15 行",
+                     "PipelineIterationInfo":  [
+                                                   0,
+                                                   0
+                                               ],
+                     "writeErrorStream":  true,
+                     "PSMessageDetails":  null
+                 },
+                 {
+                     "Exception":  {
+                                       "SerializedRemoteException":  null,
+                                       "SerializedRemoteInvocationInfo":  null,
+                                       "ErrorRecord":  {
+                                                           "Exception":  "System.Management.Automation.ParentContainsErrorRecordException: - Using dynamic import() to code-split the application",
+                                                           "TargetObject":  null,
+                                                           "CategoryInfo":  "NotSpecified: (:) [], ParentContainsErrorRecordException",
+                                                           "FullyQualifiedErrorId":  "RuntimeException",
+                                                           "ErrorDetails":  null,
+                                                           "InvocationInfo":  null,
+                                                           "ScriptStackTrace":  null,
+                                                           "PipelineIterationInfo":  ""
+                                                       },
+                                       "WasThrownFromThrowStatement":  false,
+                                       "Message":  "- Using dynamic import() to code-split the application",
+                                       "Data":  {
+
+                                                },
+                                       "InnerException":  null,
+                                       "TargetSite":  null,
+                                       "StackTrace":  null,
+                                       "HelpLink":  null,
+                                       "Source":  null,
+                                       "HResult":  -2146233087
+                                   },
+                     "TargetObject":  "- Using dynamic import() to code-split the application",
+                     "CategoryInfo":  {
+                                          "Category":  0,
+                                          "Activity":  "",
+                                          "Reason":  "RemoteException",
+                                          "TargetName":  "- Using dynamic import() to code-split the application",
+                                          "TargetType":  "String"
+                                      },
+                     "FullyQualifiedErrorId":  "NativeCommandErrorMessage",
+                     "ErrorDetails":  null,
+                     "InvocationInfo":  {
+                                            "MyCommand":  {
+                                                              "Path":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Extension":  ".exe",
+                                                              "Definition":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Source":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Version":  "22.23.1.0",
+                                                              "Visibility":  0,
+                                                              "OutputType":  "System.String",
+                                                              "Name":  "node.exe",
+                                                              "CommandType":  32,
+                                                              "ModuleName":  "",
+                                                              "Module":  null,
+                                                              "RemotingCapability":  1,
+                                                              "Parameters":  null,
+                                                              "ParameterSets":  null
+                                                          },
+                                            "BoundParameters":  {
+
+                                                                },
+                                            "UnboundArguments":  [
+
+                                                                 ],
+                                            "ScriptLineNumber":  1,
+                                            "OffsetInLine":  1,
+                                            "HistoryId":  -1,
+                                            "ScriptName":  "",
+                                            "Line":  "\u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node.exe\" \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node_modules/npm/bin/npm-cli.js\" --prefix frontend run build",
+                                            "PositionMessage":  "所在位置 行:1 字符: 1\r\n+ \u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219 ...\r\n+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+                                            "PSScriptRoot":  "",
+                                            "PSCommandPath":  null,
+                                            "InvocationName":  "\u0026",
+                                            "PipelineLength":  0,
+                                            "PipelinePosition":  0,
+                                            "ExpectingInput":  false,
+                                            "CommandOrigin":  1,
+                                            "DisplayScriptPosition":  null
+                                        },
+                     "ScriptStackTrace":  "在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 1 行\r\n在 \u003cScriptBlock\u003e、C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\npm.ps1 中: 第 47 行\r\n在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 15 行",
+                     "PipelineIterationInfo":  [
+                                                   0,
+                                                   0
+                                               ],
+                     "writeErrorStream":  true,
+                     "PSMessageDetails":  null
+                 },
+                 {
+                     "Exception":  {
+                                       "SerializedRemoteException":  null,
+                                       "SerializedRemoteInvocationInfo":  null,
+                                       "ErrorRecord":  {
+                                                           "Exception":  "System.Management.Automation.ParentContainsErrorRecordException: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks",
+                                                           "TargetObject":  null,
+                                                           "CategoryInfo":  "NotSpecified: (:) [], ParentContainsErrorRecordException",
+                                                           "FullyQualifiedErrorId":  "RuntimeException",
+                                                           "ErrorDetails":  null,
+                                                           "InvocationInfo":  null,
+                                                           "ScriptStackTrace":  null,
+                                                           "PipelineIterationInfo":  ""
+                                                       },
+                                       "WasThrownFromThrowStatement":  false,
+                                       "Message":  "- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks",
+                                       "Data":  {
+
+                                                },
+                                       "InnerException":  null,
+                                       "TargetSite":  null,
+                                       "StackTrace":  null,
+                                       "HelpLink":  null,
+                                       "Source":  null,
+                                       "HResult":  -2146233087
+                                   },
+                     "TargetObject":  "- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks",
+                     "CategoryInfo":  {
+                                          "Category":  0,
+                                          "Activity":  "",
+                                          "Reason":  "RemoteException",
+                                          "TargetName":  "- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks",
+                                          "TargetType":  "String"
+                                      },
+                     "FullyQualifiedErrorId":  "NativeCommandErrorMessage",
+                     "ErrorDetails":  null,
+                     "InvocationInfo":  {
+                                            "MyCommand":  {
+                                                              "Path":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Extension":  ".exe",
+                                                              "Definition":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Source":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Version":  "22.23.1.0",
+                                                              "Visibility":  0,
+                                                              "OutputType":  "System.String",
+                                                              "Name":  "node.exe",
+                                                              "CommandType":  32,
+                                                              "ModuleName":  "",
+                                                              "Module":  null,
+                                                              "RemotingCapability":  1,
+                                                              "Parameters":  null,
+                                                              "ParameterSets":  null
+                                                          },
+                                            "BoundParameters":  {
+
+                                                                },
+                                            "UnboundArguments":  [
+
+                                                                 ],
+                                            "ScriptLineNumber":  1,
+                                            "OffsetInLine":  1,
+                                            "HistoryId":  -1,
+                                            "ScriptName":  "",
+                                            "Line":  "\u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node.exe\" \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node_modules/npm/bin/npm-cli.js\" --prefix frontend run build",
+                                            "PositionMessage":  "所在位置 行:1 字符: 1\r\n+ \u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219 ...\r\n+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+                                            "PSScriptRoot":  "",
+                                            "PSCommandPath":  null,
+                                            "InvocationName":  "\u0026",
+                                            "PipelineLength":  0,
+                                            "PipelinePosition":  0,
+                                            "ExpectingInput":  false,
+                                            "CommandOrigin":  1,
+                                            "DisplayScriptPosition":  null
+                                        },
+                     "ScriptStackTrace":  "在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 1 行\r\n在 \u003cScriptBlock\u003e、C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\npm.ps1 中: 第 47 行\r\n在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 15 行",
+                     "PipelineIterationInfo":  [
+                                                   0,
+                                                   0
+                                               ],
+                     "writeErrorStream":  true,
+                     "PSMessageDetails":  null
+                 },
+                 {
+                     "Exception":  {
+                                       "SerializedRemoteException":  null,
+                                       "SerializedRemoteInvocationInfo":  null,
+                                       "ErrorRecord":  {
+                                                           "Exception":  "System.Management.Automation.ParentContainsErrorRecordException: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001b[39m",
+                                                           "TargetObject":  null,
+                                                           "CategoryInfo":  "NotSpecified: (:) [], ParentContainsErrorRecordException",
+                                                           "FullyQualifiedErrorId":  "RuntimeException",
+                                                           "ErrorDetails":  null,
+                                                           "InvocationInfo":  null,
+                                                           "ScriptStackTrace":  null,
+                                                           "PipelineIterationInfo":  ""
+                                                       },
+                                       "WasThrownFromThrowStatement":  false,
+                                       "Message":  "- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001b[39m",
+                                       "Data":  {
+
+                                                },
+                                       "InnerException":  null,
+                                       "TargetSite":  null,
+                                       "StackTrace":  null,
+                                       "HelpLink":  null,
+                                       "Source":  null,
+                                       "HResult":  -2146233087
+                                   },
+                     "TargetObject":  "- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001b[39m",
+                     "CategoryInfo":  {
+                                          "Category":  0,
+                                          "Activity":  "",
+                                          "Reason":  "RemoteException",
+                                          "TargetName":  "- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001b[39m",
+                                          "TargetType":  "String"
+                                      },
+                     "FullyQualifiedErrorId":  "NativeCommandErrorMessage",
+                     "ErrorDetails":  null,
+                     "InvocationInfo":  {
+                                            "MyCommand":  {
+                                                              "Path":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Extension":  ".exe",
+                                                              "Definition":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Source":  "C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\node.exe",
+                                                              "Version":  "22.23.1.0",
+                                                              "Visibility":  0,
+                                                              "OutputType":  "System.String",
+                                                              "Name":  "node.exe",
+                                                              "CommandType":  32,
+                                                              "ModuleName":  "",
+                                                              "Module":  null,
+                                                              "RemotingCapability":  1,
+                                                              "Parameters":  null,
+                                                              "ParameterSets":  null
+                                                          },
+                                            "BoundParameters":  {
+
+                                                                },
+                                            "UnboundArguments":  [
+
+                                                                 ],
+                                            "ScriptLineNumber":  1,
+                                            "OffsetInLine":  1,
+                                            "HistoryId":  -1,
+                                            "ScriptName":  "",
+                                            "Line":  "\u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node.exe\" \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052/node_modules/npm/bin/npm-cli.js\" --prefix frontend run build",
+                                            "PositionMessage":  "所在位置 行:1 字符: 1\r\n+ \u0026 \"C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219 ...\r\n+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+                                            "PSScriptRoot":  "",
+                                            "PSCommandPath":  null,
+                                            "InvocationName":  "\u0026",
+                                            "PipelineLength":  0,
+                                            "PipelinePosition":  0,
+                                            "ExpectingInput":  false,
+                                            "CommandOrigin":  1,
+                                            "DisplayScriptPosition":  null
+                                        },
+                     "ScriptStackTrace":  "在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 1 行\r\n在 \u003cScriptBlock\u003e、C:\\Users\\Administrator\\AppData\\Local\\fnm_multishells\\38184_1796219233052\\npm.ps1 中: 第 47 行\r\n在 \u003cScriptBlock\u003e、\u003c无文件\u003e 中: 第 15 行",
+                     "PipelineIterationInfo":  [
+                                                   0,
+                                                   0
+                                               ],
+                     "writeErrorStream":  true,
+                     "PSMessageDetails":  null
+                 },
+                 "\u001b[32m✓ built in 15.17s\u001b[39m"
+             ]
+}

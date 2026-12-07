@@ -39,7 +39,7 @@ async def session_row(monkeypatch):
     monkeypatch.setattr(BrowserUrlPolicy, "check_navigation", _no_dns)
 
     async def _create(session_id, *, mode, url, width, height, allowed_origins=None,
-                      persistent=False):
+                      persistent=False, ttl_seconds=0):
         return {"id": session_id, "url": url, "title": "", "tab_id": "tab_1"}
 
     async def _get(session_id):

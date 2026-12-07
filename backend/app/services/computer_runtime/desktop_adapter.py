@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import re
 import shlex
+import uuid
 
 from . import aio_client
 from .exceptions import ComputerCapabilityUnavailable, ComputerNotReady, ComputerRuntimeError
@@ -79,12 +80,26 @@ async def _run(sandbox_id: int, command: str, timeout: float = 60.0) -> dict:
 
 
 async def screenshot(sandbox_id: int) -> dict:
-    data = await _run(
+    # AIO /v1/bash/exec 会把 stdout 截断到 50KB，1280x1024 PNG 的 base64
+    # 通常超过该上限。先把截图落盘，再用文件 API 读取完整 base64。
+    token = uuid.uuid4().hex
+    png_path = f"/tmp/gap-desktop-{token}.png"
+    b64_path = f"/tmp/gap-desktop-{token}.b64"
+    await _run(
         sandbox_id,
-        f"DISPLAY={DISPLAY} import -window root png:- | base64 -w0",
+        f"DISPLAY={DISPLAY} import -window root {png_path} && "
+        f"base64 -w0 {png_path} > {b64_path}",
         timeout=90.0,
     )
-    encoded = str(data.get("stdout") or data.get("output") or "").strip()
+    try:
+        data = await aio_client.read_file(sandbox_id, b64_path)
+        encoded = str((data or {}).get("content") or "").strip()
+    finally:
+        try:
+            await _run(
+                sandbox_id, f"rm -f {png_path} {b64_path}", timeout=15.0)
+        except Exception:  # noqa: BLE001 清理失败不影响截图
+            pass
     if not encoded:
         raise ComputerRuntimeError("桌面截图失败：未返回图像数据")
     try:

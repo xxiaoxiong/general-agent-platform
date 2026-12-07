@@ -17,6 +17,9 @@ export interface BrowserSessionView {
   status: string
   run_id?: string | null
   project_id?: number | null
+  workspace_id?: number | null
+  sandbox_id?: number | null
+  sandbox_generation?: number | null
   current_url: string
   current_title: string
   control_owner: 'none' | 'agent' | 'user'

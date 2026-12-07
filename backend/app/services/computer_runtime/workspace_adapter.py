@@ -82,6 +82,15 @@ async def list_dir(sandbox_id: int, path: str = WORKSPACE_ROOT) -> dict:
     return await agent_client.list_dir(sandbox_id, safe_workspace_path(path))
 
 
+async def edit_file(
+    sandbox_id: int, path: str, old_string: str, new_string: str,
+    replace_all: bool = False,
+) -> dict:
+    return await agent_client.edit_file(
+        sandbox_id, safe_workspace_path(path), old_string, new_string, replace_all,
+    )
+
+
 async def delete_path(sandbox_id: int, path: str) -> dict:
     return await agent_client.delete_path(sandbox_id, safe_workspace_path(path))
 

@@ -24,15 +24,18 @@ TEMPLATE_FULL = "computer-full"
 # 第一阶段固定三档；后续新增模板只需在 DEFAULT_TEMPLATES 注册并保持版本化。
 DEFAULT_TEMPLATES = (
     {
+        # 旧交互式基础模板：保留行用于历史 Sandbox 解析，但不再向新 Sandbox 播种。
+        # 生产配置同时拒绝 SANDBOX_RUNTIME_TEMPLATE=workspace-basic（任务书 P1/P7）。
         "name": TEMPLATE_BASIC,
         "version": 1,
-        "display_name": "基础工作区（Shell / Files）",
-        "description": "不启动桌面与项目内浏览器，保持现有轻量 Sandbox 行为。",
+        "display_name": "基础工作区（已停用）",
+        "description": "旧版轻量 Sandbox；交互式 Agent 不再允许新建该模板。",
         "image_setting": "SANDBOX_IMAGE",
         "capabilities": {"shell": True, "files": True},
         "browser_enabled": False,
         "desktop_enabled": False,
         "computer_use_enabled": False,
+        "enabled": False,
         "shm_size_bytes": 64 * 1024 * 1024,
         "security_profile": {
             "read_only_rootfs": True,
@@ -44,26 +47,28 @@ DEFAULT_TEMPLATES = (
     },
     {
         "name": TEMPLATE_BROWSER,
-        "version": 1,
-        "display_name": "Computer（Browser / CDP / Browser UI）",
-        "description": "项目内 Chromium + CDP + Browser UI，不启动完整桌面。",
+        "version": 2,
+        "display_name": "Computer（Browser / Desktop / Computer Use）",
+        "description": "项目内 Chromium + CDP + Browser UI + Xvnc/noVNC 桌面。",
         "image_setting": "COMPUTER_IMAGE",
         "capabilities": {
             "shell": True, "files": True, "browser": True,
             "browser_ui": True, "cdp": True,
+            "desktop": True, "vnc": True, "computer_use": True,
         },
         "browser_enabled": True,
-        "desktop_enabled": False,
-        "computer_use_enabled": False,
+        "desktop_enabled": True,
+        "computer_use_enabled": True,
         "shm_size_bytes_setting": "COMPUTER_BROWSER_SHM_BYTES",
         "security_profile": {
             "read_only_rootfs": False,
             "writable_paths": [
                 "/home/gem/.config", "/home/gem/.cache",
-                "/home/gem/.local", "/tmp",
+                "/home/gem/.local", "/run", "/tmp",
             ],
             "browser_profile_mount": "/home/gem/.config",
             "aio_port": 8080,
+            "desktop": True,
             "env": {
                 "HOME": "/home/gem",
                 "NPM_CONFIG_PREFIX": "/home/gem/.npm-global",
@@ -137,16 +142,36 @@ def _template_defaults(item: dict) -> dict:
         "computer_use_enabled": bool(item["computer_use_enabled"]),
         "shm_size_bytes": int(shm or 64 * 1024 * 1024),
         "security_profile": dict(item["security_profile"]),
-        "enabled": True,
+        "enabled": bool(item.get("enabled", True)),
     }
+
+
+_LEGACY_AIO_IMAGE = "ghcr.io/agent-infra/sandbox:1.11.0"
 
 
 async def ensure_default_templates(db: AsyncSession) -> None:
-    """幂等播种模板（不覆盖管理员已修改的镜像与安全配置）。"""
-    existing = {
-        (row.name, int(row.version))
-        for row in (await db.execute(select(SandboxRuntimeTemplate))).scalars().all()
-    }
+    """幂等播种模板（不覆盖管理员已修改的镜像与安全配置）。
+
+    升级路径：旧版本播种的 computer-* 模板仍指向官方 AIO 镜像；当部署配置了
+    新的平台定制镜像时，只把「仍是旧默认值」的模板前移到新镜像，不覆盖管理员
+    手工改过的镜像或安全配置。
+    """
+    rows = (await db.execute(select(SandboxRuntimeTemplate))).scalars().all()
+    existing = {(row.name, int(row.version)) for row in rows}
+    target_image = (settings.COMPUTER_IMAGE or "").strip()
+    for row in rows:
+        if row.name == TEMPLATE_BASIC and row.enabled:
+            # 旧交互式基础模板退出：历史 Sandbox 仍可按 template_id 解析能力，
+            # 但新 Sandbox 不能再选择它（任务书 P1/P7）。
+            row.enabled = False
+        if (
+            row.name in (TEMPLATE_BROWSER, TEMPLATE_FULL)
+            and target_image
+            and (row.image or "").strip() == _LEGACY_AIO_IMAGE
+            and target_image != _LEGACY_AIO_IMAGE
+        ):
+            row.image = template_image()
+            row.image_digest = (settings.COMPUTER_IMAGE_DIGEST or "").strip() or None
     for item in DEFAULT_TEMPLATES:
         if (item["name"], int(item["version"])) in existing:
             continue
@@ -163,7 +188,7 @@ async def select_template(
     db: AsyncSession, name: Optional[str] = None,
 ) -> Optional[SandboxRuntimeTemplate]:
     """按名称取最高版本的启用模板；不存在返回 None（旧 Sandbox 兼容）。"""
-    target = (name or settings.SANDBOX_RUNTIME_TEMPLATE or TEMPLATE_BASIC).strip()
+    target = (name or settings.SANDBOX_RUNTIME_TEMPLATE or TEMPLATE_BROWSER).strip()
     if not target:
         return None
     return (await db.execute(

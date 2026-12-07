@@ -84,6 +84,12 @@ let serverViewport = {
   width: props.viewportWidth || 1280,
   height: props.viewportHeight || 800,
 }
+// 画面自适应：把真实“采集→绘制”帧率/帧龄回报给服务端，由服务端降码率/分辨率
+const STREAM_STATS_INTERVAL_MS = 2000
+let latestCapturedAt = 0
+let drawnFrames = 0
+let frameAges: number[] = []
+let statsTimer: number | undefined
 
 function absoluteWsUrl(raw: string): string {
   if (/^wss?:/i.test(raw)) return raw
@@ -102,6 +108,33 @@ function resetSession() {
   error.value = ''
   pendingFrame = null
   lastResizeKey = ''
+  latestCapturedAt = 0
+  drawnFrames = 0
+  frameAges = []
+}
+
+function startStreamStats() {
+  if (statsTimer) clearInterval(statsTimer)
+  drawnFrames = 0
+  frameAges = []
+  statsTimer = window.setInterval(() => {
+    if (document.visibilityState !== 'visible'
+        || !socket || socket.readyState !== WebSocket.OPEN) {
+      drawnFrames = 0
+      frameAges = []
+      return
+    }
+    if (drawnFrames >= 2) {
+      const total = frameAges.reduce((sum, value) => sum + value, 0)
+      send({
+        type: 'stream_stats',
+        fps: Math.round((drawnFrames / (STREAM_STATS_INTERVAL_MS / 1000)) * 10) / 10,
+        age_ms: frameAges.length ? Math.round(total / frameAges.length) : 0,
+      })
+    }
+    drawnFrames = 0
+    frameAges = []
+  }, STREAM_STATS_INTERVAL_MS)
 }
 
 function connect() {
@@ -123,6 +156,7 @@ function connect() {
     connecting.value = false
     reconnectAttempts = 0
     fitViewport()
+    startStreamStats()
   }
   socket.onmessage = (event: MessageEvent) => {
     if (typeof event.data === 'string') {
@@ -152,6 +186,10 @@ function cleanupSocket() {
     clearTimeout(reconnectTimer)
     reconnectTimer = undefined
   }
+  if (statsTimer) {
+    clearInterval(statsTimer)
+    statsTimer = undefined
+  }
   if (socket) {
     try {
       socket.close(1000)
@@ -170,7 +208,10 @@ function handleControl(raw: string) {
   } catch {
     return
   }
-  if (message?.type === 'viewport') {
+  if (message?.type === 'frame') {
+    const captured = Number(message.captured_at_ms) || 0
+    if (captured > 0) latestCapturedAt = captured
+  } else if (message?.type === 'viewport') {
     const width = Number(message.width) || serverViewport.width
     const height = Number(message.height) || serverViewport.height
     serverViewport = { width, height }
@@ -210,6 +251,14 @@ async function queueFrame(frame: ArrayBuffer) {
         if (target.height !== bitmap.height) target.height = bitmap.height
         target.getContext('2d')?.drawImage(bitmap, 0, 0)
         hasFrame.value = true
+        drawnFrames += 1
+        if (latestCapturedAt > 0) {
+          const age = Date.now() - latestCapturedAt
+          if (age >= 0 && age < 60000) {
+            frameAges.push(age)
+            if (frameAges.length > 240) frameAges.splice(0, frameAges.length - 240)
+          }
+        }
         if (error.value.startsWith('浏览器连接异常')) error.value = ''
       }
       bitmap.close()

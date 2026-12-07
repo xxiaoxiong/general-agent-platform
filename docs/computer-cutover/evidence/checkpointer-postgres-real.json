@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-12-07T03:00:00",
+  "environment": "PostgreSQL 16 (ai_plat_checkpoint_pg, 127.0.0.1:5433) / 测试库 gap_cp_test",
+  "command": "TEST_CHECKPOINT_PG_DSN=postgresql://ai_cp:***@checkpoint_pg:5432/gap_cp_test pytest tests/test_checkpointer_persistence.py -q",
+  "result": {
+    "passed": 10,
+    "failed": 0,
+    "duration_s": 8.81
+  },
+  "note": "真实 PostgreSQL Checkpointer 持久化用例通过；未使用 SQLite/内存替代。"
+}

@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.agent import AgentRun, AgentSession
+from app.models.browser import BrowserSession
+from app.models.computer import ComputerAccessTicket
 from app.models.sandbox import (
     SandboxCommandOperation, SandboxEvent, SandboxInstance, SandboxJob,
     SandboxResourceProfile, SandboxRunnerNode, SandboxRuntimeTemplate,
@@ -95,18 +97,27 @@ async def active_sandbox(db: AsyncSession, workspace_id: int) -> Optional[Sandbo
 
 
 async def latest_sandbox(db: AsyncSession, workspace_id: int) -> Optional[SandboxInstance]:
+    """当前 Sandbox：排除已删除代际，避免旧 Generation 覆盖新环境。"""
     return (await db.execute(
         select(SandboxInstance)
-        .where(SandboxInstance.workspace_id == workspace_id)
+        .where(
+            SandboxInstance.workspace_id == workspace_id,
+            SandboxInstance.desired_state != "deleted",
+        )
         .order_by(SandboxInstance.generation.desc())
         .limit(1)
     )).scalars().first()
 
 
 async def _next_generation(db: AsyncSession, workspace_id: int) -> int:
+    # 加锁读最新一代：MySQL REPEATABLE READ 下普通 SELECT 可能看不到并发事务
+    # 刚提交的 Generation，导致多个请求都算出 1 并撞唯一约束。
     value = (await db.execute(
-        select(func.max(SandboxInstance.generation)).where(
-            SandboxInstance.workspace_id == workspace_id)
+        select(SandboxInstance.generation)
+        .where(SandboxInstance.workspace_id == workspace_id)
+        .order_by(SandboxInstance.generation.desc())
+        .limit(1)
+        .with_for_update()
     )).scalar()
     return int(value or 0) + 1
 
@@ -217,12 +228,48 @@ async def provision_workspace(
 
     try:
         await scheduler.lock_owner_for_quota(db, workspace.owner_user_id)
+        # 关键幂等：等待用户锁期间，其他并发请求可能已经创建并提交 Sandbox。
+        # 必须用加锁读（最新已提交版本）重新读取并复用；普通 SELECT 在
+        # REPEATABLE READ 下仍看不到并发事务刚提交的行。
+        existing = (await db.execute(
+            select(SandboxInstance)
+            .where(
+                SandboxInstance.workspace_id == workspace.id,
+                SandboxInstance.desired_state != "deleted",
+            )
+            .order_by(SandboxInstance.generation.desc())
+            .limit(1)
+            .with_for_update()
+        )).scalars().first()
+        if existing is not None and existing.desired_state != "deleted":
+            if existing.observed_state in ACTIVE_OBSERVED_STATES:
+                if existing.desired_state != "running":
+                    await request_lifecycle(db, workspace, existing, "start", requested_by)
+                return existing
+            if existing.observed_state == "stopped":
+                await request_lifecycle(db, workspace, existing, "start", requested_by)
+                return existing
         await scheduler.check_quota(db, workspace.owner_user_id, workspace.tenant_id)
+        template = await templates.select_template(db)
         profile = await get_profile(db, profile_name)
+        if (
+            profile_name is None and template is not None
+            and (template.browser_enabled or template.desktop_enabled)
+        ):
+            # 浏览器/桌面模板必须使用 Computer 档；调用方未显式选档时自动切换，
+            # 避免 256 PID / 1GiB 的默认档在 Chromium new_page 时 pthread EAGAIN。
+            profile = await get_profile(db, "computer") or profile
+        if (
+            template is not None and (template.browser_enabled or template.desktop_enabled)
+            and int(profile.pid_limit) < 1024
+        ):
+            raise SandboxOperationError(
+                f"资源档 {profile.name} 不满足 Computer 模板要求（pid_limit="
+                f"{profile.pid_limit} < 1024），请改用 computer / large 档"
+            )
         if workspace.resource_profile_id != profile.id:
             workspace.resource_profile_id = profile.id
             workspace.storage_quota_bytes = int(profile.disk_quota_bytes)
-        template = await templates.select_template(db)
         if template is not None and (template.browser_enabled or template.desktop_enabled):
             if not settings.COMPUTER_RUNTIME_ENABLED:
                 raise SandboxOperationError(
@@ -491,6 +538,36 @@ async def report_sandbox_states(
                          "reason": "sandbox_not_registered_or_workspace_mismatch"},
             )
             continue
+        previous_container = (sandbox.container_id or "").strip()
+        reported_container = str(item.get("container_id") or "").strip()
+        if (
+            previous_container and reported_container
+            and previous_container != reported_container
+        ):
+            # 同 Generation 容器被重建：旧 PTY / CDP / Tab / 票据全部失效。
+            # 必须显式标记 runtime_lost，不能让前端或 Agent 继续连到新容器。
+            try:
+                from app.services.computer_gateway import access_ticket
+                from app.services.computer_runtime import session_manager
+
+                invalidated = await session_manager.invalidate_runtime_sessions(
+                    db, sandbox.workspace_id, sandbox,
+                )
+                await access_ticket.revoke_for_generation(
+                    db, sandbox.workspace_id, sandbox.id, sandbox.generation,
+                )
+                await emit_event(
+                    db, "computer.runtime_recreated",
+                    workspace_id=sandbox.workspace_id, sandbox_id=sandbox.id,
+                    generation=sandbox.generation,
+                    payload={
+                        "previous_container_id": previous_container,
+                        "container_id": reported_container,
+                        "invalidated_browser_sessions": len(invalidated),
+                    },
+                )
+            except Exception as exc:  # noqa: BLE001 上报路径不能因失效处理失败而中断
+                logger.warning("容器重建后会话失效处理失败 sandbox=%s: %s", sandbox.id, exc)
         sandbox.container_id = item.get("container_id") or sandbox.container_id
         sandbox.container_name = item.get("container_name") or sandbox.container_name
         sandbox.container_ip = item.get("container_ip") or sandbox.container_ip
@@ -767,6 +844,37 @@ async def _workspace_has_active_run(db: AsyncSession, project_id: int) -> bool:
     return count > 0
 
 
+async def _workspace_has_live_computer_session(
+    db: AsyncSession, workspace_id: int, now,
+) -> bool:
+    """是否有正在使用的 Computer 会话/访问票据。
+
+    空闲回收不能只看 Run：用户可能在没有 Agent Run 的情况下观察/接管浏览器，
+    或保持终端/桌面页打开。这些属于活跃使用，回收会直接中断用户操作。
+    """
+    live_statuses = (
+        "created", "starting", "ready", "agent_running",
+        "user_takeover", "waiting_approval",
+    )
+    browser = (await db.execute(
+        select(BrowserSession.id).where(
+            BrowserSession.workspace_id == int(workspace_id),
+            BrowserSession.status.in_(live_statuses),
+            BrowserSession.expires_at > now,
+        ).limit(1)
+    )).scalar_one_or_none()
+    if browser is not None:
+        return True
+    ticket = (await db.execute(
+        select(ComputerAccessTicket.id).where(
+            ComputerAccessTicket.workspace_id == int(workspace_id),
+            ComputerAccessTicket.revoked_at.is_(None),
+            ComputerAccessTicket.expires_at > now,
+        ).limit(1)
+    )).scalar_one_or_none()
+    return ticket is not None
+
+
 async def idle_reclaim(db: AsyncSession) -> int:
     """空闲 Sandbox 自动停止（只释放计算资源，保留 Volume；任务书 §8.6）。"""
     if int(settings.SANDBOX_IDLE_TIMEOUT or 0) <= 0:
@@ -796,6 +904,8 @@ async def idle_reclaim(db: AsyncSession) -> int:
         if last_active is None or (now - last_active).total_seconds() < timeout:
             continue
         if await _workspace_has_active_run(db, workspace.project_id):
+            continue
+        if await _workspace_has_live_computer_session(db, workspace.id, now):
             continue
         sandbox.desired_state = "stopped"
         sandbox.lifecycle_version = int(sandbox.lifecycle_version or 0) + 1
@@ -915,6 +1025,13 @@ def agent_token(sandbox_id: int, generation: int) -> str:
     return sha256_text(
         f"{settings.SANDBOX_RUNNER_TOKEN}:agent:{sandbox_id}:{generation}"
     )[:40]
+
+
+def browser_service_token(sandbox_id: int, generation: int) -> str:
+    """容器内浏览器自动化服务的派生令牌（Runner 注入 + Gateway 转发共用）。"""
+    return sha256_text(
+        f"{settings.SANDBOX_RUNNER_TOKEN}:browser:{sandbox_id}:{generation}"
+    )[:48]
 
 
 def computer_api_key(sandbox_id: int, generation: int) -> str:

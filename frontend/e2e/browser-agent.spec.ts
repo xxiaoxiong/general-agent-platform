@@ -1,9 +1,10 @@
 /**
- * Browser Agent Runtime 真实浏览器 E2E（已部署栈 + 真实 browser-service）。
+ * Browser Agent Runtime 真实浏览器 E2E（已部署栈 + Workspace Computer 内 Chromium）。
  *
  * 前置：
  * - E2E_USERNAME / E2E_PASSWORD（可登录账号）
- * - 后端已配置 BROWSER_SERVICE_TOKEN，browser-service 已启动且 `BROWSER_AGENT_ENABLED=true`
+ * - 后端 `COMPUTER_RUNTIME_ENABLED=true`、目标项目 Computer 已 ready，
+ *   且 `BROWSER_AGENT_ENABLED=true`
  * - 可选 E2E_BROWSER_URL（默认 https://example.com）
  *
  * 覆盖：Agent 浏览器会话创建 → 面板画面 → 用户接管 → 交还 Agent →
@@ -53,7 +54,7 @@ test('Agent 浏览器：画面 / 接管 / 交还 / 刷新恢复 / 关闭', async
     data: { conversation_id: conversationId, url: TARGET_URL, keep_open: true },
   })
   if (created.status() === 503 || created.status() === 403) {
-    test.skip(true, '浏览器服务未启用（BROWSER_SERVICE_TOKEN / BROWSER_AGENT_ENABLED）')
+    test.skip(true, 'Computer 浏览器未启用（BROWSER_AGENT_ENABLED / Computer ready）')
   }
   expect(created.ok(), await created.text()).toBeTruthy()
   const session = await created.json()

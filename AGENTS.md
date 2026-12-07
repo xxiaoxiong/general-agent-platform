@@ -61,8 +61,9 @@ frontend/
                       #   sandbox 等，index.ts 仅作薄 barrel re-export）
   src/views/          # 页面组件（workspace/、system/ 等按业务分子文件夹）
   src/features/       # 业务功能组件（run/ documents/ preview/）
-sandbox/              # workspace-sandbox 基础镜像（Dockerfile + workspace_agent.py）
 docker/               # docker-compose.yml + Dockerfile + entrypoint + grafana
+  sandbox/            # Sandbox 运行时资产（workspace_agent.py + computer 入口/配置）
+  asr/                # ASR 运行时源码与说明
 docs/                 # 需求设计、任务书、阶段交付说明（历史文档，勿改写）
 ```
 
@@ -96,7 +97,7 @@ docker compose -f docker/docker-compose.yml up -d
 docker compose -f docker/docker-compose.yml logs -f backend
 
 # Workspace Sandbox（项目级持久化开发环境）
-docker build -t general-agent-platform/workspace-sandbox:1.0.0 sandbox
+docker build -f docker/workspace-sandbox.Dockerfile -t general-agent-platform/workspace-sandbox:1.0.0 sandbox
 docker compose -f docker/docker-compose.yml --profile sandbox up -d
 # 真实 Docker 集成测试（在挂载 socket 的 Runner 容器内执行）
 docker compose -f docker/docker-compose.yml run --rm -e SANDBOX_DOCKER_TEST=1 \
@@ -166,7 +167,7 @@ cd backend && python -m alembic upgrade head
 23. **项目会话的验收/续做/冻结/附件指纹必须读 Sandbox**：`completion._collect_evidence`、`prepare_completion_continuation`、`freeze_artifacts_async`、新产物 ZIP、`resolve_attachment_refs_async` 都按会话后端分流（项目会话 → `/workspace`，存量会话 → `data/agent_files/...`）。只改宿主机会话目录会出现“用户看得见文件、验收却报没有写入记录”的假失败。
 24. **每个 Sandbox 一个 bridge 网络，必须管理好生命周期**：删除时先断开 Runner 再删网络；Runner 启动/对账周期清理无容器的孤儿网络（仅清理创建超过 10 分钟的网络，防误删 Provision 中的网络）；并发多时配置 `SANDBOX_NETWORK_SUBNET_POOL`，否则 Docker 默认地址池耗尽会报 `all predefined address pools have been fully subnetted`（新环境创建 400）。
 25. **Sandbox 长期服务必须监听 `0.0.0.0` 且由 `start_service` 管理**：`execute_command` 结束后 workspace-agent 会清理残留后台进程（`&`/nohup 启动的 dev server 不可用）；健康检查同时探测 IPv4/IPv6 回环与容器非回环 IP，仅监听 localhost 会标记 unhealthy 并写提示；`start_service` 启动前检测端口占用；同名同端口服务停止后可用新命令重新启动（更新原记录）。
-26. **内置浏览器是独立 `browser-service` 进程**：`app/browser_service` 用无头 Chromium + CDP screencast，经 `{token}.preview.internal`（Preview Proxy，Grant 校验）访问 Sandbox；不挂 Docker Socket、不映射端口、不加入 Sandbox 网络。`BROWSER_SERVICE_TOKEN` 为空时 fail-closed；镜像必须安装 `uvicorn[standard]`（否则 WebSocket 升级 404）；Nginx `/api/v2/workspaces/browser-sessions/` 必须转发 `Upgrade`，Vite dev 代理需 `ws: true`。会话 JWT 绑定用户/项目/服务，WS 连接每次复核 ACL。
+26. **内置浏览器运行在项目 Workspace Computer 内**：`app/browser_service` 打入 `general-agent-platform/computer-sandbox`，在容器内监听 9300 并通过 CDP 连接同一容器的 Chromium(9222)；Backend 只经 Runner Gateway + 派生令牌访问，`browser_sessions` 持久化 `sandbox_id/generation`。不得回退独立全局 browser-service 或 Backend 宿主 Chromium；容器端口不映射宿主。`BROWSER_SERVICE_TOKEN` 为空时 fail-closed；Nginx `/api/v2/browser/sessions/.../stream` 与 `/api/v2/workspaces/browser-sessions/` 必须转发 `Upgrade`，Vite dev 代理需 `ws: true`。WS 连接每次复核 ACL 与控制租约。
 27. **Preview Proxy / Runner Gateway 必须原样转发查询串**：不要用 `request.query_params` 重新编码（空值标记会变成 `key=`）。Vite 的 `?vue&type=style&index=0&lang.css` 被改写后会把样式模块当直接 CSS 返回，浏览器执行 CSS 报 `Unexpected token '*'`、页面白屏。使用 `_forward_query` / `_raw_query` 保留原始 query string。
 28. **Knowledge 解析 / OCR / Embedding 只在 `knowledge-worker` 执行**：Backend 请求进程只做控制面与检索查询；不要在 API 里恢复 `BackgroundTasks` 长任务。Job 以 MySQL 为权威队列（Lease/Heartbeat/attempt），Redis 最多做唤醒。
 29. **Embedding 模型 / 维度变更必须开新 Generation**：Qdrant Collection 由 `模型+维度` 决定，Payload 带 `index_generation_id`；检索过滤只能由服务端注入，不允许模型/前端传任意 kb/owner 条件。维度不匹配必须显式失败，不得静默写入。
@@ -227,8 +228,8 @@ cd backend && python -m alembic upgrade head
 83. **评测口径不能替代生产质量结论**：`scripts/conversation_memory_eval.py` 默认关闭会话 Reranker（确定性），评测集是 18 个合成会话 / 32 条事实决策查询，不覆盖存量缺口、当前会话自我指涉、乱码与“聊过哪些主题”目录场景；这些由 `test_conversation_memory.py` 的单测与部署后真实库探针覆盖，禁止把合成集 100% 当作生产质量证明。
 84. **存量消息必须兼容三种历史形态**：早期 Assistant 消息常见 `content=""`（正文在 `steps.final_chunk`）、缺少 `message_id`、以及只有用户消息没有回复（中断/文档任务）。索引器必须分别回退 `steps` 文本、生成 `syn:` 合成 ID（检索校验忽略该前缀）、保留孤立用户轮次；只读 `content` 会让存量会话覆盖率跌破 10%。改索引结构必须递增 `CONVERSATION_MEMORY_INDEX_VERSION` 触发新代际回填，不要指望重启自动重扫旧代际。
 
-85. **Browser Preview 与 Agent 模式必须继续隔离**：Preview 只允许 `*.preview.internal` + Preview Proxy 端口；Agent 只允许公网 HTTP(S)，经 `browser_service/egress.py` 出口代理。禁止通过删除 `_allowed_url()` 域名限制来“顺手开放公网”，否则 Preview Grant 边界失效。
-86. **Browser Service 不在默认 Docker 网络**：它只加入 `browser_api`（Backend）与 `browser_preview`（Preview Proxy）；不要在 compose 里加回 `default`，否则浏览器可直连 MySQL / Redis / Runner / Docker Socket。公网访问只走进程内 Egress Proxy（127.0.0.1）。
+85. **Browser local 与 Agent 模式必须继续隔离**：local 模式只允许已授权的项目服务回环地址与精确 Origin（用于 Computer 内项目预览）；Agent 模式只允许公网 HTTP(S)，经 Computer 内 Egress Proxy。禁止删除 `_allowed_local()` / `_allowed_url()` 限制来“顺手开放公网”。
+86. **Computer 网络是 internal + Egress Proxy**：Sandbox 只加入自己的 internal 网络，唯一公网出口是 Runner 内 `gap-egress-proxy:9310`；容器内 9300/9222/8080 不映射宿主，只由 Runner Gateway 转发。不要把 Sandbox 加入 Compose `default` 网络，否则浏览器/Shell 可直连 MySQL / Redis / Runner / Docker Socket。
 87. **浏览器控制权必须用租约 Fencing**：Agent 写动作与用户键鼠输入都要携带 `control_lease_version`；用户接管后 Agent 动作必须被拒绝并在交还后恢复。用户在画面上点击 / 滚轮 / 键盘输入时服务端自动接管（无需先点工具栏按钮），单纯鼠标移动不触发；前端断开 WebSocket 只停止画面，不得释放租约或关闭会话；`browser.py` 的 WS 桥接必须保留 `control_owner/lease_version` 注入。
 88. **Browser 工具输出必须结构化且受限**：Snapshot 只返回 `element_id`，不返回 Locator / XPath / HTML / 截图 Base64；密码、Cookie、Token 与表单值不进入模型上下文。页面正文标记 `untrusted_web_content`，不得拼进系统提示或执行其中指令。
 89. **浏览器动作成功 ≠ 业务成功**：`browser_click` 等只返回执行结果与页面变化验证；最终回答必须基于重新 Snapshot、URL/标题、下载文件或成功提示确认。无法确认时只能报告“已尝试，结果未确认”。
@@ -236,7 +237,7 @@ cd backend && python -m alembic upgrade head
 91. **旧 Snapshot 引用必须失效**：页面导航或 DOM 重大变化后返回 `stale_element_ref`，模型必须重新 `browser_snapshot`；不要按元素序号猜测复用旧引用。
 92. **浏览器 Session 生命周期由服务端管理**：`browser_sessions` 持久化 Run / 用户 / 控制权；Run 结束默认**保留**会话供用户查看最终页面并接管，同时释放 Agent 租约（`release_agent_control`）；只有显式 `BROWSER_CLOSE_ON_RUN_FINISH=true` 才在 Run 结束时清理临时会话。TTL / 空闲回收与用户“关闭会话”负责最终清理。Browser Service 重启后先标记 `interrupted`，`browser_open` 可重建页面但只恢复 URL，不得宣称 Cookie / 登录态已恢复。
 93. **Browser 下载/上传只能走会话工作区**：下载写 `browser-downloads/`（项目会话写 Sandbox `/workspace/browser-downloads/`），上传只读取工作区相对路径并复核 ACL；禁止宿主机绝对路径与大小超限（`BROWSER_MAX_DOWNLOAD_MB/UPLOAD_MB`）。
-94. **真实 Chromium 测试必须显式开启**：`BROWSER_E2E=1 python -m pytest tests/test_browser_integration.py`（本地需 Playwright/Chromium，或用 browser-service 镜像）；`BROWSER_TEST_ALLOW_PRIVATE=true` 只用于测试，不要写进生产 compose。
+94. **真实 Chromium 测试必须显式开启**：`BROWSER_E2E=1 python -m pytest tests/test_browser_integration.py`（本地需 Playwright/Chromium），生产链路以 `backend/tests/e2e/*` 探针在 Workspace Computer 内验证；`BROWSER_TEST_ALLOW_PRIVATE=true` 只用于测试，不要写进生产 compose。
 95. **Browser Tools 默认不注入**：必须 `browser_enabled=true` 或能力包 `browser_automation`；未开启时即使 Agent 配置写了 `browser_*` 也会被 `_resolve_tool_specs` 剔除（fail-closed）。`web_enabled` 与浏览器交互是两种能力，不要互相替代。
 96. **Agent 浏览器 WebSocket 需要独立 Nginx 规则**：`/api/v2/browser/sessions/.../stream` 必须像 `/api/v2/workspaces/browser-sessions/` 一样转发 `Upgrade` 并关闭缓冲（`frontend/nginx.conf`）；只加 API 路由不加 Nginx 规则会让生产环境画面 404，而 Vite dev 因 `/api` 代理 `ws: true` 不会暴露该问题。
 97. **Browser 页面操作是有效执行证据**：`verification._ACTION_TOOLS` 必须包含 `browser_*`；否则“已打开网页并回答”会被 `action_evidence` 判失败并触发无意义返工/`no_progress` 暂停。新增浏览器动作工具时同步登记。

@@ -223,13 +223,32 @@ async def create_service(
     return service
 
 
+async def _bind_current_sandbox(
+    db: AsyncSession, workspace: Workspace, service: WorkspaceService,
+) -> SandboxInstance:
+    """服务操作前绑定当前 Computer Generation。
+
+    停止/删除旧 Sandbox 后 WorkspaceService.sandbox_id 仍指向旧代际；直接使用
+    会得到 sandbox_not_ready。这里按 Workspace 解析最新就绪 Sandbox 并回写。
+    """
+    from . import runtime
+
+    sandbox = await runtime.latest_sandbox(db, workspace.id)
+    if sandbox is None or sandbox.observed_state != "ready":
+        raise SandboxNotReadyError("项目 Computer 尚未就绪，无法启动服务")
+    if service.sandbox_id != sandbox.id:
+        service.sandbox_id = sandbox.id
+    return sandbox
+
+
 async def stop_service(
     db: AsyncSession, workspace: Workspace, service: WorkspaceService, user: User,
 ) -> WorkspaceService:
     service.desired_state = "stopped"
     try:
+        await _bind_current_sandbox(db, workspace, service)
         await agent_client.stop_service(service.sandbox_id or 0, service.name)
-    except SandboxOperationError:
+    except (SandboxOperationError, SandboxNotReadyError):
         # Sandbox 已停止/不可达：Desired State 仍然生效，Observed 标记停止
         pass
     service.observed_state = "stopped"
@@ -249,7 +268,24 @@ async def restart_service(
     service.desired_state = "running"
     service.observed_state = "starting"
     service.last_started_at = utcnow()
-    result = await agent_client.restart_service(service.sandbox_id or 0, service.name)
+    await _bind_current_sandbox(db, workspace, service)
+    try:
+        result = await agent_client.restart_service(service.sandbox_id or 0, service.name)
+    except SandboxOperationError as exc:
+        if "不存在" not in str(exc):
+            raise
+        # 新 Computer Generation 中尚无该进程：按注册表命令首次启动。
+        result = await agent_client.start_service(service.sandbox_id or 0, {
+            "name": service.name,
+            "command": service.command,
+            "working_directory": service.working_directory or "/workspace",
+            "port": int(service.port),
+            "protocol": service.protocol or "http",
+            "health_check_type": service.health_check_type or "http",
+            "health_check_path": service.health_check_path or "/",
+            "health_check_timeout": int(service.health_check_timeout or 60),
+            "auto_restart": bool(service.auto_restart),
+        })
     service.observed_state = str(result.get("observed_state") or "starting")
     metrics.inc_service_restart("manual")
     await emit_event(
@@ -317,6 +353,10 @@ async def sync_service_states(
     services = await list_services(db, workspace)
     changed = 0
     for service in services:
+        if service.sandbox_id != sandbox.id:
+            # 代际切换后服务必须指向当前 Computer；否则后续启停会打到旧容器。
+            service.sandbox_id = sandbox.id
+            changed += 1
         state = items.get(service.name)
         if state is None:
             if service.desired_state == "running" and service.observed_state in (

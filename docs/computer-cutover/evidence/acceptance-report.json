@@ -1,0 +1,196 @@
+{
+  "started_at": "2026-12-07T09:19:05",
+  "conversation": 506,
+  "workspace": 70,
+  "project": 72,
+  "steps": [
+    {
+      "name": "preflight",
+      "status": "PASS",
+      "detail": {
+        "health": "ok",
+        "sandbox": {
+          "id": 164,
+          "generation": 8,
+          "observed_state": "ready"
+        },
+        "container": "gap-sbx-164-g8",
+        "container_id": "154019207d2a81b173cbad6e8d31a97166e1ccda463444350f930eb357216278",
+        "container_running": true,
+        "no_legacy_browser_service": true,
+        "session_id": "br4bc2bb4dac4843e386171d06a6fd57",
+        "session_status": "user_takeover",
+        "session_mode": "local",
+        "computer_image": "127.0.0.1:5000/gap/computer-sandbox@sha256:cd8d37bdd8afc56e471e5c6397469f8bbedced2d53bae91dd88342154611fbee"
+      }
+    },
+    {
+      "name": "static",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\static_architecture_gate.py --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\static-architecture-gate.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\static-architecture-gate.json",
+      "checks": {
+        "passed": 17,
+        "failed": 0,
+        "status": "PASS"
+      }
+    },
+    {
+      "name": "network",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\network_boundary_probe.py --container gap-sbx-164-g8 --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-e09.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-e09.json",
+      "assertions": {
+        "host_direct_blocked": true,
+        "host_gateway_blocked": true,
+        "public_direct_blocked": true,
+        "public_via_proxy_ok": true,
+        "host_via_proxy_denied": true,
+        "private_via_proxy_denied": true,
+        "dns_rebind_denied": true,
+        "metadata_rebind_denied": true
+      },
+      "stderr": ""
+    },
+    {
+      "name": "dynamic",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\frontend_stream_probe.py --base http://127.0.0.1 --api http://127.0.0.1:8000 --conversation 506 --dynamic-seconds 60 --first-frame-samples 50 --click-samples 0 --skip-weak --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-dynamic.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-dynamic.json",
+      "check": true,
+      "stderr": "",
+      "navigate": {
+        "url": "http://127.0.0.1:18081/dynamic.html",
+        "output": ": '', 'message': '动作已执行；请根据页面变化判断业务结果，调用成功不等于业务成功', 'duration_ms': 77, 'url_before': 'http://127.0.0.1:18081/dynamic.html', 'url_after': 'http://127.0.0.1:18081/dynamic.html', 'title_after': 'E12 Dynamic', 'navigated': False, 'snapshot_valid': False, 'needs_snapshot': True, 'element_state': {}, 'risk': {'dangerous': False, 'reasons': [], 'business_impact': '', 'target': '', 'site': 'E12 Dynamic'}}"
+      }
+    },
+    {
+      "name": "click",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\frontend_stream_probe.py --base http://127.0.0.1 --api http://127.0.0.1:8000 --conversation 506 --skip-dynamic --click-samples 100 --skip-weak --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-click.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-click.json",
+      "check": true,
+      "stderr": "",
+      "navigate": {
+        "url": "http://127.0.0.1:18081/clickcount.html",
+        "output": "'message': '动作已执行；请根据页面变化判断业务结果，调用成功不等于业务成功', 'duration_ms': 77, 'url_before': 'http://127.0.0.1:18081/dynamic.html', 'url_after': 'http://127.0.0.1:18081/clickcount.html', 'title_after': 'E12 Click Count', 'navigated': True, 'snapshot_valid': False, 'needs_snapshot': True, 'element_state': {}, 'risk': {'dangerous': False, 'reasons': [], 'business_impact': '', 'target': '', 'site': 'E12 Dynamic'}}"
+      }
+    },
+    {
+      "name": "scroll",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\frontend_stream_probe.py --base http://127.0.0.1 --api http://127.0.0.1:8000 --conversation 506 --skip-dynamic --click-samples 0 --skip-weak --scroll-steps 20 --scroll-delta 600 --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-scroll.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-scroll.json",
+      "check": true,
+      "stderr": "",
+      "navigate": {
+        "url": "http://127.0.0.1:18081/scroll.html",
+        "output": ", 'message': '动作已执行；请根据页面变化判断业务结果，调用成功不等于业务成功', 'duration_ms': 72, 'url_before': 'http://127.0.0.1:18081/clickcount.html', 'url_after': 'http://127.0.0.1:18081/scroll.html', 'title_after': 'E12 Scroll', 'navigated': True, 'snapshot_valid': False, 'needs_snapshot': True, 'element_state': {}, 'risk': {'dangerous': False, 'reasons': [], 'business_impact': '', 'target': '', 'site': 'E12 Click Count'}}"
+      }
+    },
+    {
+      "name": "terminal",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\terminal_stream_probe.py --base http://127.0.0.1 --api http://127.0.0.1:8000 --conversation 506 --samples 100 --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-terminal.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-terminal.json",
+      "check": true,
+      "stderr": ""
+    },
+    {
+      "name": "file",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\terminal_file_panel_probe.py --base http://127.0.0.1 --api http://127.0.0.1:8000 --conversation 506 --project 72 --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-file-panel.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-file-panel.json",
+      "check": true,
+      "stderr": ""
+    },
+    {
+      "name": "takeover",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\browser_takeover_probe.py --base http://127.0.0.1 --api http://127.0.0.1:8000 --conversation 506 --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-takeover.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-takeover.json",
+      "check": true,
+      "stderr": ""
+    },
+    {
+      "name": "weak_net_dynamic",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\frontend_stream_probe.py --base http://127.0.0.1:8088 --api http://127.0.0.1:8088 --conversation 506 --dynamic-seconds 60 --click-samples 0 --skip-weak --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-weak-net-dynamic.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-weak-net-dynamic.json",
+      "check": true,
+      "stderr": "",
+      "conditions": {
+        "bandwidth_mbps": 2.0,
+        "rtt_ms": 50,
+        "path": "真实 TCP 代理（127.0.0.1:8088 → :80）"
+      }
+    },
+    {
+      "name": "weak_net_click",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\frontend_stream_probe.py --base http://127.0.0.1:8088 --api http://127.0.0.1:8088 --conversation 506 --skip-dynamic --click-samples 100 --skip-weak --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-weak-net-click.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-weak-net-click.json",
+      "check": true,
+      "stderr": "",
+      "conditions": {
+        "bandwidth_mbps": 2.0,
+        "rtt_ms": 50,
+        "path": "真实 TCP 代理（127.0.0.1:8088 → :80）"
+      }
+    },
+    {
+      "name": "runner_failure",
+      "status": "PASS",
+      "command": "C:\\Program Files\\Python311\\python.exe D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\backend\\tests\\e2e\\runner_failure_probe.py --api http://127.0.0.1:8000 --username admin --password 123456 --conversation 506 --session br4bc2bb4dac4843e386171d06a6fd57 --workspace 70 --project 72 --service-port 18081 --backend-container ai_plat_backend --output D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-e10.json",
+      "returncode": 0,
+      "report": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-e10.json",
+      "check": true,
+      "stderr": ""
+    }
+  ],
+  "preflight": {
+    "health": "ok",
+    "sandbox": {
+      "id": 164,
+      "generation": 8,
+      "observed_state": "ready"
+    },
+    "container": "gap-sbx-164-g8",
+    "container_id": "154019207d2a81b173cbad6e8d31a97166e1ccda463444350f930eb357216278",
+    "container_running": true,
+    "no_legacy_browser_service": true,
+    "session_id": "br4bc2bb4dac4843e386171d06a6fd57",
+    "session_status": "user_takeover",
+    "session_mode": "local",
+    "computer_image": "127.0.0.1:5000/gap/computer-sandbox@sha256:cd8d37bdd8afc56e471e5c6397469f8bbedced2d53bae91dd88342154611fbee"
+  },
+  "status": "PASS",
+  "restore_navigation": {
+    "url": "http://127.0.0.1:18081/dynamic.html",
+    "output": "pe': '', 'message': '动作已执行；请根据页面变化判断业务结果，调用成功不等于业务成功', 'duration_ms': 74, 'url_before': 'http://127.0.0.1:18081/scroll.html', 'url_after': 'http://127.0.0.1:18081/dynamic.html', 'title_after': 'E12 Dynamic', 'navigated': True, 'snapshot_valid': False, 'needs_snapshot': True, 'element_state': {}, 'risk': {'dangerous': False, 'reasons': [], 'business_impact': '', 'target': '', 'site': 'E12 Scroll'}}"
+  },
+  "finished_at": "2026-12-07T09:23:30",
+  "duration_s": 265.8,
+  "failures": [],
+  "evidence": {
+    "dynamic": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-dynamic.json",
+    "click": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-click.json",
+    "scroll": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-scroll.json",
+    "terminal": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-terminal.json",
+    "file": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-file-panel.json",
+    "takeover": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-takeover.json",
+    "weak_net_dynamic": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-weak-net-dynamic.json",
+    "weak_net_click": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-weak-net-click.json",
+    "runner_failure": "D:\\MyPersonalFile\\MyStudyFile\\AI\\MyCode\\AI-GeneralPlat\\docs\\computer-cutover\\evidence\\acceptance-e10.json"
+  }
+}

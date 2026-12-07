@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>E12 Scroll</title>
+<style>
+html,body{margin:0;font:20px sans-serif;background:#fff}
+#bar{position:fixed;top:0;left:0;right:0;z-index:2;background:#222;color:#fff;padding:10px 14px;font:22px monospace}
+#content{padding-top:52px}
+.block{height:400px;display:flex;align-items:center;justify-content:center;font-size:44px;color:#222}
+</style></head>
+<body>
+<div id="bar">scrollY: 0</div>
+<div id="content"></div>
+<script>
+// 40 行 × 400px = 16000px，高于验收探针 20 步 × 600px 的滚动总量，
+// 避免页面中途触底导致后续滚轮不产生重绘帧。
+const colors=['#fdd','#dfd','#ddf','#ffd','#dff','#fdf','#eee','#fee'];
+for(let i=0;i<40;i++){
+  const d=document.createElement('div');
+  d.className='block';
+  d.style.background=colors[i%colors.length];
+  d.textContent='Row '+(i+1);
+  document.getElementById('content').appendChild(d);
+}
+addEventListener('scroll',()=>{
+  document.getElementById('bar').textContent='scrollY: '+Math.round(window.scrollY);
+});
+</script></body></html>

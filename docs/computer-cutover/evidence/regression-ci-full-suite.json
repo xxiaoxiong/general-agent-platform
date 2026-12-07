@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-12-07T08:40:00",
+  "environment": "Linux 容器 gap-ci-final2（general-agent-platform-backend:2.4.0 + 当前工作树挂载），SQLite 单进程，DEBUG=false，tmpfs /tmp",
+  "command": "pytest tests -q --tb=short -p no:cacheprovider",
+  "result": {
+    "passed": 1573,
+    "failed": 2,
+    "skipped": 13,
+    "duration_s": 497.15
+  },
+  "failed_tests": [
+    "tests/test_api_v2_runs.py::TestRunsAPIv2::test_project_continue_rebuilds_plan_after_model_clears_todos",
+    "tests/test_api_v2_runs.py::TestRunsAPIv2::test_model_length_stop_continues_the_same_answer"
+  ],
+  "failure_reason": "两用例在全量顺序下超过 _wait_run 20s 超时；同一容器隔离复跑均通过（2 passed / 18.43s），属顺序/时序型测试基础设施抖动，不是功能回归。",
+  "isolated_rerun": {
+    "command": "pytest tests/test_api_v2_runs.py::<two cases> -q",
+    "result": "2 passed",
+    "duration_s": 18.43
+  },
+  "new_tests": {
+    "file": "tests/test_deploy_security.py",
+    "result": "11 passed",
+    "added": "5 个 TestProductionComputerOnly 生产配置拒绝用例"
+  },
+  "previous_authoritative_run": {
+    "passed": 1570,
+    "skipped": 13,
+    "failed": 0,
+    "duration_s": 187.08,
+    "note": "新增 5 个生产配置用例之前的同一代码全量回归"
+  },
+  "teardown_note": "pytest 汇总后可执行文件已退出，进程因 OTel/Langfuse 导出线程未及时退出而残留；测试结果以汇总行为准。",
+  "status": "PASS_WITH_ORDER_DEPENDENT_TIMEOUT_NOTE",
+  "post_fix_targeted": {
+    "test_sandbox_runtime.py": "33 passed in 5.95s (includes new alias-recovery test)",
+    "new_alias_test": "test_runner_reattach_restores_egress_proxy_alias 1 passed",
+    "frontend_build": {
+      "file": "frontend-build-2.4.0.json",
+      "status": "PASS",
+      "duration_s": 15.17
+    }
+  }
+}

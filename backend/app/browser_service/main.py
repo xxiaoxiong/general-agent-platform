@@ -1,6 +1,6 @@
 """browser-service HTTP / WebSocket 入口（仅内部网络，不映射宿主机端口）。
 
-Backend → 内部 API（全部要求 ``Authorization: Bearer <BROWSER_SERVICE_TOKEN>``）：
+Runner Gateway → 容器内 API（全部要求 ``Authorization: Bearer <按 Sandbox 派生的内部令牌>``）：
 - POST   /sessions                      创建 Preview / Agent 会话
 - GET    /sessions/{id}                 查询会话（Tab / URL / 控制权）
 - DELETE /sessions/{id}                 关闭会话
@@ -130,6 +130,7 @@ async def create_session(request: Request):
             session_id, url, width=width, height=height, mode=mode,
             allowed_origins=payload.get("allowed_origins") or [],
             persistent=bool(payload.get("persistent")),
+            ttl_seconds=int(payload.get("ttl_seconds") or 0),
         )
     except (BrowserDisabledError, BrowserCapacityError, BrowserNavigationError,
             BrowserPolicyBlocked) as exc:
@@ -393,7 +394,7 @@ async def stream_session(websocket: WebSocket, session_id: str):
             except ValueError:
                 continue
             if isinstance(payload, dict):
-                await manager.handle_input(session, payload)
+                await manager.handle_input(session, payload, websocket)
     except WebSocketDisconnect:
         pass
     except Exception:  # noqa: BLE001 连接异常仅记录，不阻塞其他会话

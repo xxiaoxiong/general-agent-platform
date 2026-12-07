@@ -14,59 +14,107 @@
     ></div>
     <header class="btp-head">
       <span class="btp-title"><Globe :size="15" /> Agent 浏览器</span>
+      <span
+        v-if="session?.sandbox_id"
+        class="btp-computer-badge"
+        :title="`项目 Computer #${session.sandbox_id} · Generation ${session.sandbox_generation ?? '-'}`"
+      >Computer #{{ session.sandbox_id }} · g{{ session.sandbox_generation ?? '-' }}</span>
       <div class="btp-head-actions">
-        <button
-          v-if="computerWorkspaceId" type="button" class="btp-refresh"
-          :title="showComputer ? '收起项目电脑状态' : '查看项目电脑状态'"
-          aria-label="项目电脑状态" @click="showComputer = !showComputer"
-        >电脑</button>
         <button type="button" class="btp-refresh" title="刷新状态" aria-label="刷新状态"
           @click="refreshAll">↻</button>
       </div>
     </header>
 
     <template v-if="session">
-      <BrowserSessionStatus :session="session" :error="error" :activity="activityText" />
-      <BrowserToolbar
-        :url="url" :title="title" :control-owner="session.control_owner"
-        :interactive="interactive" :busy="busy"
-        @back="sendNavigate('back')" @forward="sendNavigate('forward')"
-        @reload="sendNavigate('reload')"
-        @takeover="onTakeover" @release="onRelease" @close="onClose"
-      />
-      <BrowserTabs :tabs="session.tabs || []" @select="selectTab" />
-      <div v-if="!runStreaming" class="btp-done">
-        任务已结束，页面已保留；直接点击画面或点“接管浏览器”即可继续操作。
-      </div>
-      <div class="btp-viewport">
-        <BrowserViewport
-          v-if="wsUrl" :ws-url="wsUrl" :interactive="interactive"
-          :control-owner="session.control_owner"
-          @meta="onMeta" @error="onViewportError"
-          @activity="onActivity" @tabs="onTabs"
-          @control="onControl"
+      <nav class="btp-tabs" aria-label="Computer 工作台">
+        <button
+          v-for="tab in workbenchTabs" :key="tab.key" type="button"
+          :class="{ active: workbenchTab === tab.key }"
+          @click="selectWorkbenchTab(tab.key)"
+        >{{ tab.label }}</button>
+      </nav>
+
+      <div v-if="workbenchTab === 'browser'" class="btp-tab-body">
+        <BrowserSessionStatus :session="session" :error="error" :activity="activityText" />
+        <BrowserToolbar
+          :url="url" :title="title" :control-owner="session.control_owner"
+          :interactive="interactive" :busy="busy"
+          @back="sendNavigate('back')" @forward="sendNavigate('forward')"
+          @reload="sendNavigate('reload')"
+          @takeover="onTakeover" @release="onRelease" @close="onClose"
         />
-        <div v-else class="btp-empty">正在获取浏览器画面…</div>
-      </div>
-      <BrowserActionTimeline :entries="timeline" :tools="tools || []" />
-      <section v-if="downloads.length" class="btp-downloads">
-        <div class="btp-dl-head">
-          <span>下载文件</span>
-          <button type="button" class="btp-link" @click="loadDownloads">刷新</button>
+        <BrowserTabs :tabs="session.tabs || []" @select="selectTab" />
+        <div v-if="!runStreaming" class="btp-done">
+          任务已结束，页面已保留；直接点击画面或点“接管浏览器”即可继续操作。
         </div>
-        <ul class="btp-dl-list">
-          <li v-for="item in downloads" :key="item.id">
-            <button type="button" class="btp-link" @click="download(item)">
-              {{ item.filename }}
-            </button>
-            <span class="btp-dl-meta">{{ formatSize(item.size) }}</span>
+        <div class="btp-viewport">
+          <BrowserViewport
+            v-if="wsUrl" :ws-url="wsUrl" :interactive="interactive"
+            :control-owner="session.control_owner"
+            @meta="onMeta" @error="onViewportError"
+            @activity="onActivity" @tabs="onTabs"
+            @control="onControl"
+          />
+          <div v-else class="btp-empty">正在获取浏览器画面…</div>
+        </div>
+        <BrowserActionTimeline :entries="timeline" :tools="tools || []" />
+        <section v-if="downloads.length" class="btp-downloads">
+          <div class="btp-dl-head">
+            <span>下载文件</span>
+            <button type="button" class="btp-link" @click="loadDownloads">刷新</button>
+          </div>
+          <ul class="btp-dl-list">
+            <li v-for="item in downloads" :key="item.id">
+              <button type="button" class="btp-link" @click="download(item)">
+                {{ item.filename }}
+              </button>
+              <span class="btp-dl-meta">{{ formatSize(item.size) }}</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <div v-else-if="workbenchTab === 'computer'" class="btp-tab-body">
+        <ComputerStatusPanel
+          :visible="true" :workspace-id="computerWorkspaceId"
+          @close="workbenchTab = 'browser'"
+        />
+      </div>
+
+      <div v-else-if="workbenchTab === 'terminal'" class="btp-tab-body btp-frame-wrap">
+        <iframe v-if="terminalUrl" :src="terminalUrl" class="btp-frame" title="Computer 终端"></iframe>
+        <div v-else class="btp-empty">正在打开终端…</div>
+      </div>
+
+      <div v-else-if="workbenchTab === 'desktop'" class="btp-tab-body btp-frame-wrap">
+        <iframe v-if="desktopUrl" :src="desktopUrl" class="btp-frame" title="Computer 桌面"></iframe>
+        <div v-else class="btp-empty">正在打开桌面…</div>
+      </div>
+
+      <div v-else-if="workbenchTab === 'services'" class="btp-tab-body">
+        <div class="btp-dl-head">
+          <span>项目服务</span>
+          <button type="button" class="btp-link" @click="loadServices">刷新</button>
+        </div>
+        <ul class="btp-service-list">
+          <li v-for="svc in services" :key="svc.id">
+            <div class="btp-service-name">
+              <strong>{{ svc.name }}</strong>
+              <span class="btp-muted">:{{ svc.port }}</span>
+            </div>
+            <div class="btp-service-actions">
+              <span class="btp-dl-meta">{{ svc.observed_state }}</span>
+              <button type="button" class="btp-link" @click="openServicePreview(svc)">打开预览</button>
+            </div>
           </li>
         </ul>
-      </section>
-      <ComputerStatusPanel
-        :visible="showComputer" :workspace-id="computerWorkspaceId"
-        @close="showComputer = false"
-      />
+        <p v-if="!services.length" class="btp-muted btp-pad">当前项目没有服务。</p>
+      </div>
+
+      <div v-else class="btp-tab-body btp-empty">
+        <p>文件面板与当前 Computer 共享同一 <code>/workspace</code>。</p>
+        <button type="button" @click="openFiles">打开文件面板</button>
+      </div>
     </template>
 
     <template v-else>
@@ -114,6 +162,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Globe } from '@lucide/vue'
 
 import { browserApi, type BrowserDownloadInfo } from '@/api/browser'
+import { computerApi, computerGatewayUrl } from '@/api/computer'
+import { sandboxApi, type WorkspaceServiceInfo } from '@/api/sandbox'
 import type { ToolBlock } from '@/features/run/blocks'
 import { useResizablePanel } from '@/features/preview/useResizablePanel'
 import BrowserActionTimeline, { type BrowserTimelineEntry } from './BrowserActionTimeline.vue'
@@ -132,6 +182,22 @@ const props = defineProps<{
   /** 当前 Run 是否仍在执行 */
   runStreaming?: boolean
 }>()
+
+const emit = defineEmits<{ (e: 'open-files'): void }>()
+
+type WorkbenchTab = 'browser' | 'computer' | 'terminal' | 'desktop' | 'services' | 'files'
+const workbenchTabs: { key: WorkbenchTab; label: string }[] = [
+  { key: 'browser', label: '浏览器' },
+  { key: 'computer', label: '电脑' },
+  { key: 'terminal', label: '终端' },
+  { key: 'desktop', label: '桌面' },
+  { key: 'services', label: '服务' },
+  { key: 'files', label: '文件' },
+]
+const workbenchTab = ref<WorkbenchTab>('browser')
+const terminalUrl = ref('')
+const desktopUrl = ref('')
+const services = ref<WorkspaceServiceInfo[]>([])
 
 const {
   session, wsUrl, error, busy, refresh, open, takeover, release, close,
@@ -157,11 +223,69 @@ const url = ref('')
 const title = ref('')
 const downloads = ref<BrowserDownloadInfo[]>([])
 const timeline = ref<BrowserTimelineEntry[]>([])
-const showComputer = ref(false)
 const computerWorkspaceId = computed(() => {
   const value = (session.value as any)?.workspace_id
   return typeof value === 'number' ? value : null
 })
+
+async function selectWorkbenchTab(tab: WorkbenchTab) {
+  workbenchTab.value = tab
+  if (tab === 'terminal') await loadTerminal()
+  if (tab === 'desktop') await loadDesktop()
+  if (tab === 'services') await loadServices()
+}
+
+async function loadTerminal() {
+  const workspaceId = computerWorkspaceId.value
+  if (!workspaceId) return
+  try {
+    const sessionInfo = await computerApi.terminal(workspaceId)
+    const ticket = await computerApi.issueTicket(workspaceId, 'terminal')
+    const separator = sessionInfo.terminal_path.includes('?') ? '&' : '?'
+    terminalUrl.value = `${ticket.gateway_path}${sessionInfo.terminal_path}` +
+      `${separator}ticket=${encodeURIComponent(ticket.ticket)}`
+  } catch (exc: any) {
+    error.value = exc?.response?.data?.message || exc?.message || '终端打开失败'
+  }
+}
+
+async function loadDesktop() {
+  const workspaceId = computerWorkspaceId.value
+  if (!workspaceId) return
+  try {
+    const ticket = await computerApi.issueTicket(workspaceId, 'desktop')
+    desktopUrl.value = computerGatewayUrl(ticket, 'vnc/index.html')
+  } catch (exc: any) {
+    error.value = exc?.response?.data?.message || exc?.message || '桌面打开失败'
+  }
+}
+
+async function loadServices() {
+  const workspaceId = computerWorkspaceId.value
+  if (!workspaceId) return
+  try {
+    const result = await sandboxApi.listServices(workspaceId)
+    services.value = result.items || []
+  } catch (exc: any) {
+    error.value = exc?.response?.data?.message || exc?.message || '服务列表加载失败'
+  }
+}
+
+async function openServicePreview(service: WorkspaceServiceInfo) {
+  const workspaceId = computerWorkspaceId.value
+  if (!workspaceId) return
+  try {
+    const grant = await sandboxApi.createPreviewGrant(workspaceId, service.id)
+    const target = grant.url || grant.fallback_url
+    if (target) window.open(target, '_blank', 'noopener')
+  } catch (exc: any) {
+    error.value = exc?.response?.data?.message || exc?.message || '预览打开失败'
+  }
+}
+
+function openFiles() {
+  emit('open-files')
+}
 
 const interactive = computed(() => session.value?.control_owner === 'user')
 const tools = computed<ToolBlock[]>(() => props.tools || [])
@@ -398,6 +522,10 @@ function formatSize(size: number) {
 watch(
   () => session.value?.id,
   (value) => {
+    workbenchTab.value = 'browser'
+    terminalUrl.value = ''
+    desktopUrl.value = ''
+    services.value = []
     if (value) {
       url.value = session.value?.current_url || ''
       title.value = session.value?.current_title || ''
@@ -446,9 +574,41 @@ onUnmounted(() => {
 }
 .btp-head-actions { display: inline-flex; align-items: center; gap: 4px; }
 .btp-head-actions .btp-refresh { width: auto; padding: 0 6px; font-size: 12px; }
+.btp-tabs {
+  display: flex; gap: 2px; padding: 4px 8px; overflow-x: auto;
+  border-bottom: 1px solid var(--ui-border, #e4e7ed);
+}
+.btp-tabs button {
+  flex: none; border: 0; border-radius: 6px; padding: 4px 8px;
+  background: transparent; color: var(--ui-text-secondary, #606266);
+  font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.btp-tabs button:hover { background: var(--ui-hover, #f5f7fa); }
+.btp-tabs button.active {
+  background: var(--ui-accent-soft, #ecf5ff);
+  color: var(--ui-accent, #409eff); font-weight: 600;
+}
+.btp-tab-body {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto;
+}
+.btp-frame-wrap { overflow: hidden; }
+.btp-frame { flex: 1; width: 100%; min-height: 540px; border: 0; background: #fff; }
+.btp-service-list { list-style: none; margin: 0; padding: 0; }
+.btp-service-list li {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--ui-border, #e4e7ed);
+}
+.btp-service-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.btp-service-actions { display: inline-flex; align-items: center; gap: 6px; }
 .btp-title {
   display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
   color: var(--ui-text, #303133);
+}
+.btp-computer-badge {
+  flex: 1; min-width: 0; margin: 0 8px; padding: 1px 8px;
+  border-radius: 10px; background: var(--ui-fill-light, #f4f4f5);
+  color: var(--ui-text-secondary, #606266); font-size: 11px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .btp-refresh {
   width: 24px; height: 24px; border: none; background: transparent; cursor: pointer;

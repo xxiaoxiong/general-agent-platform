@@ -10,15 +10,17 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 import logging
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Awaitable, Callable, Optional
 
 import httpx
 
 from app.core.config import settings
 from app.services.sandbox.runtime import (
-    agent_token, computer_api_key, sandbox_labels,
+    agent_token, browser_service_token, computer_api_key, sandbox_labels,
 )
 
 from .engine import DockerEngine, DockerEngineError, wait_agent_ready
@@ -40,6 +42,33 @@ def container_name(sandbox_id: int, generation: int) -> str:
 
 def network_name(sandbox_id: int, generation: int) -> str:
     return f"gap-net-{sandbox_id}-g{generation}"
+
+
+_SECCOMP_PROFILE = Path(__file__).with_name("seccomp.json")
+
+
+def _security_opts() -> list[str]:
+    """主沙箱安全选项：no-new-privileges + 放行 Chromium 命名空间沙箱的 seccomp。
+
+    Chromium 的 zygote 需要 clone/clone3 创建 PID/Network namespace；Docker 默认
+    seccomp 下会 EPERM。这里使用随镜像发布的受控 profile，只额外放行命名空间
+    相关系统调用，不关闭 seccomp、不使用 --no-sandbox。
+    """
+    opts = ["no-new-privileges:true"]
+    if settings.COMPUTER_BROWSER_NO_SANDBOX:
+        # 仅非生产诊断；生产配置校验会拒绝该组合。
+        return opts
+    configured = (settings.COMPUTER_SECCOMP_PROFILE or "").strip()
+    path = Path(configured) if configured else _SECCOMP_PROFILE
+    try:
+        profile = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SandboxJobError(
+            "seccomp_profile_missing",
+            f"Computer seccomp profile 不可用: {path} ({exc})",
+        ) from exc
+    opts.append("seccomp=" + json.dumps(profile, separators=(",", ":")))
+    return opts
 
 
 def _network_age_seconds(item: dict) -> float:
@@ -132,6 +161,21 @@ class RunnerExecutor:
             "PIP_DISABLE_PIP_VERSION_CHECK": "1",
             "NPM_CONFIG_PREFIX": "/home/sandbox/.npm-global",
         }
+        if (
+            str(payload.get("network_policy") or "egress") == "egress"
+            and settings.SANDBOX_EGRESS_PROXY_ENABLED
+        ):
+            proxy_url = (
+                f"http://{settings.SANDBOX_EGRESS_PROXY_HOSTNAME}:"
+                f"{int(settings.SANDBOX_EGRESS_PROXY_PORT)}"
+            )
+            no_proxy = "127.0.0.1,localhost,::1,0.0.0.0"
+            env_map.update({
+                "HTTP_PROXY": proxy_url, "HTTPS_PROXY": proxy_url,
+                "http_proxy": proxy_url, "https_proxy": proxy_url,
+                "NO_PROXY": no_proxy, "no_proxy": no_proxy,
+                "COMPUTER_EGRESS_PROXY_URL": proxy_url,
+            })
         if computer_enabled:
             # AIO Daemon：API Key 只注入容器，Backend 经 Runner Gateway 访问
             env_map.update({
@@ -141,6 +185,14 @@ class RunnerExecutor:
                 "GAP_COMPUTER_BROWSER": "1" if template.get("browser_enabled") else "0",
                 "GAP_COMPUTER_DESKTOP": "1" if template.get("desktop_enabled") else "0",
                 "GAP_COMPUTER_USE": "1" if template.get("computer_use_enabled") else "0",
+                # 容器内浏览器自动化服务：只经 CDP 连接 AIO Chromium；令牌按
+                # Sandbox + Generation 派生，Runner Gateway 转发时注入。
+                "COMPUTER_BROWSER_CDP_URL": settings.COMPUTER_BROWSER_CDP_URL,
+                "BROWSER_SERVICE_TOKEN": browser_service_token(sandbox_id, generation),
+                "BROWSER_SERVICE_PORT": str(settings.COMPUTER_BROWSER_PORT),
+                "BROWSER_DOWNLOAD_DIR": "/workspace/browser-downloads",
+                "BROWSER_UPLOAD_DIR": "/workspace/uploads",
+                "BROWSER_KEEP_DOWNLOADS": "1",
             })
             if settings.COMPUTER_BROWSER_NO_SANDBOX:
                 # PoC 实测：宿主禁用非特权 user namespace 时 Chromium 命名空间沙箱不可用。
@@ -171,7 +223,10 @@ class RunnerExecutor:
                 "ReadonlyRootfs": bool(security.get("read_only_rootfs", True)),
                 "Tmpfs": tmpfs,
                 "CapDrop": ["ALL"],
-                "SecurityOpt": ["no-new-privileges:true"],
+                # Chromium 沙箱 helper 需要 chroot 进入 zygote fd 命名空间；
+                # 仅浏览器模板补回 SYS_CHROOT，不授予 SYS_ADMIN/DOCKER 等能力。
+                "CapAdd": (["SYS_CHROOT"] if template.get("browser_enabled") else []),
+                "SecurityOpt": _security_opts(),
                 "Privileged": False,
                 "Init": True,
                 "PortBindings": {},
@@ -227,7 +282,10 @@ class RunnerExecutor:
 
     async def _ensure_network(self, payload: dict) -> str:
         name = network_name(int(payload["sandbox_id"]), int(payload["generation"]))
-        internal = str(payload.get("network_policy") or "egress") == "none"
+        policy = str(payload.get("network_policy") or "egress")
+        # 统一出口代理启用时，Sandbox 网络一律为 internal：容器没有宿主/平台/
+        # 公网直连路由，只能经 Runner 上的 Egress Proxy 出站（不可绕过）。
+        internal = policy == "none" or bool(settings.SANDBOX_EGRESS_PROXY_ENABLED)
         await self.engine.ensure_network(
             name, internal=internal,
             labels=sandbox_labels(
@@ -238,7 +296,9 @@ class RunnerExecutor:
         )
         runner_container = settings.SANDBOX_RUNNER_CONTAINER or _self_container_id()
         if runner_container:
-            await self.engine.connect_network(name, runner_container)
+            await self.engine.connect_network(
+                name, runner_container, aliases=["gap-egress-proxy"],
+            )
         return name
 
     async def _ensure_container(self, payload: dict, *, network: str) -> tuple[str, str]:
@@ -323,6 +383,70 @@ class RunnerExecutor:
 
     # ── 生命周期 ────────────────────────────────────────────────────────
 
+    async def _prepare_volume_ownership(self, payload: dict) -> None:
+        """把既有 Workspace Volume 迁移到 Computer 运行用户（gem 1000）。
+
+        旧 workspace-basic Sandbox 以 uid 10001 写入文件；Computer 镜像以
+        gem(1000) 运行，直接挂载旧卷会因权限拒绝启动。这里用一次性 root 辅助
+        容器只做 chown：无网络、只读 rootfs、仅授予 CHOWN/DAC_OVERRIDE/FOWNER，
+        完成后立即删除；不使用 privileged，也不改变主容器的非 root 基线。
+        """
+        template = payload.get("template") or {}
+        if not (template.get("browser_enabled") or template.get("desktop_enabled")):
+            return
+        targets = ["/workspace"]
+        binds = [f"{payload['volume_id']}:/workspace"]
+        profile_volume = payload.get("browser_profile_volume_id")
+        mount = str((template.get("security_profile") or {}).get("browser_profile_mount") or "")
+        if profile_volume and mount:
+            binds.append(f"{profile_volume}:{mount}")
+            targets.append(mount)
+        name = f"gap-prep-{int(payload['sandbox_id'])}-g{int(payload['generation'])}"
+        command = "chown -R 1000:1000 " + " ".join(targets)
+        spec = {
+            "Image": payload["image"],
+            # 镜像默认 USER=1000；一次性辅助容器必须显式 root 才能 chown。
+            "User": "0",
+            "Entrypoint": ["/bin/sh", "-c", command],
+            "Labels": {
+                "platform.managed": "true",
+                "platform.kind": "computer-volume-prep",
+                "platform.sandbox_id": str(payload["sandbox_id"]),
+                "platform.generation": str(payload["generation"]),
+            },
+            "HostConfig": {
+                "Binds": binds,
+                "NetworkMode": "none",
+                "ReadonlyRootfs": True,
+                "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=16m,mode=1777"},
+                "CapDrop": ["ALL"],
+                "CapAdd": ["CHOWN", "DAC_OVERRIDE", "FOWNER"],
+                "Privileged": False,
+                "AutoRemove": False,
+            },
+        }
+        await self.engine.remove_container(name, force=True)
+        container_id, _ = await self.engine.create_container(name, spec)
+        try:
+            await self.engine.start_container(container_id)
+            deadline = asyncio.get_event_loop().time() + 180.0
+            while True:
+                state = await self.engine.container_state(container_id)
+                if state.get("status") in ("exited", "dead"):
+                    if int(state.get("exit_code") or 0) != 0:
+                        raise SandboxJobError(
+                            "volume_prepare_failed",
+                            f"Workspace Volume 权限迁移失败（exit={state.get('exit_code')}）",
+                        )
+                    return
+                if asyncio.get_event_loop().time() >= deadline:
+                    raise SandboxJobError(
+                        "volume_prepare_timeout", "Workspace Volume 权限迁移超时",
+                    )
+                await asyncio.sleep(0.5)
+        finally:
+            await self.engine.remove_container(container_id, force=True)
+
     async def _provision(self, payload: dict, on_state: Callable[[str], Awaitable[None]]) -> dict:
         workspace_id = int(payload["workspace_id"])
         sandbox_id = int(payload["sandbox_id"])
@@ -340,6 +464,10 @@ class RunnerExecutor:
                 })
         except DockerEngineError as exc:
             raise SandboxJobError("volume_create_failed", str(exc)) from exc
+        try:
+            await self._prepare_volume_ownership(payload)
+        except DockerEngineError as exc:
+            raise SandboxJobError("volume_prepare_failed", str(exc)) from exc
         network = await self._ensure_network(payload)
         await on_state("provisioning")
         try:
@@ -507,7 +635,7 @@ class RunnerExecutor:
                 "container_id": container["Id"],
                 "container_name": state.get("container_name"),
                 "container_ip": ip,
-                "image_digest": state.get("image"),
+                "image_digest": state.get("image_id") or "",
                 "observed_state": state.get("observed_state"),
                 "oom_killed": state.get("oom_killed"),
             })
@@ -574,11 +702,29 @@ class RunnerExecutor:
             logger.info("已清理孤儿 Sandbox 网络 %d 个", removed)
         return removed
 
+    async def _runner_alias_present(
+        self, network: str, runner_container: str, alias: str,
+    ) -> bool:
+        """Runner 在该 Sandbox 网络中是否已带出口代理别名。"""
+        try:
+            info = await self.engine.inspect_network(network)
+        except DockerEngineError:
+            return False
+        for key, endpoint in (info.get("Containers") or {}).items():
+            endpoint = endpoint or {}
+            name = str(endpoint.get("Name") or "")
+            if key.startswith(runner_container) or name == runner_container:
+                aliases = [str(item) for item in (endpoint.get("Aliases") or [])]
+                return alias in aliases
+        return False
+
     async def attach_managed_networks(self) -> int:
         """Runner 重启后重新加入所有已管理 Sandbox 的独立网络。
 
         Runner 容器重建后不会保留动态接入的网络；不重新接入会导致 Gateway
         无法访问仍在运行的 workspace-agent / Service（HTTP 502）。
+        重新接入时必须恢复 ``gap-egress-proxy`` 别名，否则 Sandbox 内
+        Shell/浏览器/子进程无法解析统一出口代理。
         """
         runner_container = settings.SANDBOX_RUNNER_CONTAINER or _self_container_id()
         if not runner_container:
@@ -588,6 +734,10 @@ class RunnerExecutor:
         except Exception as exc:  # noqa: BLE001 清理失败不阻断重新接入
             logger.warning("清理孤儿 Sandbox 网络失败：%s", exc)
         attached = 0
+        aliases = (
+            [settings.SANDBOX_EGRESS_PROXY_HOSTNAME]
+            if settings.SANDBOX_EGRESS_PROXY_ENABLED else []
+        )
         try:
             containers = await self.engine.list_containers({"platform.managed": "true"})
         except DockerEngineError:
@@ -598,7 +748,22 @@ class RunnerExecutor:
             if not network:
                 continue
             try:
-                await self.engine.connect_network(network, runner_container)
+                if aliases and await self._runner_alias_present(
+                    network, runner_container, aliases[0],
+                ):
+                    # 已接入且别名正确：避免每个对账周期重复断连/重连
+                    continue
+                if aliases:
+                    # 已接入但别名缺失（旧版本/重建）：断开重连以刷新 Endpoint Aliases。
+                    # 新 Runner 尚未接入时 Docker 会返回 500 “not connected”，
+                    # 必须忽略后继续 connect，否则永远无法恢复别名。
+                    try:
+                        await self.engine.disconnect_network(network, runner_container)
+                    except DockerEngineError:
+                        pass
+                await self.engine.connect_network(
+                    network, runner_container, aliases=aliases or None,
+                )
                 attached += 1
             except DockerEngineError as exc:
                 logger.warning("Runner 重新接入网络失败 %s: %s", network, exc)

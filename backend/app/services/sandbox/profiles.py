@@ -37,6 +37,17 @@ DEFAULT_PROFILES = (
         "max_processes": 256, "max_services": 6, "max_ports": 6,
         "idle_timeout_seconds": 3600,
     },
+    {
+        # Computer 模板（AIO + Chromium + 桌面）实测：AIO 常驻约 200 线程/PID，
+        # Chromium 及其渲染进程会显著抬高 pids 计数；标准档 256 会在 new_page
+        # 时触发 pthread_create EAGAIN。此档为浏览器/桌面模板的最小可用规格。
+        "name": "computer", "display_name": "Computer（浏览器 / 桌面）",
+        "cpu_request_millis": 1000, "cpu_limit_millis": 2000,
+        "memory_request_bytes": 2048 * 1024 * 1024, "memory_limit_bytes": 4096 * 1024 * 1024,
+        "disk_quota_bytes": 10 * 1024 * 1024 * 1024, "pid_limit": 2048,
+        "max_processes": 512, "max_services": 6, "max_ports": 8,
+        "idle_timeout_seconds": 3600,
+    },
 )
 
 

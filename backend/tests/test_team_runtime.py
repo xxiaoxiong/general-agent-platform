@@ -751,6 +751,30 @@ def test_member_profile_validation_and_role_override():
         MemberProfile.from_snapshot({"role": "x", "timeout_seconds": -1})
 
 
+def test_leader_tool_surface_excludes_business_tools():
+    """负责人只协调/复核/综合：不得把浏览器等业务工具带入规划阶段。"""
+    from app.services.tools import get_tool_by_name
+
+    policy = ToolPolicy(allowed_tools={"web_search"}, enable_hitl=False)
+    specs = [spec for spec in (get_tool_by_name("web_search"),) if spec is not None]
+    factory = MemberAgentFactory(policy=policy, tool_specs=specs, bus=EventBus())
+
+    leader_names = {
+        spec["name"] for spec in factory.tool_surface(MemberProfile.leader(), is_leader=True)
+    }
+    assert "team_task_create" in leader_names
+    assert "web_search" not in leader_names
+
+    member_names = {
+        spec["name"] for spec in factory.tool_surface(
+            MemberProfile(role="资料研究员", name="资料研究员", tools=frozenset({"web_search"})),
+            is_leader=False,
+        )
+    }
+    assert "web_search" in member_names
+    assert "team_task_create" not in member_names
+
+
 def test_member_agent_factory_scopes_tools_and_middleware(monkeypatch):
     from app.services.agent_runtime.team.runtime import member_factory
     from app.services.tools import get_tool_by_name

@@ -1,0 +1,21 @@
+{
+  "backend": "ai_plat_backend",
+  "runner": "ai_plat_sandbox_runner",
+  "since": "2026-12-07T01:10:05.185271685Z",
+  "generated_at": "2026-12-07T09:31:56",
+  "log_bytes": {
+    "backend": 196491,
+    "runner": 997823
+  },
+  "legacy_reference_count": 0,
+  "legacy_references": {
+    "BROWSER_SERVICE_URL": 0,
+    "ai_plat_browser_service": 0,
+    "browser_api": 0,
+    "browser_preview": 0
+  },
+  "runner_gateway_requests": 2303,
+  "runner_gateway_browser_requests": 2073,
+  "runner_gateway_terminal_requests": 10,
+  "status": "PASS"
+}

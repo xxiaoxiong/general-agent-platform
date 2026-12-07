@@ -324,6 +324,7 @@
       :run-id="activeRunId"
       :tools="activeBrowserTools"
       :run-streaming="browserRunStreaming"
+      @open-files="openFilesFromBrowser"
     />
     <FilePreviewPanel
       v-else-if="preview"
@@ -465,6 +466,12 @@ function toggleBrowserPane() {
     closeFilesPanel()
   }
   browserPaneOpen.value = next
+}
+
+/** Computer 工作台“文件”页签：同一 workspace 的文件面板，保持上下文不丢失 */
+function openFilesFromBrowser() {
+  browserPaneOpen.value = false
+  if (!filesPanelOpen.value) toggleFilesPanel()
 }
 
 /** 当前 Run 的消息（浏览器工具步骤从这里实时派生） */

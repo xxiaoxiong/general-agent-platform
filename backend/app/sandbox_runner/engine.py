@@ -170,11 +170,16 @@ class DockerEngine:
     async def inspect_network(self, name: str) -> dict:
         return (await self._request("GET", f"/networks/{quote(name, safe='')}")).json()
 
-    async def connect_network(self, network: str, container: str) -> None:
+    async def connect_network(
+        self, network: str, container: str, aliases: Optional[list[str]] = None,
+    ) -> None:
+        body: dict = {"Container": container}
+        if aliases:
+            body["EndpointConfig"] = {"Aliases": list(aliases)}
         try:
             await self._request(
                 "POST", f"/networks/{quote(network, safe='')}/connect",
-                json_body={"Container": container},
+                json_body=body,
             )
         except DockerEngineError as exc:
             if exc.status_code in (403, 409):
@@ -279,6 +284,9 @@ class DockerEngine:
             "exit_code": state.get("ExitCode"),
             "oom_killed": bool(state.get("OOMKilled")),
             "image": ((info.get("Config") or {}).get("Image")),
+            # 顶层 Image 是实际运行的镜像 ID（sha256:...），Config.Image 是 tag；
+            # 验收与审计必须记录前者，避免把浮动的 tag 当作 digest。
+            "image_id": info.get("Image") or "",
             "labels": (info.get("Config") or {}).get("Labels") or {},
         }
 

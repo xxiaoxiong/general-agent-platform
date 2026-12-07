@@ -153,9 +153,20 @@ def test_mask_dsn_hides_password():
 
 
 def test_production_rejects_memory_checkpointer():
+    # 最终生产默认是 Computer-only：构造合法 Computer 配置，隔离 Checkpointer 规则。
+    computer_env = dict(
+        COMPUTER_RUNTIME_ENABLED=True,
+        SANDBOX_ENABLED=True,
+        SANDBOX_RUNTIME_TEMPLATE="computer-browser",
+        SANDBOX_RUNNER_TOKEN="test-runner-token-123456",
+        SANDBOX_EGRESS_PROXY_ENABLED=True,
+        COMPUTER_IMAGE=f"general-agent-platform/computer-sandbox@sha256:{'a' * 64}",
+        COMPUTER_IMAGE_DIGEST=f"sha256:{'a' * 64}",
+    )
     bad = Settings(
         APP_ENV="production",
         AGENT_CHECKPOINT_DSN="memory",
+        **computer_env,
     )
     with pytest.raises(RuntimeError, match="拒绝启动"):
         bad.validate_startup()
@@ -163,6 +174,7 @@ def test_production_rejects_memory_checkpointer():
     empty = Settings(
         APP_ENV="production",
         AGENT_CHECKPOINT_DSN="",
+        **computer_env,
     )
     with pytest.raises(RuntimeError):
         empty.validate_startup()
@@ -170,7 +182,9 @@ def test_production_rejects_memory_checkpointer():
     # 非生产 / 生产用持久化后端：允许
     # （P0-04 后生产还需合法凭据，这里显式给强凭据以隔离 Checkpointer 规则）
     # Phase 5 后 AGENT_RUNTIME_ENABLED 开关已移除：生产一律禁 Memory
-    good_secrets = dict(SECRET_KEY="k" * 64, ADMIN_PASSWORD="S3cure-Initial-Pass!")
+    good_secrets = dict(
+        SECRET_KEY="k" * 64, ADMIN_PASSWORD="S3cure-Initial-Pass!", **computer_env,
+    )
     Settings(APP_ENV="development", AGENT_CHECKPOINT_DSN="memory").validate_startup()
     Settings(
         APP_ENV="production", AGENT_CHECKPOINT_DSN="sqlite:///./data/agent_checkpoints.db",

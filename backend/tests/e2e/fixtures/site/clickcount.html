@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>E12 Click Count</title>
+<style>html,body{margin:0;height:100%;font:24px sans-serif;background:#fff}#out{margin:24px;font:28px monospace}</style></head>
+<body><div id="out">count: 0</div>
+<script>
+let n=0;
+document.addEventListener('click',(e)=>{n++;document.getElementById('out').textContent='count: '+n;document.body.style.background='hsl('+(n*37%360)+',60%,92%)';});
+</script>
+</body></html>

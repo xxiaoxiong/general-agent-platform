@@ -385,6 +385,17 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     if _has_column("agent_sessions", "project_id"):
+        # MySQL 8：project_id 的外键会依赖该索引，先删外键再删索引/列。
+        if op.get_bind().dialect.name in ("mysql", "mariadb"):
+            fk = next(
+                (item for item in sa.inspect(op.get_bind()).get_foreign_keys(
+                    "agent_sessions")
+                 if list(item.get("constrained_columns") or []) == ["project_id"]),
+                None,
+            )
+            if fk and fk.get("name"):
+                op.drop_constraint(fk["name"], "agent_sessions",
+                                   type_="foreignkey")
         if "ix_agent_sessions_project_id" in _index_names("agent_sessions"):
             op.drop_index("ix_agent_sessions_project_id", table_name="agent_sessions")
         op.drop_column("agent_sessions", "project_id")

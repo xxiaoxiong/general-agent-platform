@@ -110,7 +110,7 @@ async def create_browser_session(
     if not browser_client.browser_available():
         raise HTTPException(
             status_code=503,
-            detail="内置浏览器未启用：请配置 BROWSER_SERVICE_TOKEN 并启动 browser-service",
+            detail="Computer 浏览器不可用：请启动项目 Computer 并确认 Runner Gateway 正常",
         )
     scope = await _resolve_run_context(db, current_user, body)
     try:
@@ -404,16 +404,23 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
     if not browser_client.browser_available():
         await websocket.close(code=1011)
         return
+    sandbox_id = int(getattr(row, "sandbox_id", 0) or 0)
+    if not sandbox_id:
+        await websocket.close(code=4409)
+        return
     upstream_base = (
-        (settings.BROWSER_SERVICE_URL or "").strip().rstrip("/")
+        (settings.SANDBOX_RUNNER_CONTROL_URL or "").strip().rstrip("/")
         .replace("http://", "ws://").replace("https://", "wss://")
     )
+    upstream_url = (
+        f"{upstream_base}/gateway/sandboxes/{sandbox_id}/browser"
+        f"/sessions/{session_id}/stream"
+    )
+    upstream_headers = {"X-Runner-Token": settings.SANDBOX_RUNNER_TOKEN}
     try:
         upstream = await websockets.connect(
-            f"{upstream_base}/sessions/{session_id}/stream",
-            additional_headers={
-                "Authorization": f"Bearer {(settings.BROWSER_SERVICE_TOKEN or '').strip()}",
-            },
+            upstream_url,
+            additional_headers=upstream_headers,
             open_timeout=15, ping_interval=20, max_size=None,
         )
     except Exception as exc:  # noqa: BLE001 浏览器服务不可达
@@ -423,6 +430,36 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
 
     await websocket.accept()
     control = _ControlCache(session_id, role)
+    # 画面下行合并：始终只保留最新一帧，慢链路/慢客户端不会让旧帧排队；
+    # 所有下行文本与二进制帧共用一把发送锁，避免并发写同一 ASGI WebSocket。
+    send_lock = asyncio.Lock()
+    latest_frame = {"frame": None, "meta": None}
+    latest_meta = {"text": None}
+    frame_event = asyncio.Event()
+
+    async def send_client_text(text: str) -> None:
+        async with send_lock:
+            await websocket.send_text(text)
+
+    async def frame_sender() -> None:
+        while True:
+            await frame_event.wait()
+            frame_event.clear()
+            frame = latest_frame["frame"]
+            meta = latest_frame["meta"]
+            latest_frame["frame"] = None
+            latest_frame["meta"] = None
+            if frame is None:
+                continue
+            async with send_lock:
+                if meta is not None:
+                    await websocket.send_text(meta)
+                try:
+                    await asyncio.wait_for(websocket.send_bytes(frame), timeout=5.0)
+                except asyncio.TimeoutError:
+                    # 单帧 5s 仍未发出：链路已不可用，主动断开由前端重连
+                    await websocket.close(code=1013)
+                    return
 
     async def client_to_upstream() -> None:
         try:
@@ -443,15 +480,16 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
                 if not isinstance(data, dict):
                     continue
                 kind = str(data.get("type") or "")
-                if kind and kind != "resize":
+                # resize 与观看质量上报不属于用户操作，不触发控制权变更
+                if kind and kind not in ("resize", "stream_stats"):
                     await control.refresh(force=(kind != "mouse"))
                     if control.status in ("closed", "expired", "failed"):
-                        await websocket.send_text(json.dumps({
+                        await send_client_text(json.dumps({
                             "type": "error", "message": "浏览器会话已结束",
                         }, ensure_ascii=False))
                         break
                     if control.role == "viewer":
-                        await websocket.send_text(json.dumps({
+                        await send_client_text(json.dumps({
                             "type": "error",
                             "message": "当前为观看模式，接管浏览器后才能操作",
                         }, ensure_ascii=False))
@@ -475,13 +513,13 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
                                     db, current_row, current_user,
                                 )
                         except Exception as exc:  # noqa: BLE001 接管失败必须告知用户
-                            await websocket.send_text(json.dumps({
+                            await send_client_text(json.dumps({
                                 "type": "error",
                                 "message": str(exc) or "接管浏览器失败",
                             }, ensure_ascii=False))
                             continue
                         await control.refresh(force=True)
-                        await websocket.send_text(json.dumps({
+                        await send_client_text(json.dumps({
                             "type": "control", "control_owner": "user",
                             "lease_version": control.version,
                             "reason": "auto_takeover",
@@ -498,15 +536,33 @@ async def stream_browser_session(websocket: WebSocket, session_id: str):
                 pass
 
     async def upstream_to_client() -> None:
+        sender = asyncio.create_task(frame_sender())
         try:
             async for message in upstream:
                 if isinstance(message, bytes):
-                    await websocket.send_bytes(message)
+                    # 只保留最新一帧；读循环不被慢客户端阻塞，旧帧直接丢弃
+                    latest_frame["frame"] = message
+                    latest_frame["meta"] = latest_meta["text"]
+                    latest_meta["text"] = None
+                    frame_event.set()
+                    continue
+                try:
+                    parsed = json.loads(message)
+                except ValueError:
+                    parsed = None
+                if isinstance(parsed, dict) and parsed.get("type") == "frame":
+                    # 与最新二进制帧配对；被丢弃帧的旧元数据不会累积成假帧龄
+                    latest_meta["text"] = message
                 else:
-                    await websocket.send_text(message)
+                    await send_client_text(message)
         except Exception:  # noqa: BLE001 连接关闭属正常路径
             pass
         finally:
+            sender.cancel()
+            try:
+                await sender
+            except BaseException:  # noqa: BLE001 发送任务可能已因断连失败
+                pass
             try:
                 await websocket.close()
             except Exception:  # noqa: BLE001 客户端可能已断开

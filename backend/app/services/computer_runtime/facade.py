@@ -200,6 +200,33 @@ class ComputerRuntimeFacade:
             int(sandbox.id), path, content, encoding=encoding,
         )
 
+    async def edit_file(
+        self, db: AsyncSession, workspace_id: int, path: str,
+        old_string: str, new_string: str, replace_all: bool = False,
+    ) -> dict:
+        sandbox = await self.ensure_ready(db, workspace_id, capability="files")
+        return await workspace_adapter.edit_file(
+            int(sandbox.id), path, old_string, new_string, replace_all,
+        )
+
+    async def delete_path(
+        self, db: AsyncSession, workspace_id: int, path: str,
+    ) -> dict:
+        sandbox = await self.ensure_ready(db, workspace_id, capability="files")
+        return await workspace_adapter.delete_path(int(sandbox.id), path)
+
+    async def operation_status(
+        self, db: AsyncSession, workspace_id: int, operation_id: str,
+    ) -> dict:
+        sandbox = await self.ensure_ready(db, workspace_id, capability="shell")
+        return await workspace_adapter.operation_status(int(sandbox.id), operation_id)
+
+    async def cancel_operation(
+        self, db: AsyncSession, workspace_id: int, operation_id: str,
+    ) -> dict:
+        sandbox = await self.ensure_ready(db, workspace_id, capability="shell")
+        return await workspace_adapter.cancel_operation(int(sandbox.id), operation_id)
+
     async def list_dir(
         self, db: AsyncSession, workspace_id: int, path: str = "/workspace",
     ) -> dict:

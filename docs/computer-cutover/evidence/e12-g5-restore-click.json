@@ -1,0 +1,45 @@
+{
+  "base": "http://127.0.0.1",
+  "conversation": 506,
+  "first_frame_ms": 239.4,
+  "resource_before": {
+    "heap_bytes": 15200000,
+    "heap_limit": 3760000000,
+    "canvas": [
+      619,
+      516
+    ],
+    "css": [
+      619,
+      516
+    ],
+    "dpr": 1
+  },
+  "click_to_paint": {
+    "samples": 20,
+    "missing": 0,
+    "ms": {
+      "count": 20,
+      "min": 34.1,
+      "mean": 42.35,
+      "p50": 39.4,
+      "p95": 43.55,
+      "max": 107.2
+    }
+  },
+  "resource_final": {
+    "heap_bytes": 15200000,
+    "heap_limit": 3760000000,
+    "canvas": [
+      619,
+      516
+    ],
+    "css": [
+      619,
+      516
+    ],
+    "dpr": 1
+  },
+  "ws_open_count": 1,
+  "console_errors": []
+}

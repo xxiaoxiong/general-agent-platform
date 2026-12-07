@@ -1,0 +1,14 @@
+{
+  "conversation": 506,
+  "cold_start_ms": 1384.6,
+  "samples": 100,
+  "missing": 0,
+  "input_to_output_ms": {
+    "count": 100,
+    "min": 2.3,
+    "mean": 13.9,
+    "p50": 15.6,
+    "p95": 31.1,
+    "max": 32.2
+  }
+}

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>E2E Fixture</title></head>
+<body>
+  <h1>E2E Fixture</h1>
+  <p>Computer cutover fixture page.</p>
+  <a id="dl" href="data.csv" download="data.csv">download data.csv</a>
+  <hr>
+  <input id="upload" type="file">
+  <div id="uploaded">no-upload</div>
+  <script>
+    document.getElementById('upload').addEventListener('change', function (event) {
+      var file = event.target.files[0];
+      document.getElementById('uploaded').textContent =
+        'uploaded:' + file.name + ':' + file.size;
+    });
+  </script>
+</body>
+</html>

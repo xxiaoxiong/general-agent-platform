@@ -920,7 +920,7 @@ def _browser_verification_gap(
     if preview_ok and interacted and state_changed and not blank_final:
         return ""
     if not preview_ok:
-        reason = "没有可用的项目预览会话（页面标题/URL 缺失或为目录列表）"
+        reason = "没有可用的项目浏览器会话（preview/local，页面标题/URL 缺失或为目录列表）"
     elif not interacted:
         reason = "没有成功的页面操作"
     elif blank_final:
@@ -974,9 +974,11 @@ async def _browser_verification_checks(
             )
             .order_by(AgentToolExecution.id.asc())
         )).all()
+    # Computer 模式下项目预览会话是 local（同容器回环端口），不再是 preview 模式；
+    # 两种模式都代表“真实打开过项目页面”，都必须纳入浏览器验收。
     preview_ok = any(
-        str(mode) == "preview" and _preview_session_usable(str(status), str(title or ""),
-                                                          str(url or ""))
+        str(mode) in ("preview", "local")
+        and _preview_session_usable(str(status), str(title or ""), str(url or ""))
         for mode, status, title, url in rows
     )
     interacted = any(

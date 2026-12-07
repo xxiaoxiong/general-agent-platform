@@ -13,6 +13,8 @@ from sqlalchemy import delete, select
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, engine, init_db
+from app.models.browser import BrowserSession
+from app.models.computer import ComputerAccessTicket
 from app.models.sandbox import (
     PreviewGrant, Project, ProjectMember, SandboxCommandOperation, SandboxEvent,
     SandboxInstance, SandboxJob, SandboxResourceProfile, SandboxResourceReservation,
@@ -33,15 +35,19 @@ from app.services.sandbox.profiles import ensure_default_profiles
 pytestmark = pytest.mark.asyncio
 
 _CLEAN = (
-    SandboxEvent, PreviewGrant, WorkspaceService, SandboxCommandOperation,
-    SandboxResourceReservation, SandboxJob, SandboxInstance, SandboxRunnerNode,
-    Workspace, ProjectMember, Project,
+    ComputerAccessTicket, BrowserSession, SandboxEvent, PreviewGrant, WorkspaceService,
+    SandboxCommandOperation, SandboxResourceReservation, SandboxJob,
+    SandboxInstance, SandboxRunnerNode, Workspace, ProjectMember, Project,
 )
 
 
 @pytest_asyncio.fixture(autouse=True)
 async def _db(monkeypatch):
     monkeypatch.setattr(settings, "SANDBOX_ENABLED", True)
+    # 本文件验证调度/配额/代际，不加载 computer-browser 模板（否则默认会自动
+    # 切到 2 CPU / 4 GiB 的 computer 档，改变配额用例的资源前提）。
+    monkeypatch.setattr(settings, "SANDBOX_RUNTIME_TEMPLATE", "test-none")
+    monkeypatch.setattr(settings, "COMPUTER_RUNTIME_ENABLED", True)
     monkeypatch.setattr(settings, "SANDBOX_ROLLOUT_USER_IDS", "")
     monkeypatch.setattr(settings, "SANDBOX_ROLLOUT_PROJECT_IDS", "")
     await init_db()
@@ -385,6 +391,47 @@ async def test_idle_reclaim_queues_stop(monkeypatch):
         )).scalars().all()
         assert len(stop_jobs) == 1
         assert stop_jobs[0].idempotency_key.startswith("idle-stop:")
+
+
+async def test_idle_reclaim_skips_live_browser_session(monkeypatch):
+    """活动 BrowserSession 即使没有 Agent Run 也不算空闲。"""
+    monkeypatch.setattr(settings, "SANDBOX_IDLE_TIMEOUT", 1)
+    user = await _user("u9-live")
+    project, workspace = await _project_with_workspace(user)
+    runner = await _runner("runner-idle-live")
+    async with AsyncSessionLocal() as s:
+        workspace = await s.get(Workspace, workspace.id)
+        sandbox = await runtime.provision_workspace(s, workspace)
+        await s.commit()
+        claimed = await jobs.claim_jobs(s, runner)
+        await s.commit()
+        job = claimed[0]
+        done = await jobs.complete_job(s, job.id, runner, job.lease_token,
+                                       {"observed_state": "ready"})
+        await runtime.apply_job_complete(s, done, done.result_json or {})
+        await s.commit()
+        await s.refresh(workspace)
+        workspace.last_active_at = utcnow() - timedelta(seconds=60)
+        profile = await s.get(SandboxResourceProfile, workspace.resource_profile_id)
+        profile.idle_timeout_seconds = 1
+        session = BrowserSession(
+            id="br-idle-live", user_id=user.id, project_id=project.id,
+            workspace_id=workspace.id, sandbox_id=sandbox.id,
+            sandbox_generation=sandbox.generation, mode="local",
+            status="ready", current_url="http://127.0.0.1:18081/",
+            expires_at=utcnow() + timedelta(hours=1),
+        )
+        s.add(session)
+        await s.commit()
+
+        assert await runtime.idle_reclaim(s) == 0
+        assert (await s.execute(
+            select(SandboxJob).where(SandboxJob.job_type == "stop")
+        )).scalars().all() == []
+
+        session.status = "closed"
+        await s.commit()
+        assert await runtime.idle_reclaim(s) == 1
 
 
 async def test_runner_offline_detection():
@@ -1092,6 +1139,70 @@ async def test_cleanup_orphan_networks_and_subnet_allocation(monkeypatch):
     assert engine.removed == ["gap-net-2-g1", "gap-net-5-g1"]
     assert engine.disconnected == [("gap-net-2-g1", "runner-1")]
     assert await executor._allocate_subnet() == "10.210.1.0/24"
+
+
+async def test_runner_reattach_restores_egress_proxy_alias(monkeypatch):
+    """Runner 重建后重连 Sandbox 网络必须恢复 gap-egress-proxy 别名。
+
+    否则 Sandbox 内 Shell/浏览器/子进程无法解析统一出口代理（E09/E10 实录）。
+    """
+    from app.sandbox_runner.executor import RunnerExecutor
+
+    class FakeEngine:
+        def __init__(self, endpoints, disconnect_error=False):
+            self.endpoints = endpoints
+            self.disconnect_error = disconnect_error
+            self.calls = []
+
+        async def list_containers(self, filters=None):
+            return [{"Labels": {"platform.network": "gap-net-9-g1"}}]
+
+        async def list_networks(self, filters=None):
+            return []
+
+        async def inspect_network(self, name):
+            return {"Containers": self.endpoints}
+
+        async def disconnect_network(self, network, container):
+            self.calls.append(("disconnect", network, container))
+            if self.disconnect_error:
+                from app.sandbox_runner.engine import DockerEngineError
+
+                raise DockerEngineError(500, f"container {container} is not connected")
+
+        async def connect_network(self, network, container, aliases=None):
+            self.calls.append(("connect", network, container, tuple(aliases or ())))
+
+        async def remove_network(self, name):
+            pass
+
+    monkeypatch.setattr(settings, "SANDBOX_RUNNER_CONTAINER", "runner-9")
+    monkeypatch.setattr(settings, "SANDBOX_EGRESS_PROXY_ENABLED", True)
+    monkeypatch.setattr(settings, "SANDBOX_EGRESS_PROXY_HOSTNAME", "gap-egress-proxy")
+    # 新 Runner 尚未接入：disconnect 返回 500，仍必须继续 connect 并带别名
+    engine = FakeEngine(
+        {"old": {"Name": "old-runner", "Aliases": []}}, disconnect_error=True,
+    )
+    executor = RunnerExecutor(engine)
+    assert await executor.attach_managed_networks() == 1
+    assert engine.calls[-1] == (
+        "connect", "gap-net-9-g1", "runner-9", ("gap-egress-proxy",),
+    )
+    # 旧端点无别名且已接入：必须断开重连并带别名
+    engine2 = FakeEngine({"cid": {"Name": "runner-9", "Aliases": []}})
+    executor2 = RunnerExecutor(engine2)
+    assert await executor2.attach_managed_networks() == 1
+    assert engine2.calls == [
+        ("disconnect", "gap-net-9-g1", "runner-9"),
+        ("connect", "gap-net-9-g1", "runner-9", ("gap-egress-proxy",)),
+    ]
+    # 已带别名：不得每个对账周期重复断连
+    engine3 = FakeEngine({
+        "cid": {"Name": "runner-9", "Aliases": ["gap-egress-proxy"]},
+    })
+    executor3 = RunnerExecutor(engine3)
+    assert await executor3.attach_managed_networks() == 0
+    assert engine3.calls == []
 
 
 async def test_service_lookup_is_bound_to_caller_session():

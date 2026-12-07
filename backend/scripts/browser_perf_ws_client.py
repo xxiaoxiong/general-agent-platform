@@ -175,8 +175,10 @@ async def run(args) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--http-base", default="http://ai_plat_browser_service:9300")
-    parser.add_argument("--ws-base", default="ws://ai_plat_browser_service:9300")
+    # 在 Workspace Computer 容器内运行时为 127.0.0.1:9300；从 Runner Gateway
+    # 侧测量时显式传入对应地址（旧全局 browser-service 已下线）。
+    parser.add_argument("--http-base", default="http://127.0.0.1:9300")
+    parser.add_argument("--ws-base", default="ws://127.0.0.1:9300")
     parser.add_argument("--token", required=True)
     parser.add_argument("--url", required=True)
     parser.add_argument("--mode", default="preview", choices=("preview", "agent"))

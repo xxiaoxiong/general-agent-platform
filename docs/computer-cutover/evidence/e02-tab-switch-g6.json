@@ -1,0 +1,21 @@
+{
+  "run_id": "p2-tab-g6",
+  "session_id": "br2f553a46b29a48fda316b888e9e551",
+  "sandbox_id": 136,
+  "generation": 6,
+  "tabs_before": [
+    "tab_1"
+  ],
+  "tabs_after_new": [
+    "tab_1",
+    "tab_2"
+  ],
+  "active_after_new": "tab_2",
+  "active_after_switch": "tab_1",
+  "snapshot_title": "E2E Fixture",
+  "snapshot_url": "http://127.0.0.1:18081/",
+  "tabs_after_close": [
+    "tab_1"
+  ],
+  "status": "PASS"
+}

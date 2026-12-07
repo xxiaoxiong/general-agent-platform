@@ -1,0 +1,99 @@
+{
+  "run_id": "e2e-e05-1796605211",
+  "base": "http://127.0.0.1:18081",
+  "workspace_id": 70,
+  "project_id": 72,
+  "started_at": "2026-12-07T01:00:11",
+  "session_id": "br29e4fd34c980478ca96b2f1fa6f59c",
+  "sandbox_id": 164,
+  "sandbox_generation": 8,
+  "mode": "local",
+  "dom_before": {
+    "url": "http://127.0.0.1:18081/index.html",
+    "title": "E2E Fixture",
+    "elements": 2
+  },
+  "screenshot_before": {
+    "path": "/tmp/e05-desktop-before.png",
+    "bytes": 42827,
+    "sha256": "4efcc82b724337358996b8400fa1de660c2d14135bf216975610b81d6536be15"
+  },
+  "dom_after": {
+    "url": "http://127.0.0.1:18081/?e05=desktop",
+    "title": "E2E Fixture",
+    "elements": 2
+  },
+  "screenshot_after": {
+    "path": "/tmp/e05-desktop-after.png",
+    "bytes": 43395,
+    "sha256": "116258decb40b4313e0697d7dbabfe2dcddff0af3a0fd45ac0af0049a1224a4e"
+  },
+  "actions": [
+    {
+      "action": "key",
+      "status": null,
+      "exit_code": 0
+    },
+    {
+      "action": "type",
+      "status": null,
+      "exit_code": 0
+    },
+    {
+      "action": "key",
+      "status": null,
+      "exit_code": 0
+    },
+    {
+      "action": "click",
+      "point": [
+        60,
+        205
+      ],
+      "new_downloads": 0
+    },
+    {
+      "action": "click",
+      "point": [
+        60,
+        190
+      ],
+      "new_downloads": 0
+    },
+    {
+      "action": "click",
+      "point": [
+        60,
+        220
+      ],
+      "new_downloads": 1
+    }
+  ],
+  "download": {
+    "download_id": "d1",
+    "filename": "data.csv",
+    "size": 12,
+    "sha256": "b9485148546419a0f6a85e8d708c923557c15d7f3c7d078ef1fa7f7c0f57d5a5",
+    "mime": "text/csv",
+    "created_at": "2026-12-07T01:00:19.477944",
+    "error": "",
+    "workspace_path": "browser-downloads/br29e4fd34c980478ca96b2f1fa6f59c/d1-data.csv"
+  },
+  "shell": {
+    "status": "succeeded",
+    "exit_code": 0,
+    "stdout": "b9485148546419a0f6a85e8d708c923557c15d7f3c7d078ef1fa7f7c0f57d5a5  /workspace/browser-downloads/br29e4fd34c980478ca96b2f1fa6f59c/d1-data.csv\n12",
+    "stderr": ""
+  },
+  "assertions": {
+    "dom_visible_before": true,
+    "screenshot_nonempty": true,
+    "screenshot_after_nonempty": true,
+    "desktop_navigation_changed_dom": true,
+    "coordinate_click_downloaded": true,
+    "download_sha256_matches_shell": true,
+    "download_size_matches_shell": true
+  },
+  "status": "PASS",
+  "finished_at": "2026-12-07T01:00:21"
+}

@@ -229,11 +229,13 @@ def downgrade() -> None:
             "sandbox_instances")
     }
     with op.batch_alter_table("sandbox_instances") as batch_op:
-        if "ix_sandbox_instances_runtime_template_id" in sandbox_indexes:
-            batch_op.drop_index("ix_sandbox_instances_runtime_template_id")
+        # MySQL 下外键会依赖该列的索引，必须先删外键再删索引；
+        # 反过来会报 1553 Cannot drop index ... needed in a foreign key constraint。
         if "fk_sandbox_instances_runtime_template" in sandbox_fks:
             batch_op.drop_constraint(
                 "fk_sandbox_instances_runtime_template", type_="foreignkey")
+        if "ix_sandbox_instances_runtime_template_id" in sandbox_indexes:
+            batch_op.drop_index("ix_sandbox_instances_runtime_template_id")
         if "runtime_health_status" in sandbox_columns:
             batch_op.drop_column("runtime_health_status")
         if "last_capability_probe_at" in sandbox_columns:
